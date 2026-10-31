@@ -1791,6 +1791,30 @@ For a ready voice, quote one take with `activateVoice: true`. Set `speechOptions
 
 For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
 
+## Voice cloning with Qwen3-TTS
+
+Use the voice-clone audio model with a clean reference recording and its exact transcript:
+
+```typescript
+const project = await sogni.projects.create({
+  type: 'audio',
+  modelId: 'qwen3_tts_1.7b_voice_clone_bf16',
+  numberOfMedia: 1,
+  positivePrompt: 'Good evening. The rain has finally stopped.',
+  referenceAudio: voiceFile,
+  referenceText: 'The exact words spoken in the reference recording.',
+  fullText: true,
+  creativity: 0.6
+});
+```
+
+`fullText` is optional and supported only by Voice Clone. It conditions on each
+complete script chunk before generating speech; long scripts still use the
+existing sentence-based chunking. It is separate from `referenceText`, which
+describes the recording. Omitted or `false` keeps incremental text conditioning.
+`creativity` controls sampling variation (0.1–2, default 0.9). Try 0.6 with
+full-text cloning; voice consistency still depends on the reference and script.
+
 ## LLM Text Generation & Tool Calling
 
 The Sogni SDK supports LLM text generation through the Sogni Supernet, providing an OpenAI-compatible chat completions API with streaming, multi-turn conversations, and tool calling (function calling).
