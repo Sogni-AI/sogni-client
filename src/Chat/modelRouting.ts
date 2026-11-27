@@ -288,6 +288,8 @@ const GPT_IMAGE_25_SELECTORS: Record<string, string> = {
 
 // Seedream uses the same selectors for generation and reference edits.
 const SEEDREAM_SELECTORS: Record<string, string> = {
+  // A bare "seedream" names the filtered Seedream family's default, 5.5.
+  seedream: SEEDREAM_5_5_MODEL_ID,
   'seedream-5.5': SEEDREAM_5_5_UNCENSORED_MODEL_ID,
   'seedream-5.5-standard': SEEDREAM_5_5_MODEL_ID,
   'seedream-5.5-filtered': SEEDREAM_5_5_MODEL_ID,

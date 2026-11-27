@@ -64,7 +64,8 @@ for (const tool of ['generate_image', 'edit_image']) {
   ]) {
     assert.equal(resolveHostedToolModelSelector(tool, { model: selector }), SEEDREAM, selector);
   }
-  assert.equal(resolveHostedToolModelSelector(tool, { model: 'seedream' }), 'seedream');
+  // A bare "seedream" names filtered Seedream 5.5, never an uncensored model.
+  assert.equal(resolveHostedToolModelSelector(tool, { model: 'seedream' }), 'seedream-5-5');
   assertHostedToolArguments(SogniTools.all, tool, { prompt: 'A portrait', model: SEEDREAM });
 }
 
