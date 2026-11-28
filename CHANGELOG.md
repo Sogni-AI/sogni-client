@@ -1,3 +1,11 @@
+# [5.91.0](https://github.com/Sogni-AI/sogni-client/compare/v5.90.1...v5.91.0) (2026-11-28)
+
+
+### Features
+
+* **seedream:** add standard image models and 4K sizes ([4af9389](https://github.com/Sogni-AI/sogni-client/commit/4af9389a196fd5491dc8c9df1fe643b9d83e55e8))
+* **seedream:** route a bare seedream name to filtered 5.5 ([2bced1a](https://github.com/Sogni-AI/sogni-client/commit/2bced1ab1ac95e81d8938788226bb9bdd064c5b2))
+
 ## [5.90.1](https://github.com/Sogni-AI/sogni-client/compare/v5.90.0...v5.90.1) (2026-11-27)
 
 
