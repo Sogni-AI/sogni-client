@@ -1592,6 +1592,11 @@ export interface EstimateRequest {
    * Output format, when estimating models with format-specific request metadata.
    */
   outputFormat?: ImageOutputFormat;
+  /**
+   * `kandinsky_imagesr2_bf16` only: the scale to quote, `x2` (default when
+   * omitted) or `x4`. With it, `width` and `height` are the SOURCE image's pixels.
+   */
+  templateVariant?: KandinskyImageSr2Variant;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;

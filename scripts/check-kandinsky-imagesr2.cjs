@@ -41,4 +41,21 @@ assert.equal(build({ width: undefined, height: undefined }).templateVariant, 'x2
 const other = { ...base, modelId: 'z_image_turbo_bf16', startingImage: undefined, width: 1024, height: 1024 };
 assert.throws(() => createJobRequestMessage('o', { ...other, templateVariant: 'x2' }, options), /only supported by/);
 assert.equal(createJobRequestMessage('o', other, options).keyFrames[0].templateVariant, undefined);
+// The quote carries the scale and the source size; other models never send templateVariant.
+(async () => {
+  const Projects = require('../dist/Projects/index.js').default;
+  const calls = [];
+  const fake = Object.create(Projects.prototype);
+  fake.getModelOptions = async () => ({ type: 'image' });
+  fake.client = { socket: { get: async (url) => { calls.push(url); return { quote: { project: {} } }; } } };
+  const est = (o) => fake.estimateCost({ model: id, imageCount: 1, stepCount: 1, previewCount: 0, width: 1024, height: 768, ...o });
+  await est({});
+  await est({ templateVariant: 'x4' });
+  assert.match(calls[0], /\/1024\/768/);
+  assert.ok(!calls[0].includes('templateVariant'));
+  assert.match(calls[1], /templateVariant=x4/);
+  await assert.rejects(est({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to/);
+  await assert.rejects(est({ model: 'z_image_turbo_bf16', templateVariant: 'x2' }), /only supported by/);
+  console.log('kandinsky estimate checks passed');
+})();
 console.log('kandinsky imagesr2 checks passed');
