@@ -240,6 +240,8 @@ The SDK supports two families of video models with **fundamentally different FPS
 
 ### Video Upscaling (FlashVSR)
 
+**Kandinsky ImageSR 2.0** (`KANDINSKY_IMAGESR2_MODEL_ID`, `kandinsky_imagesr2_bf16`) is an opt-in 2x/4x image upscaler: `startingImage` required, `width`/`height` are the SOURCE size (the SDK refuses past 25 tiles at x2 or 64 at x4 when both are given), `templateVariant` `x2` (default for this id only) or `x4`. Other models refuse `templateVariant` except Pixal3D.
+
 **FlashVSR v1.1** (`FLASHVSR_VIDEO_UPSCALE_MODEL_ID`, `flashvsr_v1.1_tiny_long_bf16`) is a standalone, promptless upscale job, not a generation model:
 - Exactly one `referenceVideo`, `numberOfMedia: 1`, empty prompt; the SDK fixes steps to 1 and seed to 0 and rejects generation controls.
 - Output short edge is `upscaleResolution` (1080 or 1440); the aspect ratio, every frame, the exact (possibly fractional) fps, and the original audio are preserved.

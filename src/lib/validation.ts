@@ -346,7 +346,69 @@ interface ImageSizeValidationOptions {
   propertyName?: string;
 }
 
+/**
+ * Kandinsky ImageSR 2.0, an opt-in 2x / 4x tiled image upscaler. A separate
+ * model id: `startingImage` is required, `width` and `height` are the SOURCE
+ * image's pixels (not the output), and `templateVariant` picks the scale (x2
+ * when omitted, for this id only). The server refuses a source past 25 tiles
+ * at 2x or 64 tiles at 4x and never clamps; this mirrors that rule locally.
+ */
+export const KANDINSKY_IMAGESR2_MODEL_ID = 'kandinsky_imagesr2_bf16';
+export const KANDINSKY_IMAGESR2_VARIANTS = { x2: 2, x4: 4 } as const;
+export type KandinskyImageSr2Variant = keyof typeof KANDINSKY_IMAGESR2_VARIANTS;
+export const KANDINSKY_IMAGESR2_DEFAULT_VARIANT: KandinskyImageSr2Variant = 'x2';
+export const KANDINSKY_IMAGESR2_MAX_TILES: Record<KandinskyImageSr2Variant, number> = {
+  x2: 25,
+  x4: 64
+};
+export const KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE = 64;
+
+/** Tiles along one source axis: 1 + max(0, ceil((L - 1024/f) / (768/f))) with f the scale. */
+export function kandinskyTilesAlongAxis(length: number, scale: number): number {
+  return 1 + Math.max(0, Math.ceil((length - 1024 / scale) / (768 / scale)));
+}
+
+export function kandinskyTileCount(
+  variant: KandinskyImageSr2Variant,
+  width: number,
+  height: number
+): number {
+  const scale = KANDINSKY_IMAGESR2_VARIANTS[variant];
+  return kandinskyTilesAlongAxis(width, scale) * kandinskyTilesAlongAxis(height, scale);
+}
+
+/** Refuse (never clamp) a source this scale will not render. */
+export function validateKandinskyImageSr2Source(
+  variant: KandinskyImageSr2Variant,
+  width: any,
+  height: any
+): void {
+  const w = Number(width);
+  const h = Number(height);
+  if (
+    !Number.isInteger(w) ||
+    !Number.isInteger(h) ||
+    w < KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE ||
+    h < KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE
+  ) {
+    throw new Error(
+      `${KANDINSKY_IMAGESR2_MODEL_ID} needs the source image's width and height in whole pixels, each at least ${KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE} (got ${width}x${height})`
+    );
+  }
+  const tiles = kandinskyTileCount(variant, w, h);
+  const maxTiles = KANDINSKY_IMAGESR2_MAX_TILES[variant];
+  if (tiles > maxTiles) {
+    const largest = variant === 'x4' ? '1536x1536' : '2048x2048';
+    throw new Error(
+      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${largest} (${maxTiles} tiles); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
+    );
+  }
+}
+
 function getCustomImageSizeBounds(modelId?: string): { min: number; max: number } {
+  if (modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+    return { min: KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE, max: 2048 };
+  }
   if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || '')) {
     return { min: 512, max: 2048 };
   }

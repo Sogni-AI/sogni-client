@@ -83,6 +83,7 @@ import {
   Pixal3dGenerationOptions,
   Pixal3dMultiViewImages,
   Pixal3dTemplateVariant,
+  KandinskyImageSr2Variant,
   Sam3ImagePrompt,
   Sam3VideoPrompt,
   Sam3VideoSelection,
@@ -404,6 +405,7 @@ export type {
   Pixal3dGenerationOptions,
   Pixal3dMultiViewImages,
   Pixal3dTemplateVariant,
+  KandinskyImageSr2Variant,
   Sam3ImagePrompt,
   Sam3VideoPrompt,
   Sam3VideoSelection,
@@ -555,6 +557,11 @@ export type { MediaEncryptionApiEvents } from './MediaEncryption/index.js';
 export type { DecryptedMediaReader } from './lib/mediaEncryption/remote.js';
 export type { MediaEncryptionHeader } from './lib/mediaEncryption/index.js';
 
+export {
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_MAX_TILES
+} from './lib/validation.js';
 export {
   BIREFNET_BACKGROUND_REMOVAL_MODEL_ID,
   FLASHVSR_VIDEO_UPSCALE_MODEL_ID,

@@ -2145,6 +2145,32 @@ accept at most one box. Do not turn the prompt box into a substitute object mask
 
 The [examples](https://github.com/Sogni-AI/sogni-client/tree/main/examples) directory contains working examples for all workflows:
 
+### Image upscale (Kandinsky ImageSR 2.0)
+
+The opt-in model `kandinsky_imagesr2_bf16` (exported as `KANDINSKY_IMAGESR2_MODEL_ID`) upscales one
+image 2x or 4x. It is selected only by naming the id; no existing model, default or price changes.
+`startingImage` is required and there is no prompt. `width` and `height` are the SOURCE image's pixels
+(not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only) or `'x4'`.
+The output is the source size times the scale. Accepted sources are at least 64 px on each edge and at most
+25 tiles at 2x (up to 2048x2048) or 64 tiles at 4x (up to 1536x1536); a larger source is refused, never
+clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
+Socket's. Offer it only when the model appears in `sogni.projects.waitForModels()`. It needs a worker
+with 16 GB VRAM and 30 GiB RAM (10.42 GB checkpoint).
+
+```javascript
+import { KANDINSKY_IMAGESR2_MODEL_ID } from '@sogni-ai/sogni-client';
+
+const project = await sogni.projects.create({
+  type: 'image',
+  modelId: KANDINSKY_IMAGESR2_MODEL_ID,
+  startingImage: sourceImageBuffer,
+  width: 1024, // source width
+  height: 768, // source height
+  templateVariant: 'x4', // omit for x2
+  numberOfMedia: 1
+});
+```
+
 ### Pixal3D image to 3D
 
 Pixal3D reconstructs one object as a textured GLB model (base colour,

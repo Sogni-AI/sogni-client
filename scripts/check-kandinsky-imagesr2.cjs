@@ -1,0 +1,44 @@
+const assert = require('node:assert/strict');
+const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
+const { KANDINSKY_IMAGESR2_MODEL_ID } = require('../dist/index.js');
+const { kandinskyTileCount } = require('../dist/lib/validation.js');
+
+// Kandinsky ImageSR 2.0: opt-in id, x2 default, startingImage required, source size refused (never clamped).
+const id = 'kandinsky_imagesr2_bf16';
+assert.equal(KANDINSKY_IMAGESR2_MODEL_ID, id);
+const base = { type: 'image', modelId: id, numberOfMedia: 1, positivePrompt: '', negativePrompt: '',
+  startingImage: true, width: 1024, height: 768 };
+const options = { type: 'image', steps: { min: 1, max: 1, step: 1, default: 1 },
+  guidance: { min: 1, max: 1, step: 1, default: 1 },
+  sampler: { allowed: ['euler'], default: 'euler' }, scheduler: { allowed: ['simple'], default: 'simple' } };
+const build = (p) => createJobRequestMessage('k', { ...base, ...p }, options).keyFrames[0];
+
+// tile rule matches the socket: 2048^2 at x2 = 25 tiles, 1536^2 at x4 = 64 tiles
+assert.equal(kandinskyTileCount('x2', 2048, 2048), 25);
+assert.equal(kandinskyTileCount('x4', 1536, 1536), 64);
+assert.equal(kandinskyTileCount('x2', 1024, 1024), 9);
+
+let kf = build({});
+assert.equal(kf.templateVariant, 'x2');
+assert.equal(kf.width, 1024);
+assert.equal(kf.height, 768);
+assert.equal(kf.hasStartingImage, true);
+assert.equal(build({ templateVariant: 'x4', width: 1536, height: 1536 }).templateVariant, 'x4');
+assert.equal(build({ width: 2048, height: 2048 }).width, 2048);
+
+assert.throws(() => build({ startingImage: undefined }), /requires startingImage/);
+assert.throws(() => build({ templateVariant: 'x3' }), /templateVariant must be one of: x2, x4/);
+assert.throws(() => build({ width: 2064, height: 2064 }), /Width|2048/);
+// 64 tiles is the cap, so 1600x1600 at x4 is still accepted (same as the socket's rule)
+assert.equal(build({ templateVariant: 'x4', width: 1600, height: 1600 }).width, 1600);
+assert.throws(() => build({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to 1536x1536/);
+assert.throws(() => build({ templateVariant: 'x4', width: 2048, height: 2048 }), /x4 accepts sources up to/);
+assert.throws(() => build({ width: 32, height: 512 }), /Width|64/);
+// size is checked only when both are given
+assert.equal(build({ width: undefined, height: undefined }).templateVariant, 'x2');
+
+// Other models are unchanged: templateVariant still refused, no default added.
+const other = { ...base, modelId: 'z_image_turbo_bf16', startingImage: undefined, width: 1024, height: 1024 };
+assert.throws(() => createJobRequestMessage('o', { ...other, templateVariant: 'x2' }, options), /only supported by/);
+assert.equal(createJobRequestMessage('o', other, options).keyFrames[0].templateVariant, undefined);
+console.log('kandinsky imagesr2 checks passed');
