@@ -337,8 +337,35 @@ interface ImageSizeValidationOptions {
   propertyName?: string;
 }
 
+/**
+ * MOSS-Image SFT with a Steppe 2x latent upscale. A separate, opt-in model id:
+ * width and height are the DELIVERED size (the base canvas is half of it), and
+ * only the two measured square sizes are offered. Existing MOSS ids are unchanged.
+ */
+export const MOSS_IMAGE_STEPPE_2X_MODEL_ID = 'moss_image_sft_int8_convrot_steppe_2x';
+export const MOSS_IMAGE_STEPPE_2X_SIZES: readonly number[] = [1024, 2048];
+
+export function isMossImageModel(modelId?: string): boolean {
+  return (
+    modelId === 'moss_image_sft_int8_convrot' ||
+    modelId === 'moss_image_sft_dmd8_int8_convrot' ||
+    modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID
+  );
+}
+
+/** Refuse any delivered size other than 1024x1024 or 2048x2048 for the Steppe 2x id. */
+export function validateMossImageSteppe2xSize(width: any, height: any): void {
+  const w = Number(width);
+  const h = Number(height);
+  if (w !== h || !MOSS_IMAGE_STEPPE_2X_SIZES.includes(w)) {
+    throw new Error(
+      `${MOSS_IMAGE_STEPPE_2X_MODEL_ID} delivers 1024x1024 or 2048x2048 (got ${width}x${height})`
+    );
+  }
+}
+
 function getCustomImageSizeBounds(modelId?: string): { min: number; max: number } {
-  if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || '')) {
+  if (isMossImageModel(modelId)) {
     return { min: 512, max: 2048 };
   }
   if (modelId === 'rtx_vsr_pro') {
@@ -476,8 +503,7 @@ export function isComfyModel(modelId: string): boolean {
  * - Default: 3 images
  */
 export function getMaxContextImages(modelId: string): number {
-  if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || ''))
-    return 0;
+  if (isMossImageModel(modelId)) return 0;
   if (isGptImageModel(modelId)) {
     return 16;
   }

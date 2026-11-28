@@ -2237,6 +2237,14 @@ The 8-step preset is `moss_image_sft_dmd8_int8_convrot` (hosted
 `moss-image-8step`), using exactly 8 steps and guidance 1 with the same sampler,
 scheduler and dimension bounds. Both presets accept compatible Personal LoRAs.
 
+The opt-in model `moss_image_sft_int8_convrot_steppe_2x` (exported as
+`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) generates the MOSS-Image SFT recipe at half the
+requested size and upscales it 2x with Steppe. Its `width` and `height` are the
+delivered size and must be 1024×1024 or 2048×2048; it keeps the 50-step, guidance 3
+recipe, accepts the same LoRAs and does not accept `mossRopeScaleX`/`mossRopeScaleY`.
+Offer it only when the model appears in `sogni.projects.waitForModels()`; existing
+MOSS ids behave exactly as before.
+
 | Model ID                              | Description                                              | Use Case                                                                                                     |
 | ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `z_image_turbo_bf16`                  | **Z-Image Turbo** - Ultra-fast 8-step generation         | Quick text-to-image prototyping and iteration                                                                |
