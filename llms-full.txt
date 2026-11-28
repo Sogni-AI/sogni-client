@@ -607,6 +607,14 @@ GPT Image 2 uses `modelId: 'gpt-image-2'`, supports up to 16 `contextImages`,
 accepts `gptImageQuality: 'low' | 'medium' | 'high'`, supports
 `outputFormat: 'png' | 'jpg' | 'webp'`, and is Spark-only.
 
+For filtered Seedream, use `seedream-5-5` (`SEEDREAM_5_5_MODEL_ID`) or
+`seedream-5-0-pro` (`SEEDREAM_5_PRO_MODEL_ID`) on the Fast network with Premium
+Spark. Both support text-to-image, 1–10 reference edits and layer extraction.
+Each takes the same options and dimensions as its Uncensored counterpart below.
+Standard models require no Uncensored agreement. Chat selectors “Seedream 5.5
+Standard” and “Seedream 5.5 Filtered” select the filtered 5.5 model. “Seedream
+5.5” selects 5.5 Uncensored and “Seedream Uncensored” selects 5.0 Pro Uncensored.
+
 Seedream 5.0 Pro Uncensored uses `modelId: 'seedream-5-0-pro-uncensored'`
 (exported as `SEEDREAM_5_PRO_UNCENSORED_MODEL_ID`; test with `isSeedreamModel()`):
 text-to-image, or edits from 1-10 `contextImages` in source order. It is
@@ -627,11 +635,13 @@ bounds and names. Use `job.getLayerUrl(zIndex)` for a fresh ownership-checked UR
 Seedream 5.5 Uncensored uses `modelId: 'seedream-5-5-uncensored'` (exported as
 `SEEDREAM_5_5_UNCENSORED_MODEL_ID`). It takes the same requests and agreement as
 5.0 Pro and is chosen only by name; `seedream-uncensored` still selects 5.0 Pro.
-Custom sizes run from 921,600 to 4,624,220 pixels at 1:16 to 16:1. Native sizes:
+Custom sizes run from 921,600 to 8,294,400 pixels at 1:16 to 16:1. Native sizes:
 1K 1024x1024, 1152x864, 864x1152, 1424x800, 800x1424, 1248x832, 832x1248, 1568x672;
 1.5K 1536x1536, 1792x1344, 1344x1792, 2048x1152, 1152x2048, 1872x1248, 1248x1872,
 2352x1008; 2K 2048x2048, 2368x1776, 1776x2368, 2816x1584, 1584x2816, 2496x1664,
 1664x2496, 3136x1344.
+4K (both 5.5 ids): 2880x2880, 3840x2160, 2160x3840, 3264x2448, 2448x3264,
+3504x2336, 2336x3504, 4368x1872. Pass explicit `width` and `height`.
 `seedreamBackground: 'opaque' | 'transparent' | 'auto'` (5.5 only, default
 'opaque'): transparent returns RGBA for text-to-image and for edits from up to 10
 references; auto lets the model decide. Transparent and auto need PNG or WebP

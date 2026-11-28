@@ -14,6 +14,8 @@ import {
   isKreaIdentityEditModel,
   isQwenImageEditModel,
   isSeedreamModel,
+  SEEDREAM_5_PRO_MODEL_ID,
+  SEEDREAM_5_5_MODEL_ID,
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID
 } from '../lib/validation.js';
@@ -108,6 +110,8 @@ export const PREFERRED_MODEL_IDS = {
     seedream5ProUncensored: 'seedream-5-0-pro-uncensored',
     // Seedream 5.5 Uncensored: the same agreement, also chosen only by name.
     seedream55Uncensored: 'seedream-5-5-uncensored',
+    seedream55: SEEDREAM_5_5_MODEL_ID,
+    seedream5Pro: SEEDREAM_5_PRO_MODEL_ID,
     flux1Schnell: 'flux1-schnell-fp8',
     chromaFlash: 'chroma-v.46-flash_fp8',
     zTurbo: 'z_image_turbo_bf16',
@@ -282,11 +286,14 @@ const GPT_IMAGE_25_SELECTORS: Record<string, string> = {
   flare: PREFERRED_MODEL_IDS.image.gptImage25Flare
 };
 
-// Seedream 5.0 Pro Uncensored is one model for text-to-image and 1-10
-// reference edits, so generate_image and edit_image share its selectors. Every
-// selector names the uncensored model: no standard Seedream ships, and a bare
-// "seedream" is left free for one.
+// Seedream uses the same selectors for generation and reference edits.
 const SEEDREAM_SELECTORS: Record<string, string> = {
+  'seedream-5.5': SEEDREAM_5_5_UNCENSORED_MODEL_ID,
+  'seedream-5.5-standard': SEEDREAM_5_5_MODEL_ID,
+  'seedream-5.5-filtered': SEEDREAM_5_5_MODEL_ID,
+  'seedream-5.0-pro': SEEDREAM_5_PRO_MODEL_ID,
+  'seedream-5-pro': SEEDREAM_5_PRO_MODEL_ID,
+  'seedream-5.0-pro-standard': SEEDREAM_5_PRO_MODEL_ID,
   'seedream-5-pro-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   'seedream-5.0-pro-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   'seedream-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,

@@ -34,7 +34,6 @@ assert.equal(sdk.isSeedreamModel, isSeedreamModel);
 assert.equal(PREFERRED_MODEL_IDS.image.seedream5ProUncensored, SEEDREAM);
 assert.equal(isSeedreamModel(SEEDREAM), true);
 for (const other of [
-  'seedream-5-0-pro',
   'seedream-5-0-flash-uncensored',
   'seedream-5-0-pro-uncensored-v2',
   'seedream',
@@ -211,6 +210,8 @@ async function checkToolExecution() {
   // never pick the agreement-gated model for a call that names no model.
   const pool = [
     image(SEEDREAM, 50),
+    image(sdk.SEEDREAM_5_PRO_MODEL_ID, 50),
+    image(sdk.SEEDREAM_5_5_MODEL_ID, 50),
     image('gpt-image-2', 9),
     image('z_image_turbo_bf16', 3),
     image('qwen_image_edit_2511_fp8_lightning', 1)
@@ -232,6 +233,18 @@ async function checkToolExecution() {
   assert.equal(result.success, false);
   assert.match(result.error, /No compatible image models currently available/);
   assert.equal(captured, undefined);
+
+  for (const [selector, expected] of [
+    ['Seedream 5.0 Pro Standard', sdk.SEEDREAM_5_PRO_MODEL_ID],
+    ['Seedream 5.5 Standard', sdk.SEEDREAM_5_5_MODEL_ID]
+  ]) {
+    for (const name of ['generate_image', 'edit_image']) {
+      const args = name === 'edit_image' ? { source_image_url: tinyPng } : {};
+      const named = await tools.execute(call(name, { ...args, model: selector }));
+      assert.equal(named.success, true, named.error);
+      assert.equal(captured.modelId, expected);
+    }
+  }
 
   // Named, it is chosen, and takes no negative prompt, seed or steps.
   captured = undefined;
@@ -388,7 +401,7 @@ for (const modelId of ['gpt-image-2.5-sunburst', 'z_image_turbo_bf16']) {
 }
 // 5.0 Pro keeps its 4,194,304-pixel and 8192-px limits: 5.5's larger sizes are refused.
 for (const [width, height] of [
-  [2830, 1634], // exactly 4,624,220: Seedream 5.5's ceiling
+  [2830, 1634], // exactly 4,624,220, above the 5.0 Pro ceiling
   [2816, 1584] // 4,460,544: a native Seedream 5.5 2K size
 ]) {
   assert.throws(

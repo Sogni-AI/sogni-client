@@ -141,9 +141,7 @@ function normalizeImageOutputFormat(value: unknown): string | undefined {
 }
 
 /**
- * Image models a tool call may land on. Seedream 5.0 Pro Uncensored needs a
- * one-time agreement and is Spark-only, so it is chosen only when the call
- * names it; a call that names no image model keeps choosing among the others.
+ * Image tools use a Seedream model only when the caller selects it by name.
  */
 function imageModelFilter(
   requestedModel: string | undefined,

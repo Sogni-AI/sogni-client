@@ -73,7 +73,7 @@ export type GptImageQuality =
   | 'hd';
 export type GptImageBackground = 'opaque' | 'auto' | 'transparent';
 /**
- * Seedream 5.5 Uncensored background mode (`seedreamBackground`). `'opaque'`
+ * Seedream 5.5 background mode (`seedreamBackground`). `'opaque'`
  * is the default; `'transparent'` returns an RGBA image and `'auto'` lets the
  * model decide from the prompt.
  */
@@ -111,7 +111,7 @@ export interface ImageLayerTextLine {
   runs: ImageLayerTextRun[];
 }
 /**
- * Rich-text recognition of a regular text layer (Seedream 5.5 Uncensored with
+ * Rich-text recognition of a regular text layer (Seedream 5.5 with
  * `seedreamLayerTextRecognition`). Present only on layers the model classes as
  * regular text; artistic text, handwriting and non-text layers have none.
  */
@@ -134,7 +134,7 @@ export interface ImageLayer {
   boundingBox: ImageLayerBoundingBox;
   name?: string;
   description?: string;
-  /** Seedream 5.5 Uncensored text recognition, when asked for and the layer is regular text. */
+  /** Seedream 5.5 text recognition, when asked for and the layer is regular text. */
   textRecognition?: ImageLayerTextRecognition;
 }
 export type VideoOutputFormat = 'mp4' | 'mov';
@@ -1235,7 +1235,7 @@ export interface ImageProjectParams
   /**
    * Context images for multi-reference image generation.
    * GPT Image 2 supports up to 16 context images.
-   * Seedream 5.0 Pro Uncensored and Seedream 5.5 Uncensored support up to 10 context images.
+   * Seedream 5.0 Pro and Seedream 5.5 support up to 10 context images.
    * Qwen Image Edit supports up to 3 context images.
    * Krea 2 Identity Edit supports up to 2 context images.
    * Legacy Flux Kontext matching supports up to 2 context images.
@@ -1303,7 +1303,7 @@ export interface ImageProjectParams
   /** PNG alpha mask, uploaded in the referenceMask asset slot for durable replay. */
   gptImageMask?: InputMedia;
   /**
-   * Seedream 5.5 Uncensored only: `'transparent'` returns an RGBA image,
+   * Seedream 5.5 only: `'transparent'` returns an RGBA image,
    * `'auto'` lets the model decide, `'opaque'` (the default) returns RGB.
    * Transparent and auto need PNG or WebP output and cannot combine with
    * layer decomposition.
@@ -1311,8 +1311,8 @@ export interface ImageProjectParams
   seedreamBackground?: SeedreamBackground;
   /**
    * Split exactly one context image into a base image and RGBA PNG layers:
-   * up to 16 layers on Seedream 5.0 Pro Uncensored, up to 99 on Seedream 5.5
-   * Uncensored. The aspect ratio follows the input, `numberOfMedia` must be 1,
+   * up to 16 layers on Seedream 5.0 Pro, up to 99 on Seedream 5.5.
+   * The aspect ratio follows the input, `numberOfMedia` must be 1,
    * and the completed job carries the layers in `job.layers`; `job.resultUrl`
    * is the base image.
    */
@@ -1320,12 +1320,12 @@ export interface ImageProjectParams
   /** Resolution of the base and extracted layers. Defaults to 1.5K. */
   seedreamLayerSize?: SeedreamLayerSize;
   /**
-   * Seedream 5.5 Uncensored layer decomposition only: the most images to
+   * Seedream 5.5 layer decomposition only: the most images to
    * return, base included, an integer from 2 to 100. Defaults to 17.
    */
   seedreamLayerMaxImages?: number;
   /**
-   * Seedream 5.5 Uncensored layer decomposition only: also return rich-text
+   * Seedream 5.5 layer decomposition only: also return rich-text
    * recognition (`layer.textRecognition`) for layers of regular text.
    * Defaults to false.
    */
@@ -1589,17 +1589,17 @@ export interface EstimateRequest {
   /** Resolution of the base and extracted layers. Defaults to 1.5K. */
   seedreamLayerSize?: SeedreamLayerSize;
   /**
-   * Seedream 5.5 Uncensored layer decomposition: the most images the job may
+   * Seedream 5.5 layer decomposition: the most images the job may
    * return, base included (2-100, default 17). The quote reserves this many.
    */
   seedreamLayerMaxImages?: number;
   /**
-   * Seedream 5.5 Uncensored background mode. Accepted so a project's own
+   * Seedream 5.5 background mode. Accepted so a project's own
    * parameters can be quoted; it does not change the price and is not sent.
    */
   seedreamBackground?: SeedreamBackground;
   /**
-   * Seedream 5.5 Uncensored text recognition. Accepted so a project's own
+   * Seedream 5.5 text recognition. Accepted so a project's own
    * parameters can be quoted; it does not change the price and is not sent.
    */
   seedreamLayerTextRecognition?: boolean;

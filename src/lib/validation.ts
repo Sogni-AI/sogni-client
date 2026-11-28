@@ -147,25 +147,27 @@ export const SEEDREAM_5_PRO_UNCENSORED_MODEL_ID = 'seedream-5-0-pro-uncensored';
 /**
  * Seedream 5.5 Uncensored: ByteDance's Seedream 5.5 with the contract of
  * Seedream 5.0 Pro Uncensored (text-to-image, 1-10 reference edits and the
- * same one-time agreement), plus sizes up to 4,624,220 pixels, transparent
+ * same one-time agreement), plus sizes up to 8,294,400 pixels, transparent
  * backgrounds (`seedreamBackground`) and up to 99 decomposition layers with
  * optional text recognition. Chosen only by name.
  */
 export const SEEDREAM_5_5_UNCENSORED_MODEL_ID = 'seedream-5-5-uncensored';
 
+export const SEEDREAM_5_PRO_MODEL_ID = 'seedream-5-0-pro';
+export const SEEDREAM_5_5_MODEL_ID = 'seedream-5-5';
+
 const SEEDREAM_MODEL_IDS = new Set([
+  SEEDREAM_5_PRO_MODEL_ID,
+  SEEDREAM_5_5_MODEL_ID,
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID
 ]);
 const SEEDREAM_MAX_CONTEXT_IMAGES = 10;
-// Output limits: 921,600 (1280x720) pixels up to 4,194,304 (2048x2048) on 5.0
-// Pro and 4,624,220 (2048x2048x1.1025) on 5.5, at an aspect ratio from 1:16 to
-// 16:1. Together they bound each edge to 240-8192 px on 5.0 Pro (3840x240 and
-// 8192x512 are the extremes) and 240-8595 px on 5.5 (8595x538).
+// Both 5.5 models can reach 11520x720 at the 16:1 aspect limit.
 const SEEDREAM_MIN_PIXELS = 921_600;
 const SEEDREAM_MAX_PIXELS = 4_194_304;
-const SEEDREAM_5_5_MAX_PIXELS = 4_624_220;
-const SEEDREAM_5_5_MAX_EDGE = 8595;
+const SEEDREAM_5_5_MAX_PIXELS = 8_294_400;
+const SEEDREAM_5_5_MAX_EDGE = 11520;
 const SEEDREAM_MAX_ASPECT_RATIO = 16;
 const SEEDREAM_LAYER_SIZES = ['1K', '1.5K', '2K'];
 const SEEDREAM_BACKGROUNDS = ['opaque', 'transparent', 'auto'];
@@ -177,7 +179,11 @@ const SEEDREAM_5_5_ONLY_OPTIONS = [
   'seedreamLayerTextRecognition'
 ] as const;
 
-/** Whether `modelId` is a Seedream image model (Seedream 5.0 Pro Uncensored or Seedream 5.5 Uncensored). */
+function isSeedream55Model(modelId?: string): boolean {
+  return modelId === SEEDREAM_5_5_MODEL_ID || modelId === SEEDREAM_5_5_UNCENSORED_MODEL_ID;
+}
+
+/** Whether `modelId` is a Standard or Uncensored Seedream image model. */
 export function isSeedreamModel(modelId?: string): boolean {
   return modelId !== undefined && SEEDREAM_MODEL_IDS.has(modelId);
 }
@@ -186,7 +192,7 @@ export function isSeedreamModel(modelId?: string): boolean {
  * Check a Seedream request before anything is uploaded: at most 10 non-empty
  * reference images, a custom size inside the model's pixel and aspect-ratio
  * limits, the one-reference rule of layer decomposition, and the Seedream 5.5
- * Uncensored background and layer options.
+ * background and layer options.
  */
 export function validateSeedreamOptions(params: ImageProjectParams): void {
   if (!isSeedreamModel(params.modelId)) {
@@ -201,11 +207,14 @@ export function validateSeedreamOptions(params: ImageProjectParams): void {
       throw new Error(`seedreamBackground requires ${SEEDREAM_5_5_UNCENSORED_MODEL_ID}`);
     return;
   }
-  const isSeedream55 = params.modelId === SEEDREAM_5_5_UNCENSORED_MODEL_ID;
+  const isSeedream55 = isSeedream55Model(params.modelId);
   if (!isSeedream55) {
+    const requiredModel =
+      params.modelId === SEEDREAM_5_PRO_MODEL_ID
+        ? SEEDREAM_5_5_MODEL_ID
+        : SEEDREAM_5_5_UNCENSORED_MODEL_ID;
     for (const option of SEEDREAM_5_5_ONLY_OPTIONS) {
-      if (params[option] !== undefined)
-        throw new Error(`${option} requires ${SEEDREAM_5_5_UNCENSORED_MODEL_ID}`);
+      if (params[option] !== undefined) throw new Error(`${option} requires ${requiredModel}`);
     }
   }
   if (
@@ -276,7 +285,7 @@ export function validateSeedreamOptions(params: ImageProjectParams): void {
   const pixels = width * height;
   const aspectRatio = Math.max(width, height) / Math.min(width, height);
   const maxPixels = isSeedream55 ? SEEDREAM_5_5_MAX_PIXELS : SEEDREAM_MAX_PIXELS;
-  const maxPixelsLabel = isSeedream55 ? '4,624,220' : '4,194,304';
+  const maxPixelsLabel = isSeedream55 ? '8,294,400' : '4,194,304';
   if (
     pixels < SEEDREAM_MIN_PIXELS ||
     pixels > maxPixels ||
@@ -350,7 +359,7 @@ function getCustomImageSizeBounds(modelId?: string): { min: number; max: number 
   if (isGptImageModel(modelId)) {
     return { min: 256, max: 3840 };
   }
-  if (modelId === SEEDREAM_5_5_UNCENSORED_MODEL_ID) {
+  if (isSeedream55Model(modelId)) {
     return { min: 240, max: SEEDREAM_5_5_MAX_EDGE };
   }
   if (isSeedreamModel(modelId)) {
@@ -468,7 +477,7 @@ export function isComfyModel(modelId: string): boolean {
 /**
  * Get the maximum number of context images supported by a model.
  * - GPT Image 2: 16 images
- * - Seedream 5.0 Pro Uncensored: 10 images
+ * - Seedream: 10 images
  * - FLUX 3 Image Klein: 10 images (optional)
  * - Qwen Image Edit: 3 images
  * - Krea 2 Identity Edit: 2 images
