@@ -611,9 +611,11 @@ For filtered Seedream, use `seedream-5-5` (`SEEDREAM_5_5_MODEL_ID`) or
 `seedream-5-0-pro` (`SEEDREAM_5_PRO_MODEL_ID`) on the Fast network with Premium
 Spark. Both support text-to-image, 1–10 reference edits and layer extraction.
 Each takes the same options and dimensions as its Uncensored counterpart below.
-Standard models require no Uncensored agreement. Chat selectors “Seedream 5.5
-Standard” and “Seedream 5.5 Filtered” select the filtered 5.5 model. “Seedream
-5.5” selects 5.5 Uncensored and “Seedream Uncensored” selects 5.0 Pro Uncensored.
+Standard models require no Uncensored agreement. Chat selectors “seedream”,
+“Seedream 5.5 Standard” and “Seedream 5.5 Filtered” select the filtered 5.5
+model; “Seedream 5.0 Pro”, “Seedream 5 Pro” and “Seedream 5.0 Pro Standard”
+select filtered 5.0 Pro. “Seedream 5.5” selects 5.5 Uncensored and “Seedream
+Uncensored” selects 5.0 Pro Uncensored.
 
 Seedream 5.0 Pro Uncensored uses `modelId: 'seedream-5-0-pro-uncensored'`
 (exported as `SEEDREAM_5_PRO_UNCENSORED_MODEL_ID`; test with `isSeedreamModel()`):

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const sdk = require('../dist');
 const {
-  PREFERRED_MODEL_IDS,
   isEditImageModel,
   resolveHostedToolModelSelector
 } = require('../dist/Chat/modelRouting.js');
@@ -28,8 +27,6 @@ function request(modelId, params) {
 test('Standard IDs and artist-facing names resolve on both image tools', () => {
   assert.equal(sdk.SEEDREAM_5_5_MODEL_ID, standard55);
   assert.equal(sdk.SEEDREAM_5_PRO_MODEL_ID, standardPro);
-  assert.equal(PREFERRED_MODEL_IDS.image.seedream55, standard55);
-  assert.equal(PREFERRED_MODEL_IDS.image.seedream5Pro, standardPro);
   for (const [model, aliases] of [
     [standard55, ['Seedream 5.5 Standard', 'Seedream 5.5 Filtered']],
     [standardPro, ['Seedream 5.0 Pro', 'Seedream 5 Pro', 'Seedream 5.0 Pro Standard']],

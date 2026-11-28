@@ -775,7 +775,7 @@ See the [model guide](https://docs.sogni.ai/models/gpt-image-2-6/) for limits an
 
 ### Seedream Standard
 
-Use `seedream-5-5` (`SEEDREAM_5_5_MODEL_ID`) or `seedream-5-0-pro` (`SEEDREAM_5_PRO_MODEL_ID`) for filtered image generation and edits with up to 10 `contextImages`. Both use Premium Spark on the Fast network. Standard models are available with either Sensitive Content Filter setting and require no Uncensored agreement.
+Use `seedream-5-5` (`SEEDREAM_5_5_MODEL_ID`) or `seedream-5-0-pro` (`SEEDREAM_5_PRO_MODEL_ID`) for filtered image generation and edits with up to 10 `contextImages`. Both use Premium Spark on the Fast network. Standard models are available with either Sensitive Content Filter setting and require no Uncensored agreement. Hosted chat tools (`generate_image`, `edit_image`) use them only when the call names them: a bare `seedream`, "Seedream 5.5 Standard" or "Seedream 5.5 Filtered" selects `seedream-5-5`, and "Seedream 5.0 Pro", "Seedream 5 Pro" or "Seedream 5.0 Pro Standard" selects `seedream-5-0-pro`. "Seedream 5.5" still selects 5.5 Uncensored.
 
 Both versions support layer extraction. Seedream 5.5 also supports transparency, layer count controls and text recognition. For a 4K landscape image, pass `modelId: 'seedream-5-5'`, `width: 3840` and `height: 2160`. Both 5.5 variants accept the sizes below. Seedream 5.0 Pro supports up to 4,194,304 pixels.
 
@@ -800,7 +800,7 @@ It shares the one-time likeness and consent agreement of Seedance 2.5 Uncensored
 
 ### Seedream 5.5 Uncensored
 
-Seedream 5.5 Uncensored (`seedream-5-5-uncensored`) takes the same requests as 5.0 Pro: text-to-image or edits from 1-10 `contextImages`, Spark-only, no negative prompt, seed or steps, and the same one-time agreement. It is chosen only by name; `seedream-uncensored` and the other unversioned names still select 5.0 Pro. Custom sizes run from 921,600 to 8,294,400 pixels at an aspect ratio from 1:16 to 16:1. Its native sizes are:
+Seedream 5.5 Uncensored (`seedream-5-5-uncensored`) takes the same requests as 5.0 Pro: text-to-image or edits from 1-10 `contextImages`, Spark-only, no negative prompt, seed or steps, and the same one-time agreement. It is chosen only by name; `seedream-uncensored` still selects 5.0 Pro Uncensored. Custom sizes run from 921,600 to 8,294,400 pixels at an aspect ratio from 1:16 to 16:1. Its native sizes are:
 
 - 1K: 1024x1024, 1152x864, 864x1152, 1424x800, 800x1424, 1248x832, 832x1248, 1568x672
 - 1.5K: 1536x1536, 1792x1344, 1344x1792, 2048x1152, 1152x2048, 1872x1248, 1248x1872, 2352x1008
@@ -2254,7 +2254,7 @@ scheduler and dimension bounds. Both presets accept compatible Personal LoRAs.
 | `chroma1-hd_fp8_scaled`               | **Chroma1-HD** - Final high-res Chroma (uncensored)      | Highest-fidelity Chroma output, LoRA-capable                                                                 |
 | `qwen_image_edit_2511_fp8_lightning`  | **Qwen Image Edit Lightning** - Fast 4-step editing      | Rapid reference-based image generation                                                                       |
 | `qwen_image_edit_2511_fp8`            | **Qwen Image Edit** - High quality 20-step editing       | Professional image editing with context awareness                                                            |
-| `seedream-5-0-pro` | **Seedream 5.0 Pro Standard** | Filtered generation, reference edits and layer extraction up to 2K |
+| `seedream-5-0-pro` | **Seedream 5.0 Pro** | Filtered generation, reference edits and layer extraction up to 2K |
 | `seedream-5-5` | **Seedream 5.5 Standard** | Filtered generation and reference edits up to 4K, transparency and layer extraction |
 | `seedream-5-0-pro-uncensored`         | **Seedream 5.0 Pro Uncensored** - ByteDance, external API | Text-to-image and edits from 1-10 reference images; accept the Seedance 2.5 Uncensored agreement first (error 4103 until then) |
 | `seedream-5-5-uncensored`             | **Seedream 5.5 Uncensored** - ByteDance, external API     | Text-to-image and edits from 1-10 reference images up to 8,294,400 pixels, transparent backgrounds, up to 99 layers; same agreement |

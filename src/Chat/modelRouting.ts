@@ -110,8 +110,6 @@ export const PREFERRED_MODEL_IDS = {
     seedream5ProUncensored: 'seedream-5-0-pro-uncensored',
     // Seedream 5.5 Uncensored: the same agreement, also chosen only by name.
     seedream55Uncensored: 'seedream-5-5-uncensored',
-    seedream55: SEEDREAM_5_5_MODEL_ID,
-    seedream5Pro: SEEDREAM_5_PRO_MODEL_ID,
     flux1Schnell: 'flux1-schnell-fp8',
     chromaFlash: 'chroma-v.46-flash_fp8',
     zTurbo: 'z_image_turbo_bf16',

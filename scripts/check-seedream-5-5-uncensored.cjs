@@ -153,7 +153,10 @@ for (const [width, height] of [
 }
 assert.equal(validateCustomImageSize(11520, { modelId: SEEDREAM_55 }), 11520);
 assert.equal(validateCustomImageSize(240, { modelId: SEEDREAM_55 }), 240);
-assert.throws(() => validateCustomImageSize(11521, { modelId: SEEDREAM_55 }), /less or equal 11520/);
+assert.throws(
+  () => validateCustomImageSize(11521, { modelId: SEEDREAM_55 }),
+  /less or equal 11520/
+);
 assert.throws(() => validateCustomImageSize(239, { modelId: SEEDREAM_55 }), /greater or equal 240/);
 for (const [width, height] of [
   [1024, 768], // 786,432 pixels
