@@ -28,10 +28,10 @@ assert.equal(build({ width: 2048, height: 2048 }).width, 2048);
 
 assert.throws(() => build({ startingImage: undefined }), /requires startingImage/);
 assert.throws(() => build({ templateVariant: 'x3' }), /templateVariant must be one of: x2, x4/);
-assert.throws(() => build({ width: 2064, height: 2064 }), /Width|2048/);
+assert.throws(() => build({ width: 2064, height: 2064 }), /x2 accepts sources up to 25 tiles/);
 // 64 tiles is the cap, so 1600x1600 at x4 is still accepted (same as the socket's rule)
 assert.equal(build({ templateVariant: 'x4', width: 1600, height: 1600 }).width, 1600);
-assert.throws(() => build({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to 1536x1536/);
+assert.throws(() => build({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to 64 tiles/);
 assert.throws(() => build({ templateVariant: 'x4', width: 2048, height: 2048 }), /x4 accepts sources up to/);
 assert.throws(() => build({ width: 32, height: 512 }), /Width|64/);
 // size is checked only when both are given

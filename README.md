@@ -2152,8 +2152,8 @@ image 2x or 4x. It is selected only by naming the id; no existing model, default
 `startingImage` is required and there is no prompt. `width` and `height` are the SOURCE image's pixels
 (not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only) or `'x4'`.
 The output is the source size times the scale. Accepted sources are at least 64 px on each edge and at most
-25 tiles at 2x (up to 2048x2048) or 64 tiles at 4x (up to 1536x1536); a larger source is refused, never
-clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
+25 tiles at 2x or 64 tiles at 4x (timed up to 1536x1536 at 4x and 2048x2048 at 2x); a source past the
+tile rule is refused, never clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
 Socket's. Offer it only when the model appears in `sogni.projects.waitForModels()`. It needs a worker
 with 16 GB VRAM and 30 GiB RAM (10.42 GB checkpoint).
 

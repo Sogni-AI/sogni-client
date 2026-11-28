@@ -311,7 +311,7 @@ model first, then edit its output.
 
 ### Image upscale (Kandinsky ImageSR 2.0)
 
-Opt-in `modelId: KANDINSKY_IMAGESR2_MODEL_ID` (`kandinsky_imagesr2_bf16`). `startingImage` required, no prompt. `width`/`height` are the SOURCE image's pixels (min 64 per edge; at most 2048x2048 at x2 (25 tiles) or 1536x1536 at x4 (64 tiles), refused not clamped); `templateVariant` `'x2'` (default when omitted, this id only) or `'x4'`. The quote is the Socket's. Use it only when listed by `sogni.projects.waitForModels()`.
+Opt-in `modelId: KANDINSKY_IMAGESR2_MODEL_ID` (`kandinsky_imagesr2_bf16`). `startingImage` required, no prompt. `width`/`height` are the SOURCE image's pixels (min 64 per edge; at most 25 tiles at x2 or 64 tiles at x4, timed up to 1536x1536 at 4x and 2048x2048 at 2x; past the tile rule it is refused, not clamped); `templateVariant` `'x2'` (default when omitted, this id only) or `'x4'`. The quote is the Socket's. Use it only when listed by `sogni.projects.waitForModels()`.
 
 ### Image to 3D (Pixal3D)
 

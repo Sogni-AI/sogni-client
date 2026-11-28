@@ -398,16 +398,15 @@ export function validateKandinskyImageSr2Source(
   const tiles = kandinskyTileCount(variant, w, h);
   const maxTiles = KANDINSKY_IMAGESR2_MAX_TILES[variant];
   if (tiles > maxTiles) {
-    const largest = variant === 'x4' ? '1536x1536' : '2048x2048';
     throw new Error(
-      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${largest} (${maxTiles} tiles); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
+      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${maxTiles} tiles (timed up to 1536x1536 at 4x and 2048x2048 at 2x); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
     );
   }
 }
 
 function getCustomImageSizeBounds(modelId?: string): { min: number; max: number } {
   if (modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
-    return { min: KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE, max: 2048 };
+    return { min: KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE, max: Number.MAX_SAFE_INTEGER };
   }
   if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || '')) {
     return { min: 512, max: 2048 };
