@@ -5,9 +5,6 @@ export const SEND_READY_TIMEOUT_MS = 30_000;
 // timeout is ambiguous: the socket may already have sent the request.
 export const REQUEST_ACK_TIMEOUT_MS = SEND_READY_TIMEOUT_MS + 5_000;
 
-// performance.now() has a different origin in each tab.
-export const monotonicEpochMs = () => performance.timeOrigin + performance.now();
-
 // Local to the SDK. A forwarding tab learns the actual writer's connection
 // from its ACK. An expired forward identifies the primary that could have
 // written it. Older peers have no receipt.

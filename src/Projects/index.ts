@@ -1778,16 +1778,6 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     );
   }
 
-  private _nextMissingLookupAt(project: Project): number {
-    const request = this._unadmittedRequests.get(project.id);
-    const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
-    const remaining = (confirmAt ?? 0) - performance.now();
-    return Math.max(
-      this._lastSubmittedAt(project) + this._recoveryTuning.recentlyCreatedGraceMs,
-      remaining > 0 ? Date.now() + remaining : 0
-    );
-  }
-
   private handleServerConnected() {
     this.transportDisconnected = false;
     this._connectedAt = Date.now();
@@ -2221,18 +2211,26 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // Tracked, unfinished projects the server did not mention: either they
     // finished (and the socket has already posted them to the REST API) or they
     // are gone. Projects created moments ago may simply not be registered yet.
-    const unlisted = this.projects.filter((p) => !p.finished && !seen.has(p.id));
-    const missing = unlisted.filter(
-      (p) => !this._awaitingResubmit.has(p.id) && this._nextMissingLookupAt(p) <= requestedAt
-    );
-    // Awaiting-resubmit projects schedule their own recheck once re-sent.
-    const deferred = unlisted.filter(
-      (p) => !missing.includes(p) && !this._awaitingResubmit.has(p.id)
-    );
-    if (deferred.length) {
-      const judgeableAt = Math.min(...deferred.map((p) => this._nextMissingLookupAt(p)));
-      this._scheduleRecheck(judgeableAt - Date.now());
+    const missing: Project[] = [];
+    let nextLookupAt = Infinity;
+    for (const project of this.projects) {
+      if (project.finished || seen.has(project.id) || this._awaitingResubmit.has(project.id))
+        continue;
+      const request = this._unadmittedRequests.get(project.id);
+      const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+      const remaining = (confirmAt ?? 0) - performance.now();
+      let lookupAt = this._lastSubmittedAt(project) + this._recoveryTuning.recentlyCreatedGraceMs;
+      if (remaining > 0) {
+        // The SDK owns the next confirmation. Consumers can skip their own lookup.
+        result.active.push(project.id);
+        lookupAt = Math.max(lookupAt, Date.now() + remaining);
+      } else if (lookupAt <= requestedAt) {
+        missing.push(project);
+        continue;
+      }
+      nextLookupAt = Math.min(nextLookupAt, lookupAt);
     }
+    if (Number.isFinite(nextLookupAt)) this._scheduleRecheck(nextLookupAt - Date.now());
     if (missing.length) {
       const resolved = await this.resolveMissing(missing.map((p) => p.id));
       assertSession();

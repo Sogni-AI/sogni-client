@@ -30,6 +30,7 @@ interface SocketSend<T extends MessageType = MessageType> {
   type: 'socket-send' | 'socket-resend';
   payload: { type: T; data: SocketMessageMap[T] };
   sessionId?: string;
+  recovery?: true;
 }
 
 interface SocketConnect {
@@ -376,15 +377,21 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     // An election below can select a different peer, including an older SDK.
     const boundedPrimary =
       optedIn && this._admissionConnection && this.coordinator.currentPrimaryId;
+    const forward: SocketSend<T> = {
+      type: 'socket-send',
+      payload: { type: messageType, data },
+      ...(this._sessionId ? { sessionId: this._sessionId } : {})
+    };
+    // The coordinator calls this after any election. A primary with no advertised
+    // connection can always deliver socket-send. The optional marker also lets an
+    // updated primary recognize the retry while its socket is still connecting.
+    const recoveryForward = (): SocketSend<T> => {
+      if (this._admissionConnection) return { ...forward, type: 'socket-resend' };
+      return { ...forward, recovery: true };
+    };
     try {
       const connectionId = await this.coordinator.sendMessage(
-        {
-          // A legacy primary ignores this operation. It must never write a
-          // retry whose subsequent close it cannot distinguish from sign-out.
-          type: resend ? 'socket-resend' : 'socket-send',
-          payload: { type: messageType, data },
-          ...(this._sessionId ? { sessionId: this._sessionId } : {})
-        },
+        resend ? recoveryForward : forward,
         REQUEST_ACK_TIMEOUT_MS,
         optedIn || resend
       );
@@ -402,7 +409,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     }
   }
 
-  private async handleMessage(message: Message, deadline?: number, writeDeadline?: number) {
+  private async handleMessage(message: Message, deadline?: number) {
     if (this._disposed) throw new Error('WebSocket client disposed');
     this._logger.debug('Received control message', redactMediaKey(message));
     switch (message.type) {
@@ -415,13 +422,9 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
         if (message.sessionId && message.sessionId !== this._sessionId) {
           throw new Error('The account changed. Submit this request again.');
         }
-        if (message.type === 'socket-resend') recoveryRequests.add(message.payload.data as object);
-        await this.socketClient.send(
-          message.payload.type,
-          message.payload.data,
-          deadline,
-          writeDeadline
-        );
+        if (message.recovery || message.type === 'socket-resend')
+          recoveryRequests.add(message.payload.data as object);
+        await this.socketClient.send(message.payload.type, message.payload.data, deadline);
         const receipt = submissionConnections.get(message.payload.data as object);
         return typeof receipt === 'string' ? receipt : undefined;
       }

@@ -9,7 +9,6 @@ import { isNotRecoverable } from './ErrorCode.js';
 import { LIB_VERSION } from '../../version.js';
 import {
   admissionTransports,
-  monotonicEpochMs,
   recoveryRequests,
   SEND_READY_TIMEOUT_MS,
   submissionConnections
@@ -496,16 +495,11 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   async send<T extends MessageType>(
     messageType: T,
     data: SocketMessageMap[T],
-    deadline = Date.now() + SEND_READY_TIMEOUT_MS,
-    writeDeadline?: number
+    deadline = Date.now() + SEND_READY_TIMEOUT_MS
   ) {
     const assertSession = captureRequestSession(this.auth);
     const remaining = () => {
-      const wallRemaining = deadline - Date.now();
-      const ms =
-        writeDeadline === undefined
-          ? wallRemaining
-          : Math.min(wallRemaining, writeDeadline - monotonicEpochMs());
+      const ms = deadline - Date.now();
       if (ms <= 0) throw new Error('WebSocket connection timeout');
       return ms;
     };

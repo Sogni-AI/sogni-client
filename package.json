@@ -114,7 +114,6 @@
     "test:project-timeouts": "npm run build && node scripts/check-project-timeouts.cjs",
     "test:project-recovery": "npm run build && node scripts/check-project-recovery.cjs",
     "test:project-admission-recovery": "npm run build && node scripts/check-project-admission-recovery.cjs",
-    "test:project-admission-interop": "npm run build && node scripts/check-project-admission-interop.cjs",
     "test:project-error-categories": "npm run build && node scripts/check-project-error-categories.cjs",
     "test:project-results": "npm run build && node scripts/check-project-results.cjs",
     "test:chat-transport-recovery": "npm run build && node scripts/check-chat-transport-recovery.cjs",

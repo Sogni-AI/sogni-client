@@ -1,10 +1,6 @@
 import getUUID from '../../../lib/getUUID.js';
 import { Logger } from '../../../lib/DefaultLogger.js';
-import {
-  MessageDeliveryUncertainError,
-  monotonicEpochMs,
-  SEND_READY_TIMEOUT_MS
-} from '../requestDelivery.js';
+import { MessageDeliveryUncertainError, SEND_READY_TIMEOUT_MS } from '../requestDelivery.js';
 import { redactMediaKey } from '../../../lib/mediaEncryption/redact.js';
 
 const PRIMARY_HEARTBEAT_INTERVAL = 2000;
@@ -77,7 +73,6 @@ interface Envelope {
   senderId: string;
   recipientId?: string;
   timestamp: number;
-  writeDeadline?: number;
   message: Message;
 }
 
@@ -94,7 +89,7 @@ if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
 
 interface Callbacks<M, N> {
   onRoleChange: (isPrimary: boolean) => void;
-  onMessage: (message: M, deadline?: number, writeDeadline?: number) => Promise<void | string>;
+  onMessage: (message: M, deadline?: number) => Promise<void | string>;
   onNotification: (notification: N, senderId: string) => void;
 }
 
@@ -120,7 +115,7 @@ interface Options<M, N> {
  * @template M - The type of messages being broadcast to other tabs/windows.
  * @template N - The type of notifications being handled within the coordinator.
  */
-class ChannelCoordinator<M, N> {
+class ChannelCoordinator<M extends { type: string }, N> {
   private readonly id: string = getUUID();
   private priority = Date.now();
   private readonly channel = new BroadcastChannel(CHANNEL_NAME);
@@ -456,7 +451,7 @@ class ChannelCoordinator<M, N> {
     // so an expired request is never forwarded; control messages still apply.
     const deadline = envelope.timestamp + SEND_READY_TIMEOUT_MS;
     Promise.resolve()
-      .then(() => this.callbacks.onMessage(message.payload, deadline, envelope.writeDeadline))
+      .then(() => this.callbacks.onMessage(message.payload, deadline))
       .then((connectionId) => {
         if (this.disposed) return;
         this.send(
@@ -498,10 +493,6 @@ class ChannelCoordinator<M, N> {
       senderId: this.id,
       recipientId,
       timestamp: Date.now(),
-      ...(message.type === MessageType.REQUEST &&
-        recipientId && {
-          writeDeadline: monotonicEpochMs() + SEND_READY_TIMEOUT_MS
-        }),
       message: message
     };
     if (message.type !== MessageType.REQUEST) {
@@ -541,14 +532,15 @@ class ChannelCoordinator<M, N> {
   }
 
   public async sendMessage(
-    message: M,
+    request: M | (() => M),
     ackTimeoutMs = ACK_TIMEOUT,
     addressToPrimary = false
   ): Promise<any> {
     if (this.disposed) throw new Error('WebSocket client disposed');
-    this.logger.debug(`Sending message to primary`, redactMediaKey(message));
     await this.ensureFreshPrimaryBeforeRequest();
     if (this.disposed) throw new Error('WebSocket client disposed');
+    const message = typeof request === 'function' ? request() : request;
+    this.logger.debug(`Sending message to primary`, redactMediaKey(message));
     if (this._isPrimary) {
       this.logger.debug(
         `Became primary before request delivery, handling locally`,

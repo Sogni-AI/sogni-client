@@ -235,11 +235,17 @@ test('a slow admission becomes visible between passes without a duplicate write'
   await api.sync();
   assert.equal(socket.socket.readyState, 1, 'first absence leaves the healthy writer open');
   const lookupCount = f.lookups.length + f.socketGets.length;
+  assert.deepEqual((await api.sync()).active, [project.id], 'Create can skip resolveMissing');
+  assert.equal(
+    f.lookups.length + f.socketGets.length,
+    lookupCount + 1,
+    'only the snapshot was read'
+  );
   project.lastUpdated = new Date(0);
   project._checkForTimeout();
   assert.equal(
     f.lookups.length + f.socketGets.length,
-    lookupCount,
+    lookupCount + 1,
     'watchdog waits for confirmation'
   );
   f.live.add(project.id);
@@ -257,11 +263,11 @@ test('a slow admission becomes visible between passes without a duplicate write'
   );
 });
 
-test('a duplicate recovery write from another tab reconnects and replays the original', async (t) => {
+async function checkDuplicateRecovery(t, shared, advertised = true) {
   const accepted = new Set();
   let duplicates = 0;
   const f = await fixture(t, {
-    shared: true,
+    shared,
     onRequest({ request, peer, state }) {
       if (accepted.has(request.jobID)) {
         duplicates++;
@@ -272,10 +278,19 @@ test('a duplicate recovery write from another tab reconnects and replays the ori
     }
   });
   const primary = await f.tab();
-  const follower = await f.tab();
-  const project = await follower.api.create(params);
+  const requester = shared ? await f.tab() : primary;
+  const project = await requester.api.create(params);
+  if (!advertised) {
+    // The replacement primary can be ready to write before the follower has
+    // its connection announcement. Exercise the socket-send fallback on it.
+    const send = requester.socket.send;
+    t.mock.method(requester.socket, 'send', function (...args) {
+      this._sharedConnection = undefined;
+      return send.apply(this, args);
+    });
+  }
   let recovered = false;
-  follower.api.on('projectsSynced', (result) => {
+  requester.api.on('projectsSynced', (result) => {
     if (
       result.reason === 'authenticated' &&
       result.snapshot.activeProjects.some((p) => p.id === project.id)
@@ -283,7 +298,7 @@ test('a duplicate recovery write from another tab reconnects and replays the ori
       recovered = result.active.includes(project.id);
   });
   await pause(20);
-  await follower.api.sync();
+  await requester.api.sync();
   await waitFor(() => recovered, 'original project recovered from the reconnect snapshot');
   assert.equal(duplicates, 1);
   assert.equal(f.peers.length, 3);
@@ -291,14 +306,48 @@ test('a duplicate recovery write from another tab reconnects and replays the ori
     f.received.map((r) => r.jobID),
     [project.id, project.id]
   );
-  assert.ok(primary.client.auth.isAuthenticated && follower.client.auth.isAuthenticated);
+  assert.ok(primary.client.auth.isAuthenticated && requester.client.auth.isAuthenticated);
   assert.equal(project.finished, false);
 
   // The new socket has never written a recovery request.
   f.peers[2].close(4037, 'Project ID already used');
   await waitFor(
-    () => !primary.client.auth.isAuthenticated && !follower.client.auth.isAuthenticated,
+    () => !primary.client.auth.isAuthenticated && !requester.client.auth.isAuthenticated,
     'an unrelated duplicate still ends the shared session'
+  );
+}
+
+test('a duplicate recovery write from another tab reconnects and replays the original', (t) =>
+  checkDuplicateRecovery(t, true));
+
+test('a duplicate recovery write on a standalone socket keeps the session', (t) =>
+  checkDuplicateRecovery(t, false));
+
+test('an updated primary recognizes a retry before its connection is advertised', (t) =>
+  checkDuplicateRecovery(t, true, false));
+
+test('a fresh forward survives an hour of device sleep on the follower', async (t) => {
+  const f = await fixture(t, { shared: true });
+  const primary = await f.tab();
+  const follower = await f.tab();
+  assert.equal(primary.socket.coordinator.isPrimary, true);
+  const coordinator = follower.socket.coordinator;
+  const send = coordinator.send;
+  const now = performance.now.bind(performance);
+  t.mock.method(coordinator, 'send', function (...args) {
+    // Only the follower building the envelope runs under the older tab's clock.
+    const lag = t.mock.method(performance, 'now', () => now() - 3_600_000);
+    try {
+      return send.apply(this, args);
+    } finally {
+      lag.mock.restore();
+    }
+  });
+  const project = await follower.api.create(params);
+  await waitFor(() => f.received.length > 0, 'the primary wrote the fresh submission');
+  assert.deepEqual(
+    f.received.map((request) => request.jobID),
+    [project.id]
   );
 });
 
@@ -474,11 +523,7 @@ for (const admitted of [false, true]) {
         assert.equal(f.peers.length, 1, 'an ACK timeout alone cannot retire the writer');
         return;
       }
-      // A backward wall-clock step makes this envelope appear new, even
-      // though its monotonic write budget elapsed in the suspended primary.
-      held.timestamp += 35000;
-      assert.ok(Number.isFinite(held.writeDeadline));
-      held.writeDeadline -= 35000;
+      held.timestamp -= 35000;
       await waitFor(() => f.received.length === 1, 'an expired forward gets one replacement write');
       assert.ok(f.lookups.includes('/v2/projects/' + project.id));
       assert.equal(held.recipientId, primary.socket.coordinator.id);

@@ -1,7 +1,8 @@
 'use strict';
 
 // Exercise mixed SDK versions sharing one BroadcastChannel socket.
-// Pass the directory of an installed 5.91.x package.
+// From the repo root, with a separate installation of the 5.91.x SDK:
+// npm run build && node scripts/check-project-admission-interop.cjs /absolute/path/to/node_modules/@sogni-ai/sogni-client
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { once } = require('node:events');
@@ -38,7 +39,7 @@ const frame = (type, data) =>
   JSON.stringify({ type, data: Buffer.from(JSON.stringify(data)).toString('base64') });
 const snapshot = { activeProjects: [], unclaimedCompletedProjects: [] };
 
-async function harness(t) {
+async function harness(t, onJob) {
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
   await once(server, 'listening');
   const url = 'http://127.0.0.1:' + server.address().port;
@@ -54,7 +55,8 @@ async function harness(t) {
       if (message.type !== 'jobRequest') return;
       const request = JSON.parse(Buffer.from(message.data, 'base64'));
       received.push(request.jobID);
-      live.add(request.jobID);
+      if (onJob) onJob(peer, request, received, live);
+      else live.add(request.jobID);
     });
   });
   t.after(async () => {
@@ -153,6 +155,61 @@ test(`new follower -> old (${legacyVersion}) primary: opted-in create delivered 
   const result = await follower.api.sync();
   assert.deepEqual(result.lost, []);
   assert.equal(h.received.length, 1);
+});
+
+test(`a restart refusal is resubmitted through a ${legacyVersion} primary`, async (t) => {
+  const h = await harness(t, (peer, request, received, live) => {
+    if (received.length === 1) {
+      peer.send(
+        frame('jobError', {
+          jobID: request.jobID,
+          isFromWorker: false,
+          error: '1001',
+          error_message: 'Server restarting'
+        })
+      );
+    } else live.add(request.jobID);
+  });
+  const old = await h.oldTab();
+  const follower = await h.newTab();
+  assert.equal(old.coordinator.isPrimary, true);
+  const refused = new Promise((resolve) => follower.socket.once('jobError', resolve));
+  const project = await follower.api.create(params);
+  await refused;
+  follower.client.emit('connected', { network: 'fast' });
+  await pause(400);
+  assert.deepEqual(h.received, [project.id, project.id]);
+  assert.deepEqual((await follower.api.sync()).active, [project.id]);
+});
+
+test(`generation recovery writes through a ${legacyVersion} primary elected during send`, async (t) => {
+  const h = await harness(t);
+  const primary = await h.newTab();
+  const follower = await h.newTab();
+  const successor = await h.oldTab();
+  const writes = h.dropWrites(primary.socket);
+  const project = await follower.api.create({ ...params, retainFailureMessage: false });
+  assert.deepEqual(writes, [project.id]);
+  follower.client.emit('connecting', { network: 'fast' });
+  follower.client.emit('connected', { network: 'fast' });
+  t.mock.method(
+    follower.socket.coordinator,
+    'ensureFreshPrimaryBeforeRequest',
+    async () => {
+      assert.ok(follower.socket._admissionConnection, 'the incumbent advertised a connection');
+      primary.client.dispose();
+      await pause(1500);
+      assert.equal(successor.coordinator.isPrimary, true);
+      assert.equal(follower.socket.coordinator.currentPrimaryId, successor.coordinator.id);
+      assert.equal(follower.socket._admissionConnection, undefined);
+    },
+    { times: 1 }
+  );
+  await pause(30);
+  await follower.api.sync();
+  await pause(50);
+  assert.deepEqual(h.received, [project.id]);
+  assert.deepEqual((await follower.api.sync()).active, [project.id]);
 });
 
 test(`a missing request settles after a ${legacyVersion} tab takes over`, async (t) => {
