@@ -1,3 +1,11 @@
+## [5.91.1](https://github.com/Sogni-AI/sogni-client/compare/v5.91.0...v5.91.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **projects:** resend a restart refusal that arrives during submission ([721436c](https://github.com/Sogni-AI/sogni-client/commit/721436ccae3e6ebcf06b49e81a9d2f0f97a3f1c2))
+* **socket:** keep submissions on a writable connection ([07f7803](https://github.com/Sogni-AI/sogni-client/commit/07f78031827067c82a0fd9c734fd15bacfc9abae))
+
 # [5.91.0](https://github.com/Sogni-AI/sogni-client/compare/v5.90.1...v5.91.0) (2026-11-28)
 
 
