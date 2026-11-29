@@ -626,6 +626,16 @@ async function main() {
     assert.equal(beforeAck.status, 'failed');
     assert.deepEqual(beforeAck.error, { code: 4081, message });
     assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 1);
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', { jobID: data.jobID, error: '4004', error_message: 'Model unavailable' });
+    };
+    const unavailable = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds',
+      steps: 4, retainFailureMessage: true
+    });
+    assert.equal(unavailable.status, 'failed');
+    assert.deepEqual(unavailable.error, { code: 4004, message: 'Model unavailable' });
+    assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 2);
     stopTimers(early.api);
     const refused = await liveLookup({ gated: {
       status: 'failed', finished: true, statusOnly: true,

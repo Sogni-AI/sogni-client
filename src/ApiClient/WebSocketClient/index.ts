@@ -310,12 +310,12 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
    * session, or the deadline ends it.
    * @private
    */
-  private waitForConnection(timeoutMs = SEND_READY_TIMEOUT_MS): Promise<void> {
-    if (this.isReadyForWork()) return Promise.resolve();
+  private waitForConnection(timeoutMs = SEND_READY_TIMEOUT_MS): Promise<WebSocket> {
+    if (this.socket && this.isReadyForWork()) return Promise.resolve(this.socket);
     if (!this.socket && !this._reconnectExpected) {
       return Promise.reject(new Error('WebSocket not connected'));
     }
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<WebSocket>((resolve, reject) => {
       let settled = false;
       const finish = (error?: Error) => {
         if (settled) return;
@@ -325,7 +325,8 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         offAuthenticated();
         offDisconnected();
         if (error) reject(error);
-        else resolve();
+        else if (this.socket) resolve(this.socket);
+        else reject(new Error('WebSocket not connected'));
       };
       const deadline = setTimeout(
         () => finish(new Error('WebSocket connection timeout')),
@@ -447,16 +448,18 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     if (!this.isConnected && !this._reconnectExpected) {
       await this.connect();
     }
-    await this.waitForConnection(remaining());
-    if (this._disposed) throw new Error('WebSocket client disposed');
-    assertSession();
-    // A suspended tab can resume after its timers' deadlines. Check the wall
-    // clock again immediately before sending, even if authentication succeeded.
-    remaining();
+    const frame = JSON.stringify({ type: messageType, data: base64Encode(JSON.stringify(data)) });
+    let socket: WebSocket;
+    do {
+      socket = await this.waitForConnection(remaining());
+      if (this._disposed) throw new Error('WebSocket client disposed');
+      assertSession();
+      remaining();
+      // A close or a replacement can win the promise continuation. Sending on
+      // CLOSING silently discards the frame and acknowledges it to a forwarding tab.
+    } while (socket !== this.socket || socket.readyState !== WebSocket.OPEN);
     this._logger.debug('WebSocket send:', messageType, redactMediaKey(data));
-    this.socket!.send(
-      JSON.stringify({ type: messageType, data: base64Encode(JSON.stringify(data)) })
-    );
+    socket.send(frame);
   }
 }
 

@@ -1380,11 +1380,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private handleProjectEvent(event: ProjectEvent) {
     let project = this.projects.find((p) => p.id === event.projectId);
     if (!project) {
-      if (
-        event.type === 'error' &&
-        event.error.code === 4081 &&
-        this._submittingRefusals.has(event.projectId)
-      ) {
+      if (event.type === 'error' && this._submittingRefusals.has(event.projectId)) {
         this._submittingRefusals.set(event.projectId, event.error);
       }
       return;
