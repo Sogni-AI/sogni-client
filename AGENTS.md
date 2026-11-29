@@ -321,6 +321,11 @@ not. Judge by whether the client contract moved.
 
 ### Generate an Image
 
+Ming Image 0.2 Design uses `ming_image_02_design_int8_convrot` (selector
+`ming-image-design`). Use a text prompt, 12 steps and the 1 MP presets.
+For transparent PNG or WebP cutouts, set `transparentBackground: true` and send
+the artist's prompt verbatim. The server supplies the alpha prefix.
+
 MOSS-Image SFT uses `moss_image_sft_int8_convrot` (hosted `moss-image`),
 50 steps, guidance 3, Euler / `sgm_uniform`, 512–2048 px aligned to 16.
 It is text-to-image only; no guide or context images. Preserve JSON layout prompts.

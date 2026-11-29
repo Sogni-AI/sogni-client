@@ -994,6 +994,27 @@ export const MODELS = {
       isComfyModel: true,
       defaultComfySampler: 'euler',
       defaultComfyScheduler: 'simple'
+    },
+    'ming-image-design': {
+      id: 'ming_image_02_design_int8_convrot',
+      name: 'Ming Image 0.2 Design',
+      description: 'English design typography, product shots and transparent cutouts',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      dimensionStep: 16,
+      maxPixels: 1048576,
+      minSteps: 12,
+      maxSteps: 12,
+      defaultSteps: 12,
+      supportsGuidance: false,
+      supportsStartingImage: false,
+      supportsNegativePrompt: false,
+      supportsTransparentBackground: true,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
     }
   },
 
@@ -3320,9 +3341,11 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
   }
 
   // Negative prompt
-  const negativeInput = await askMultilinePrompt('\nNegative prompt (optional):', '');
-  if (negativeInput.trim()) {
-    options.negative = negativeInput.trim();
+  if (isVideo || modelConfig.supportsNegativePrompt !== false) {
+    const negativeInput = await askMultilinePrompt('\nNegative prompt (optional):', '');
+    if (negativeInput.trim()) {
+      options.negative = negativeInput.trim();
+    }
   }
 
   // Seed
@@ -3350,7 +3373,7 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
   }
 
   // Output format (image workflows only)
-  if (!isVideo) {
+  if (!isVideo && !options.transparentBackground) {
     console.log('\n  Output Format:');
     console.log('    1. JPG - smaller files, lossy (default)');
     console.log('    2. PNG - larger files, lossless');

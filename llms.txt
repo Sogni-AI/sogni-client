@@ -190,6 +190,11 @@ Keep `appSource` as the stable product/integration ID. Agent wrappers may additi
 
 ## 2. Image Generation
 
+Ming Image 0.2 Design (`ming_image_02_design_int8_convrot`, selector `ming-image-design`)
+uses 12 fixed steps at up to 1,048,576 pixels. Set `transparentBackground: true`
+for transparent PNG or WebP cutouts. Send the original text prompt without image inputs.
+Proofread accented Latin and Chinese text. Glass can render opaque and curly hair may retain a fringe.
+
 MOSS-Image SFT: `modelId: 'moss_image_sft_int8_convrot'` (hosted `moss-image`),
 1024×1024, 50 steps, guidance 3, Euler / `sgm_uniform`; 512–2048 px per edge,
 multiples of 16. It accepts captions, tags or experimental JSON layouts and no
