@@ -347,19 +347,20 @@ interface ImageSizeValidationOptions {
 }
 
 /**
- * Kandinsky ImageSR 2.0, an opt-in 2x / 4x tiled image upscaler. A separate
+ * Kandinsky ImageSR 2.0, an opt-in 1x / 2x / 4x tiled image upscaler (x1 enhances at the original size). A separate
  * model id: `startingImage` is required, `width` and `height` are the SOURCE
  * image's pixels (not the output), and `templateVariant` picks the scale (x2
- * when omitted, for this id only). The server refuses a source past 25 tiles
- * at 2x or 64 tiles at 4x and never clamps; this mirrors that rule locally.
+ * when omitted, for this id only). The server refuses a source past 9 tiles
+ * at x1, 25 at x2 or 121 at x4 and never clamps; this mirrors that rule locally.
  */
 export const KANDINSKY_IMAGESR2_MODEL_ID = 'kandinsky_imagesr2_bf16';
-export const KANDINSKY_IMAGESR2_VARIANTS = { x2: 2, x4: 4 } as const;
+export const KANDINSKY_IMAGESR2_VARIANTS = { x1: 1, x2: 2, x4: 4 } as const;
 export type KandinskyImageSr2Variant = keyof typeof KANDINSKY_IMAGESR2_VARIANTS;
 export const KANDINSKY_IMAGESR2_DEFAULT_VARIANT: KandinskyImageSr2Variant = 'x2';
 export const KANDINSKY_IMAGESR2_MAX_TILES: Record<KandinskyImageSr2Variant, number> = {
+  x1: 9,
   x2: 25,
-  x4: 64
+  x4: 121
 };
 export const KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE = 64;
 
@@ -399,7 +400,7 @@ export function validateKandinskyImageSr2Source(
   const maxTiles = KANDINSKY_IMAGESR2_MAX_TILES[variant];
   if (tiles > maxTiles) {
     throw new Error(
-      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${maxTiles} tiles (timed up to 1536x1536 at 4x and 2048x2048 at 2x); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
+      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${maxTiles} tiles (timed up to 2048x2048 at x1, x2 and x4); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
     );
   }
 }

@@ -684,7 +684,7 @@ references — use a qwen_image_edit_2511 variant. A higher-step general-purpose
 editor does not beat the identity model at a likeness task; it reinterprets the
 subject instead of preserving it.
 
-IMAGE UPSCALE (KANDINSKY IMAGESR 2.0): opt-in modelId kandinsky_imagesr2_bf16 (KANDINSKY_IMAGESR2_MODEL_ID). startingImage required, no prompt. width and height are the SOURCE image's pixels (min 64 per edge; at most 25 tiles at x2 or 64 tiles at x4, timed up to 1536x1536 at 4x and 2048x2048 at 2x; sources past the tile rule are refused, never clamped). templateVariant is 'x2' (default when omitted, this id only) or 'x4'. The quote is the Socket's; offer it only when sogni.projects.waitForModels() lists it.
+IMAGE UPSCALE (KANDINSKY IMAGESR 2.0): opt-in modelId kandinsky_imagesr2_bf16 (KANDINSKY_IMAGESR2_MODEL_ID). startingImage required, no prompt. width and height are the SOURCE image's pixels (min 64 per edge; at most 9 tiles at x1, 25 at x2 or 121 at x4, timed up to 2048x2048 at x1, x2 and x4; sources past the tile rule are refused, never clamped). templateVariant is 'x2' (default when omitted, this id only) 'x1' (enhance at the original size) or 'x4'. The quote is the Socket's; offer it only when sogni.projects.waitForModels() lists it.
 
 IMAGE TO 3D (PIXAL3D): reconstructs one object as a textured GLB; the job's
 type is 'model' and resultUrl is the GLB. No prompt: BiRefNet isolates the

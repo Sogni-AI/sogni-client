@@ -22,6 +22,7 @@ import {
   KANDINSKY_IMAGESR2_VARIANTS,
   KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
   validateKandinskyImageSr2Source,
+  type KandinskyImageSr2Variant,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -1534,7 +1535,7 @@ function applyImageParams(
   // an unset field lets each worker run its own shipped default, while naming
   // one pins the graph for callers that need the other path.
   if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
-    // Kandinsky ImageSR 2.0: x2 unless x4 is named (this id only).
+    // Kandinsky ImageSR 2.0: x2 unless x1 or x4 is named (this id only).
     if (!params.startingImage) {
       throw new Error(`${KANDINSKY_IMAGESR2_MODEL_ID} requires startingImage`);
     }
@@ -1551,7 +1552,11 @@ function applyImageParams(
     // Size is checked only when the caller states the source size; the server
     // requires it either way and refuses a missing size itself.
     if (params.width !== undefined && params.height !== undefined) {
-      validateKandinskyImageSr2Source(variant as 'x2' | 'x4', params.width, params.height);
+      validateKandinskyImageSr2Source(
+        variant as KandinskyImageSr2Variant,
+        params.width,
+        params.height
+      );
     }
   } else if (params.templateVariant !== undefined) {
     if (params.modelId !== PIXAL3D_WORKFLOW_ID) {

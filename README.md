@@ -2148,14 +2148,14 @@ The [examples](https://github.com/Sogni-AI/sogni-client/tree/main/examples) dire
 ### Image upscale (Kandinsky ImageSR 2.0)
 
 The opt-in model `kandinsky_imagesr2_bf16` (exported as `KANDINSKY_IMAGESR2_MODEL_ID`) upscales one
-image 2x or 4x. It is selected only by naming the id; no existing model, default or price changes.
+image 2x or 4x, or enhances it at its original size (`x1`). It is selected only by naming the id; no existing model, default or price changes.
 `startingImage` is required and there is no prompt. `width` and `height` are the SOURCE image's pixels
-(not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only) or `'x4'`.
+(not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only), `'x1'` (enhance at the original size) or `'x4'`.
 The output is the source size times the scale. Accepted sources are at least 64 px on each edge and at most
-25 tiles at 2x or 64 tiles at 4x (timed up to 1536x1536 at 4x and 2048x2048 at 2x); a source past the
+9 tiles at x1, 25 at x2 or 121 at x4 (timed up to 2048x2048 at x1, x2 and x4); a source past the
 tile rule is refused, never clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
 Socket's. Offer it only when the model appears in `sogni.projects.waitForModels()`. It needs a worker
-with 16 GB VRAM and 30 GiB RAM (10.42 GB checkpoint).
+with 16 GB VRAM and 16 GiB RAM (8.10 GB download).
 
 ```javascript
 import { KANDINSKY_IMAGESR2_MODEL_ID } from '@sogni-ai/sogni-client';

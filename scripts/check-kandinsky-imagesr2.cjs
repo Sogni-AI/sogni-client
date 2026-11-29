@@ -16,6 +16,7 @@ const build = (p) => createJobRequestMessage('k', { ...base, ...p }, options).ke
 // tile rule matches the socket: 2048^2 at x2 = 25 tiles, 1536^2 at x4 = 64 tiles
 assert.equal(kandinskyTileCount('x2', 2048, 2048), 25);
 assert.equal(kandinskyTileCount('x4', 1536, 1536), 64);
+assert.equal(kandinskyTileCount('x1', 1024, 1024), 1);
 assert.equal(kandinskyTileCount('x2', 1024, 1024), 9);
 
 let kf = build({});
@@ -27,12 +28,15 @@ assert.equal(build({ templateVariant: 'x4', width: 1536, height: 1536 }).templat
 assert.equal(build({ width: 2048, height: 2048 }).width, 2048);
 
 assert.throws(() => build({ startingImage: undefined }), /requires startingImage/);
-assert.throws(() => build({ templateVariant: 'x3' }), /templateVariant must be one of: x2, x4/);
+assert.throws(() => build({ templateVariant: 'x3' }), /templateVariant must be one of: x1, x2, x4/);
 assert.throws(() => build({ width: 2064, height: 2064 }), /x2 accepts sources up to 25 tiles/);
-// 64 tiles is the cap, so 1600x1600 at x4 is still accepted (same as the socket's rule)
-assert.equal(build({ templateVariant: 'x4', width: 1600, height: 1600 }).width, 1600);
-assert.throws(() => build({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to 64 tiles/);
-assert.throws(() => build({ templateVariant: 'x4', width: 2048, height: 2048 }), /x4 accepts sources up to/);
+// x1 enhances at the original size; caps are 9 / 25 / 121 tiles (timed up to 2048x2048 at every scale)
+assert.equal(build({ templateVariant: 'x1', width: 2048, height: 2048 }).templateVariant, 'x1');
+assert.equal(build({ templateVariant: 'x4', width: 2048, height: 2048 }).width, 2048);
+assert.equal(kandinskyTileCount('x1', 2048, 2048), 9);
+assert.equal(kandinskyTileCount('x4', 2048, 2048), 121);
+assert.throws(() => build({ templateVariant: 'x1', width: 2600, height: 2600 }), /x1 accepts sources up to 9 tiles/);
+assert.throws(() => build({ templateVariant: 'x4', width: 2304, height: 2304 }), /x4 accepts sources up to 121 tiles/);
 assert.throws(() => build({ width: 32, height: 512 }), /Width|64/);
 // size is checked only when both are given
 assert.equal(build({ width: undefined, height: undefined }).templateVariant, 'x2');
@@ -54,7 +58,7 @@ assert.equal(createJobRequestMessage('o', other, options).keyFrames[0].templateV
   assert.match(calls[0], /\/1024\/768/);
   assert.ok(!calls[0].includes('templateVariant'));
   assert.match(calls[1], /templateVariant=x4/);
-  await assert.rejects(est({ templateVariant: 'x4', width: 1792, height: 1792 }), /x4 accepts sources up to/);
+  await assert.rejects(est({ templateVariant: 'x4', width: 2304, height: 2304 }), /x4 accepts sources up to/);
   await assert.rejects(est({ model: 'z_image_turbo_bf16', templateVariant: 'x2' }), /only supported by/);
   console.log('kandinsky estimate checks passed');
 })();

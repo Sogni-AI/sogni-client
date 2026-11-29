@@ -1122,7 +1122,7 @@ export type Pixal3dTemplateVariant = 'i23d-birefnet';
  * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_bf16`):
  * `x2` (the default when omitted) or `x4`.
  */
-export type KandinskyImageSr2Variant = 'x2' | 'x4';
+export type KandinskyImageSr2Variant = 'x1' | 'x2' | 'x4';
 
 /**
  * Pixal3D image-to-3D generation options, accepted by both `pixal3d_int8_i23d`
@@ -1202,9 +1202,9 @@ export interface ImageProjectParams
   type: 'image';
   /**
    * Worker template selector. `pixal3d_int8_i23d` accepts `i23d-birefnet`;
-   * `kandinsky_imagesr2_bf16` accepts `x2` (default) or `x4`. Other models refuse it.
+   * `kandinsky_imagesr2_bf16` accepts `x1` (enhance at the original size), `x2` (default) or `x4`. Other models refuse it.
    * For Kandinsky ImageSR 2.0, `width` and `height` are the SOURCE image's pixels
-   * (at least 64 px each side, at most 25 tiles at x2 or 64 tiles at x4; timed up to 1536x1536 at 4x and 2048x2048 at 2x) and `startingImage` is required.
+   * (at least 64 px each side, at most 9 tiles at x1, 25 at x2 or 121 at x4; timed up to 2048x2048 at x1, x2 and x4) and `startingImage` is required.
    */
   templateVariant?: Pixal3dTemplateVariant | KandinskyImageSr2Variant;
   /** MOSS only: horizontal spatial scaling, 0–100; 1 is neutral. Changes composition, not output size. */
