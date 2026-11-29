@@ -535,9 +535,8 @@ class Project extends DataEntity<ProjectData, ProjectEventMap> {
   }
 
   private _checkForTimeout() {
-    if (this._api._shouldDeferProjectTimeouts?.()) {
-      // The socket is down. Silence is expected, not staleness: the server
-      // keeps rendering and hands the project back on reconnect.
+    if (this._api._shouldDeferProjectTimeouts?.(this.id)) {
+      // Recovery owns the next check while disconnected or awaiting admission.
       this._keepAlive();
       return;
     }

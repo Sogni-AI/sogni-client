@@ -27,7 +27,7 @@ const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 const frame = (type, data) =>
   JSON.stringify({ type, data: Buffer.from(JSON.stringify(data)).toString('base64') });
 
-async function fixture(t, { shared = false, delayAuthentication = false } = {}) {
+async function fixture(t, { shared = false, delayAuthentication = false, onRequest } = {}) {
   const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
   await once(server, 'listening');
   const url = 'http://127.0.0.1:' + server.address().port;
@@ -36,16 +36,19 @@ async function fixture(t, { shared = false, delayAuthentication = false } = {}) 
   const clients = [];
   const live = new Set();
   const lookups = [];
-  const authenticated = frame('authenticated', { clientType: 'artist', ...snapshot });
+  const socketGets = [];
+  const state = { ...snapshot };
+  const authenticated = () => frame('authenticated', { clientType: 'artist', ...state });
   server.on('connection', (peer) => {
     peers.push(peer);
-    if (!delayAuthentication) peer.send(authenticated);
+    if (!delayAuthentication) peer.send(authenticated());
     peer.on('message', (raw) => {
       const message = JSON.parse(raw);
       if (message.type !== 'jobRequest') return;
       const request = JSON.parse(Buffer.from(message.data, 'base64'));
       received.push(request);
-      live.add(request.jobID);
+      if (onRequest) onRequest({ request, peer, live, state });
+      else live.add(request.jobID);
     });
   });
   t.after(async () => {
@@ -78,6 +81,7 @@ async function fixture(t, { shared = false, delayAuthentication = false } = {}) 
     api._recoveryTuning = {
       authenticatedGraceMs: 40,
       recentlyCreatedGraceMs: 10,
+      admissionConfirmationMs: 80,
       missingProjectAttempts: 1,
       missingProjectRetryMs: 0
     };
@@ -87,7 +91,8 @@ async function fixture(t, { shared = false, delayAuthentication = false } = {}) 
       scheduler: { allowed: [], default: null }
     });
     client.socket.get = async (path) => {
-      if (path.endsWith('/sync')) return snapshot;
+      socketGets.push(path);
+      if (path.endsWith('/sync')) return state;
       assert.ok(path.endsWith('/active'));
       return { projects: [...live].map((id) => ({ id })) };
     };
@@ -117,11 +122,11 @@ async function fixture(t, { shared = false, delayAuthentication = false } = {}) 
     };
     return writes;
   }
-  return { tab, peers, received, live, lookups, dropWrites, authenticated };
+  return { tab, peers, received, live, lookups, socketGets, dropWrites, authenticated };
 }
 
-async function waitFor(predicate, description) {
-  const until = Date.now() + 4000;
+async function waitFor(predicate, description, timeoutMs = 4000) {
+  const until = Date.now() + timeoutMs;
   while (!predicate() && Date.now() < until) await pause(10);
   assert.ok(predicate(), description);
 }
@@ -207,9 +212,11 @@ test('an admission found on the replacement connection cancels the retry', async
   const writes = f.dropWrites(socket);
   const project = await api.create(params);
   await pause(20);
+  const closing = new Promise((resolve) => socket.once('disconnected', resolve));
   const ready = new Promise((resolve) => socket.once('authenticated', resolve));
   await api.sync();
   assert.equal(project.finished, false, 'the first absence keeps the project pending');
+  await closing;
   // The original frame reached admission while the old browser buffer drained.
   f.live.add(project.id);
   await ready;
@@ -218,6 +225,187 @@ test('an admission found on the replacement connection cancels the retry', async
   assert.equal(writes.length, 1);
   assert.equal(f.received.length, 0, 'nothing written on the replacement');
 });
+
+test('a slow admission becomes visible between passes without a duplicate write', async (t) => {
+  const f = await fixture(t, { onRequest() {} });
+  const { api, socket, client } = await f.tab();
+  const project = await api.create(params);
+  await waitFor(() => f.received.length === 1, 'the server received the original');
+  await pause(20);
+  await api.sync();
+  assert.equal(socket.socket.readyState, 1, 'first absence leaves the healthy writer open');
+  const lookupCount = f.lookups.length + f.socketGets.length;
+  project.lastUpdated = new Date(0);
+  project._checkForTimeout();
+  assert.equal(
+    f.lookups.length + f.socketGets.length,
+    lookupCount,
+    'watchdog waits for confirmation'
+  );
+  f.live.add(project.id);
+  await waitFor(
+    () => f.socketGets.filter((p) => p.endsWith('/active')).length === 2,
+    'scheduled confirmation checked the live list'
+  );
+  await api._syncChain;
+  assert.equal(client.auth.isAuthenticated, true);
+  assert.equal(project.finished, false);
+  assert.equal(f.peers.length, 1);
+  assert.deepEqual(
+    f.received.map((r) => r.jobID),
+    [project.id]
+  );
+});
+
+test('a duplicate recovery write from another tab reconnects and replays the original', async (t) => {
+  const accepted = new Set();
+  let duplicates = 0;
+  const f = await fixture(t, {
+    shared: true,
+    onRequest({ request, peer, state }) {
+      if (accepted.has(request.jobID)) {
+        duplicates++;
+        state.activeProjects = [{ id: request.jobID, status: 'progress', workerJobs: [] }];
+        peer.close(4037, 'Project ID already used');
+      }
+      accepted.add(request.jobID);
+    }
+  });
+  const primary = await f.tab();
+  const follower = await f.tab();
+  const project = await follower.api.create(params);
+  let recovered = false;
+  follower.api.on('projectsSynced', (result) => {
+    if (
+      result.reason === 'authenticated' &&
+      result.snapshot.activeProjects.some((p) => p.id === project.id)
+    )
+      recovered = result.active.includes(project.id);
+  });
+  await pause(20);
+  await follower.api.sync();
+  await waitFor(() => recovered, 'original project recovered from the reconnect snapshot');
+  assert.equal(duplicates, 1);
+  assert.equal(f.peers.length, 3);
+  assert.deepEqual(
+    f.received.map((r) => r.jobID),
+    [project.id, project.id]
+  );
+  assert.ok(primary.client.auth.isAuthenticated && follower.client.auth.isAuthenticated);
+  assert.equal(project.finished, false);
+
+  // The new socket has never written a recovery request.
+  f.peers[2].close(4037, 'Project ID already used');
+  await waitFor(
+    () => !primary.client.auth.isAuthenticated && !follower.client.auth.isAuthenticated,
+    'an unrelated duplicate still ends the shared session'
+  );
+});
+
+test('a primary that never receives the renewal cannot keep an absent project pending', async (t) => {
+  const f = await fixture(t, { shared: true });
+  const primary = await f.tab();
+  const follower = await f.tab();
+  f.dropWrites(primary.socket);
+  const channel = follower.socket.coordinator.channel;
+  const post = channel.postMessage.bind(channel);
+  let renewals = 0;
+  channel.postMessage = (envelope) => {
+    if (envelope.message.payload?.type === 'renew-connection') renewals++;
+    else post(envelope);
+  };
+  const project = await follower.api.create(params);
+  await pause(20);
+  await follower.api.sync();
+  await waitFor(() => renewals === 1, 'one renewal addressed to the writer');
+  assert.deepEqual((await follower.api.sync()).active, [project.id]);
+  const expired = performance.now() + 61_000;
+  t.mock.method(performance, 'now', () => expired);
+  assert.deepEqual((await follower.api.sync()).lost, [project.id]);
+  assert.equal(project.finished, true);
+  assert.equal(renewals, 1);
+  assert.equal(f.received.length, 0);
+});
+
+test('4037 is terminal after the recovery window expires on the same socket', async (t) => {
+  const f = await fixture(t);
+  const { api, client, socket } = await f.tab();
+  f.dropWrites(socket);
+  await api.create(params);
+  await pause(20);
+  await api.sync();
+  await waitFor(() => f.received.length === 1, 'replacement delivered the recovery write');
+  const expired = performance.now() + 60_001;
+  t.mock.method(performance, 'now', () => expired);
+  f.peers[1].close(4037, 'Project ID already used');
+  await waitFor(() => !client.auth.isAuthenticated, 'expired recovery write keeps 4037 terminal');
+});
+
+test('an unanswered close reconnects once and ignores the retired socket’s late close', async (t) => {
+  const f = await fixture(t);
+  const { api, socket } = await f.tab();
+  f.dropWrites(socket);
+  const project = await api.create(params);
+  f.peers[0]._socket.pause(); // accept TCP bytes but never answer the WebSocket close
+  await pause(20);
+  const close = new Promise((resolve) =>
+    socket.once('disconnected', (event) => resolve({ code: event.code, at: performance.now() }))
+  );
+  await api.sync();
+  await waitFor(() => socket.socket?.readyState === 2, 'socket entered CLOSING');
+  const started = performance.now();
+  assert.deepEqual(
+    (await api.sync()).active,
+    [project.id],
+    'a check during close preserves the project'
+  );
+  await waitFor(() => f.received.length === 1, 'missing write reached a replacement', 6500);
+  const { code, at } = await close;
+  assert.equal(code, 3001);
+  assert.ok(at - started >= 3000 && at - started <= 5000, 'close settled in the 3–5 s window');
+  f.peers[0]._socket.resume();
+  await pause(80);
+  assert.equal(f.peers.length, 2);
+  assert.deepEqual(
+    f.received.map((r) => r.jobID),
+    [project.id]
+  );
+  assert.ok(socket._admissionConnection, 'the late close leaves the replacement usable');
+});
+
+for (const visibleOnRetry of [true, false]) {
+  test(
+    'bounded lookup cost when the recovery write ' + (visibleOnRetry ? 'is admitted' : 'is lost'),
+    async (t) => {
+      const f = await fixture(t, {
+        onRequest({ request, state }) {
+          if (visibleOnRetry)
+            state.activeProjects = [{ id: request.jobID, status: 'progress', workerJobs: [] }];
+        }
+      });
+      const { api, socket } = await f.tab();
+      api._recoveryTuning.missingProjectAttempts = 4;
+      f.dropWrites(socket);
+      const project = await api.create(params);
+      let finalCheck = false;
+      api.on('projectsSynced', (r) => {
+        if (
+          r.reason === 'recheck' &&
+          (r.lost.includes(project.id) || r.snapshot.activeProjects.length)
+        )
+          finalCheck = true;
+      });
+      await pause(20);
+      await api.sync();
+      await waitFor(() => finalCheck, 'post-resend snapshot settled the recovery');
+      assert.equal(f.received.length, 1);
+      assert.equal(project.finished, !visibleOnRetry);
+      assert.equal(api._recheckTimer, null);
+      // A terminal failure also reads its final record once.
+      assert.equal(f.lookups.length + f.socketGets.length, visibleOnRetry ? 21 : 28);
+    }
+  );
+}
 
 test('a slow handshake preserves legacy sends and gates opted-in submissions', async (t) => {
   const f = await fixture(t, { delayAuthentication: true });
@@ -230,7 +418,7 @@ test('a slow handshake preserves legacy sends and gates opted-in submissions', a
     f.received.map((r) => r.jobID),
     ['LEGACY']
   );
-  f.peers[0].send(f.authenticated);
+  f.peers[0].send(f.authenticated());
   await pending;
   await waitFor(() => f.received.length === 2, 'opted-in write after authentication');
 });
@@ -286,7 +474,11 @@ for (const admitted of [false, true]) {
         assert.equal(f.peers.length, 1, 'an ACK timeout alone cannot retire the writer');
         return;
       }
-      held.timestamp -= 35000;
+      // A backward wall-clock step makes this envelope appear new, even
+      // though its monotonic write budget elapsed in the suspended primary.
+      held.timestamp += 35000;
+      assert.ok(Number.isFinite(held.writeDeadline));
+      held.writeDeadline -= 35000;
       await waitFor(() => f.received.length === 1, 'an expired forward gets one replacement write');
       assert.ok(f.lookups.includes('/v2/projects/' + project.id));
       assert.equal(held.recipientId, primary.socket.coordinator.id);

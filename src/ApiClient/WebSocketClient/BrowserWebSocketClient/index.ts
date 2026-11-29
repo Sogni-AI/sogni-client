@@ -14,6 +14,7 @@ import ChannelCoordinator from './ChannelCoordinator.js';
 import {
   admissionTransports,
   MessageDeliveryUncertainError,
+  recoveryRequests,
   REQUEST_ACK_TIMEOUT_MS,
   submissionConnections
 } from '../requestDelivery.js';
@@ -26,7 +27,7 @@ import getUUID from '../../../lib/getUUID.js';
 import { redactMediaKey } from '../../../lib/mediaEncryption/redact.js';
 
 interface SocketSend<T extends MessageType = MessageType> {
-  type: 'socket-send';
+  type: 'socket-send' | 'socket-resend';
   payload: { type: T; data: SocketMessageMap[T] };
   sessionId?: string;
 }
@@ -222,6 +223,11 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   }
 
   /** @internal */
+  get _admissionPrimaryId() {
+    return this.coordinator.currentPrimaryId;
+  }
+
+  /** @internal */
   _renewAdmissionConnection(connectionId: string) {
     if (this.coordinator.isPrimary) {
       this.socketClient._renewAdmissionConnection(connectionId);
@@ -365,6 +371,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     const optedIn =
       messageType === 'jobRequest' &&
       (data as SocketMessageMap['jobRequest']).retainFailureMessage === true;
+    const resend = messageType === 'jobRequest' && recoveryRequests.has(data as object);
     // A receipt-capable primary enforces the sender's absolute write deadline.
     // An election below can select a different peer, including an older SDK.
     const boundedPrimary =
@@ -372,12 +379,14 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     try {
       const connectionId = await this.coordinator.sendMessage(
         {
-          type: 'socket-send',
+          // A legacy primary ignores this operation. It must never write a
+          // retry whose subsequent close it cannot distinguish from sign-out.
+          type: resend ? 'socket-resend' : 'socket-send',
           payload: { type: messageType, data },
           ...(this._sessionId ? { sessionId: this._sessionId } : {})
         },
         REQUEST_ACK_TIMEOUT_MS,
-        optedIn
+        optedIn || resend
       );
       if (optedIn && typeof connectionId === 'string')
         submissionConnections.set(data as object, connectionId);
@@ -387,16 +396,17 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
         error instanceof MessageDeliveryUncertainError &&
         error.recipientId === boundedPrimary
       ) {
-        submissionConnections.set(data as object, null);
+        submissionConnections.set(data as object, { recipientId: boundedPrimary });
       }
       throw error;
     }
   }
 
-  private async handleMessage(message: Message, deadline?: number) {
+  private async handleMessage(message: Message, deadline?: number, writeDeadline?: number) {
     if (this._disposed) throw new Error('WebSocket client disposed');
     this._logger.debug('Received control message', redactMediaKey(message));
     switch (message.type) {
+      case 'socket-resend':
       case 'socket-send': {
         this.syncSessionContext();
         if (!message.sessionId && this._legacySessionUnsafe) {
@@ -405,8 +415,15 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
         if (message.sessionId && message.sessionId !== this._sessionId) {
           throw new Error('The account changed. Submit this request again.');
         }
-        await this.socketClient.send(message.payload.type, message.payload.data, deadline);
-        return submissionConnections.get(message.payload.data as object) ?? undefined;
+        if (message.type === 'socket-resend') recoveryRequests.add(message.payload.data as object);
+        await this.socketClient.send(
+          message.payload.type,
+          message.payload.data,
+          deadline,
+          writeDeadline
+        );
+        const receipt = submissionConnections.get(message.payload.data as object);
+        return typeof receipt === 'string' ? receipt : undefined;
       }
       case 'renew-connection': {
         this.syncSessionContext();

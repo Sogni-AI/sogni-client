@@ -1,6 +1,10 @@
 import getUUID from '../../../lib/getUUID.js';
 import { Logger } from '../../../lib/DefaultLogger.js';
-import { MessageDeliveryUncertainError, SEND_READY_TIMEOUT_MS } from '../requestDelivery.js';
+import {
+  MessageDeliveryUncertainError,
+  monotonicEpochMs,
+  SEND_READY_TIMEOUT_MS
+} from '../requestDelivery.js';
 import { redactMediaKey } from '../../../lib/mediaEncryption/redact.js';
 
 const PRIMARY_HEARTBEAT_INTERVAL = 2000;
@@ -73,6 +77,7 @@ interface Envelope {
   senderId: string;
   recipientId?: string;
   timestamp: number;
+  writeDeadline?: number;
   message: Message;
 }
 
@@ -89,7 +94,7 @@ if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
 
 interface Callbacks<M, N> {
   onRoleChange: (isPrimary: boolean) => void;
-  onMessage: (message: M, deadline?: number) => Promise<void | string>;
+  onMessage: (message: M, deadline?: number, writeDeadline?: number) => Promise<void | string>;
   onNotification: (notification: N, senderId: string) => void;
 }
 
@@ -451,7 +456,7 @@ class ChannelCoordinator<M, N> {
     // so an expired request is never forwarded; control messages still apply.
     const deadline = envelope.timestamp + SEND_READY_TIMEOUT_MS;
     Promise.resolve()
-      .then(() => this.callbacks.onMessage(message.payload, deadline))
+      .then(() => this.callbacks.onMessage(message.payload, deadline, envelope.writeDeadline))
       .then((connectionId) => {
         if (this.disposed) return;
         this.send(
@@ -493,6 +498,10 @@ class ChannelCoordinator<M, N> {
       senderId: this.id,
       recipientId,
       timestamp: Date.now(),
+      ...(message.type === MessageType.REQUEST &&
+        recipientId && {
+          writeDeadline: monotonicEpochMs() + SEND_READY_TIMEOUT_MS
+        }),
       message: message
     };
     if (message.type !== MessageType.REQUEST) {
