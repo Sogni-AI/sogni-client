@@ -297,6 +297,34 @@ export function validateSeedreamOptions(params: ImageProjectParams): void {
   }
 }
 
+export const MING_IMAGE_DESIGN_MODEL_ID = 'ming_image_02_design_int8_convrot';
+
+export function validateMingImageOptions(params: ImageProjectParams): void {
+  if (params.startingImage || params.contextImages?.length || params.controlNet) {
+    throw new Error('Ming Image 0.2 Design takes text only.');
+  }
+  if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
+    throw new Error('Ming Image 0.2 Design does not support negative prompts or LoRAs.');
+  }
+  if (params.steps !== undefined && params.steps !== 12) {
+    throw new Error('Ming Image 0.2 Design uses exactly 12 steps.');
+  }
+  if (params.guidance !== undefined && params.guidance !== 1) {
+    throw new Error('Ming Image 0.2 Design uses fixed guidance of 1.');
+  }
+
+  // Named presets come from getSizePresets(). Keep custom 2K sizes disabled
+  // until the Ming launch contract's worker 1.0.297 2K gate passes.
+  if (params.sizePreset && params.sizePreset !== 'custom') return;
+  const { width, height } = params;
+  if (width === undefined && height === undefined && params.sizePreset !== 'custom') return;
+  if (!width || !height || width % 16 !== 0 || height % 16 !== 0 || width * height > 1024 * 1024) {
+    throw new Error(
+      'Ming Image 0.2 Design needs both sides aligned to 16 and at most 1,048,576 pixels.'
+    );
+  }
+}
+
 const EXTENDED_IMAGE_SIZE_MODEL_IDS = new Set([
   'z_image_bf16',
   'z_image_turbo_bf16',
@@ -544,6 +572,7 @@ export function validateTeacacheThreshold(value?: number): number | undefined {
 }
 
 export function isComfyModel(modelId: string): boolean {
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return true;
   const COMFY_PREFIXES = [
     'z_image_',
     'dark_beast_z_image_',
@@ -574,6 +603,7 @@ export function isComfyModel(modelId: string): boolean {
  * - Default: 3 images
  */
 export function getMaxContextImages(modelId: string): number {
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return 0;
   if (isMossImageModel(modelId)) return 0;
   if (isGptImageModel(modelId)) {
     return 16;

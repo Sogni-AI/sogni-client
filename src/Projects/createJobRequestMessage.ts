@@ -26,6 +26,8 @@ import {
   KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
   validateKandinskyImageSr2Source,
   type KandinskyImageSr2Variant,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  validateMingImageOptions,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -1427,6 +1429,11 @@ function applyImageParams(
     ...inputKeyframe,
     sizePreset: params.sizePreset
   };
+  if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+    validateMingImageOptions(params);
+    keyFrame.steps = 12;
+    delete keyFrame.negativePrompt;
+  }
   const contextImages = params.contextImages || [];
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY'] as const) {
     const value = params[name];
@@ -2304,6 +2311,9 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     jobRequest.network = params.network;
   }
   if (params.retainFailureMessage === true) jobRequest.retainFailureMessage = true;
+  if (isImageParams(params) && params.transparentBackground === true) {
+    jobRequest.transparentBackground = true;
+  }
   if (params.priorityMode !== undefined) {
     if (typeof params.priorityMode !== 'boolean')
       throw new Error('Priority mode must be true or false.');

@@ -69,6 +69,7 @@
     "test:moss-steppe-2x": "npm run build && node scripts/check-moss-steppe-2x.cjs",
     "test:kandinsky-imagesr2": "npm run build && node scripts/check-kandinsky-imagesr2.cjs",
     "test:chat-routing": "npm run build && node scripts/check-chat-model-routing.cjs",
+    "test:ming-image-design": "npm run build && node scripts/check-ming-image-design.cjs",
     "test:attribution": "npm run build && node scripts/check-attribution-transport.cjs",
     "test:rest-only": "npm run build && node scripts/check-rest-only-config.cjs",
     "test:rest-redirects": "npm run build && node scripts/check-rest-redirects.cjs",

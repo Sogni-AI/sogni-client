@@ -2,7 +2,11 @@ import type ProjectsApi from '../Projects/index.js';
 import type { AuthManager } from '../lib/AuthManager/index.js';
 import { captureRequestSession } from '../lib/requestSession.js';
 import type { AvailableModel } from '../Projects/types/index.js';
-import { getMaxContextImages, isSeedreamModel } from '../lib/validation.js';
+import {
+  getMaxContextImages,
+  isSeedreamModel,
+  MING_IMAGE_DESIGN_MODEL_ID
+} from '../lib/validation.js';
 import {
   getMinimaxH3FramesForAudioDuration,
   isMinimaxH3AudioGuideModel
@@ -141,14 +145,19 @@ function normalizeImageOutputFormat(value: unknown): string | undefined {
 }
 
 /**
- * Image tools use a Seedream model only when the caller selects it by name.
+ * Image tools use Seedream and Ming only when the caller selects them by name.
  */
 function imageModelFilter(
   requestedModel: string | undefined,
   filter?: (modelId: string) => boolean
 ): (modelId: string) => boolean {
+  if (requestedModel === MING_IMAGE_DESIGN_MODEL_ID) {
+    return (modelId) => modelId === requestedModel && (!filter || filter(modelId));
+  }
   return (modelId) =>
-    (!filter || filter(modelId)) && (modelId === requestedModel || !isSeedreamModel(modelId));
+    (!filter || filter(modelId)) &&
+    modelId !== MING_IMAGE_DESIGN_MODEL_ID &&
+    (modelId === requestedModel || !isSeedreamModel(modelId));
 }
 
 function applyHostedImageOptions(
@@ -496,6 +505,12 @@ class ChatToolsApi {
     }
     if (takesSampling && args.steps !== undefined) projectParams.steps = args.steps;
     if (takesSampling && args.seed !== undefined) projectParams.seed = args.seed;
+    if (args.transparentBackground === true) {
+      if (modelId !== MING_IMAGE_DESIGN_MODEL_ID) {
+        throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+      }
+      projectParams.transparentBackground = true;
+    }
     applyHostedImageOptions(projectParams, args);
     if (options?.tokenType) projectParams.tokenType = options.tokenType;
     if (options?.network) projectParams.network = options.network;
