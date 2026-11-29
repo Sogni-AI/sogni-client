@@ -636,6 +636,25 @@ async function main() {
     assert.equal(unavailable.status, 'failed');
     assert.deepEqual(unavailable.error, { code: 4004, message: 'Model unavailable' });
     assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 2);
+    // A restart refusal before create() tracks the project means it was never
+    // admitted: keep it pending and let recovery send it once more.
+    let restartSends = 0;
+    early.socket.send = async (_type, data) => {
+      restartSends += 1;
+      if (restartSends === 1) {
+        early.socket.emit('jobError', { jobID: data.jobID, error: '1001', error_message: 'Server restarting' });
+      }
+    };
+    const restarted = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds',
+      steps: 4, retainFailureMessage: true
+    });
+    assert.equal(restarted.status, 'pending');
+    assert.equal(restarted.error, undefined);
+    assert.equal(await early.api._resendUndelivered(restarted.id), true);
+    assert.equal(restartSends, 2);
+    assert.equal(await early.api._resendUndelivered(restarted.id), false);
+    assert.equal(restartSends, 2);
     stopTimers(early.api);
     const refused = await liveLookup({ gated: {
       status: 'failed', finished: true, statusOnly: true,
