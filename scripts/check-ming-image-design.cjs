@@ -97,9 +97,15 @@ test('Ming passes through named presets and restricts custom sizes to the 1 MP l
     [2048, 2048],
     [2560, 1440],
     [2432, 1824],
-    [1664, 2496]
+    [1664, 2496],
+    [2048, 512],
+    [496, 1024],
+    [1552, 672]
   ]) {
-    assert.throws(() => request({ width, height }), /aligned to 16 and at most 1,048,576 pixels/);
+    assert.throws(
+      () => request({ width, height }),
+      /aligned to 16, 512 to 1536 pixels each and at most 1,048,576 pixels/
+    );
   }
 });
 

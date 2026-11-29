@@ -318,9 +318,19 @@ export function validateMingImageOptions(params: ImageProjectParams): void {
   if (params.sizePreset && params.sizePreset !== 'custom') return;
   const { width, height } = params;
   if (width === undefined && height === undefined && params.sizePreset !== 'custom') return;
-  if (!width || !height || width % 16 !== 0 || height % 16 !== 0 || width * height > 1024 * 1024) {
+  if (
+    !width ||
+    !height ||
+    width % 16 !== 0 ||
+    height % 16 !== 0 ||
+    width < 512 ||
+    height < 512 ||
+    width > 1536 ||
+    height > 1536 ||
+    width * height > 1024 * 1024
+  ) {
     throw new Error(
-      'Ming Image 0.2 Design needs both sides aligned to 16 and at most 1,048,576 pixels.'
+      'Ming Image 0.2 Design needs both sides aligned to 16, 512 to 1536 pixels each and at most 1,048,576 pixels.'
     );
   }
 }
