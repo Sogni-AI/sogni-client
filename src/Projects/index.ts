@@ -1202,7 +1202,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     ) {
       return;
     }
-    this._unadmittedRequests.delete(data.jobID);
+    // A restart refusal that beats create()'s tracking still means "never
+    // admitted": keep the request so _trackSubmitted can hand it to recovery.
+    const restartWhileSubmitting =
+      !data.imgID &&
+      errorCode === SERVER_RESTARTING_ERROR_CODE &&
+      this._submittingRefusals.has(data.jobID);
+    if (!restartWhileSubmitting) this._unadmittedRequests.delete(data.jobID);
     let error: ErrorData;
     if (!isNaN(errorCode)) {
       error = {
@@ -1380,11 +1386,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private handleProjectEvent(event: ProjectEvent) {
     let project = this.projects.find((p) => p.id === event.projectId);
     if (!project) {
-      if (
-        event.type === 'error' &&
-        event.error.code === 4081 &&
-        this._submittingRefusals.has(event.projectId)
-      ) {
+      if (event.type === 'error' && this._submittingRefusals.has(event.projectId)) {
         this._submittingRefusals.set(event.projectId, event.error);
       }
       return;
@@ -2573,7 +2575,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       this.projects.push(project);
     }
     const refusal = this._submittingRefusals.get(project.id);
-    if (refusal) this.handleProjectEvent({ type: 'error', projectId: project.id, error: refusal });
+    if (refusal?.code === SERVER_RESTARTING_ERROR_CODE) {
+      // The server refused it while restarting, so it was never admitted. Mark it
+      // as written on an earlier connection: the next recheck that finds no server
+      // record sends it once more, exactly as for a frame lost with a dropped socket.
+      if (this._unadmittedRequests.has(project.id)) {
+        this._sentOnGeneration.set(project.id, -1);
+        if (!this.transportDisconnected) {
+          this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
+        }
+      }
+    } else if (refusal) {
+      this.handleProjectEvent({ type: 'error', projectId: project.id, error: refusal });
+    }
     return tracked ?? project;
   }
 

@@ -202,6 +202,27 @@ async function main() {
     wss.close();
   }
 
+  // A socket can enter CLOSING between the resolved readiness promise and its
+  // continuation. ws accepts send() in that state without putting bytes on the wire.
+  {
+    const { wss, state, url } = startServer();
+    const client = new WebSocketClient(url(), makeAuth(), 'CLOSE-BEFORE-WRITE', 'fast', SILENT_LOGGER);
+    try {
+      await client.connect();
+      await new Promise((resolve) => client.once('authenticated', resolve));
+      client.once('disconnected', () => setTimeout(() => client.connect(), 10));
+      const sending = client.send('jobRequest', { jobID: 'CLOSE-BEFORE-WRITE' }, Date.now() + 1500);
+      client.socket.close(1001);
+      await sending;
+      await sleep(50);
+      assert.deepEqual(state.received.map((row) => [row.data.jobID, row.authenticated]), [['CLOSE-BEFORE-WRITE', true]]);
+    } finally {
+      client.disconnect();
+      for (const socket of wss.clients) socket.terminate();
+      await new Promise((resolve) => wss.close(resolve));
+    }
+  }
+
   // 2. Socket deploy: the connection closes with 1001 and the next attempts are
   //    turned away. A send issued in the gap waits and goes out on the
   //    connection that authenticates, without opening connections of its own.
