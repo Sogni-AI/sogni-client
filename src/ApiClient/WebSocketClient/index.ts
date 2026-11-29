@@ -7,7 +7,12 @@ import { base64Decode, base64Encode } from '../../lib/base64.js';
 import isNodejs from '../../lib/isNodejs.js';
 import { isNotRecoverable } from './ErrorCode.js';
 import { LIB_VERSION } from '../../version.js';
-import { SEND_READY_TIMEOUT_MS } from './requestDelivery.js';
+import {
+  admissionTransports,
+  SEND_READY_TIMEOUT_MS,
+  submissionConnections
+} from './requestDelivery.js';
+import getUUID from '../../lib/getUUID.js';
 import { Logger } from '../../lib/DefaultLogger.js';
 import { AuthManager } from '../../lib/AuthManager/index.js';
 import { captureRequestSession } from '../../lib/requestSession.js';
@@ -54,6 +59,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   private _pingInterval: NodeJS.Timeout | null = null;
   /** The socket the server has sent `authenticated` on, i.e. one that accepts work. */
   private _authenticatedSocket: WebSocket | null = null;
+  private _connectionId?: string;
   private _connectionSessionVersion?: number;
   private _connectPromise?: Promise<void>;
   private _connectGeneration = 0;
@@ -94,6 +100,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         _baseUrl.protocol = 'https:';
     }
     super(_baseUrl.toString(), auth, logger);
+    admissionTransports.set(this, this);
     this.appId = appId;
     this.appSource = appSource?.trim() || undefined;
     this.connectionAttribution = normalizeConnectionAttribution(connectionAttribution);
@@ -187,6 +194,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     const assertSession = captureRequestSession(this.auth);
     this._reconnectExpected = false;
     this._authenticatedSocket = null;
+    this._connectionId = undefined;
     const userAgent = `Sogni/${PROTOCOL_VERSION} (sogni-client) ${LIB_VERSION}`;
     const url = new URL(this.baseUrl);
     const isNotSecure = url.protocol === 'http:' || url.protocol === 'ws:';
@@ -301,6 +309,20 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     );
   }
 
+  /** @internal */
+  get _admissionConnection(): string | undefined {
+    return this.isReadyForWork() ? (this._connectionId ??= getUUID()) : undefined;
+  }
+
+  /** @internal */
+  _renewAdmissionConnection(connection: string) {
+    if (this._connectionId === connection && this.socket?.readyState === WebSocket.OPEN) {
+      // A browser permits application close codes from 3000. The normal
+      // recoverable-close handler owns backoff and the subsequent snapshot.
+      this.socket.close(3001, 'Reconnecting');
+    }
+  }
+
   /**
    * Wait until the socket can carry work. An open socket is not enough: the
    * server drops frames that arrive before its `authenticated` handshake. A
@@ -310,7 +332,10 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
    * session, or the deadline ends it.
    * @private
    */
-  private waitForConnection(timeoutMs = SEND_READY_TIMEOUT_MS): Promise<WebSocket> {
+  private waitForConnection(
+    timeoutMs = SEND_READY_TIMEOUT_MS,
+    requireAuth = false
+  ): Promise<WebSocket> {
     if (this.socket && this.isReadyForWork()) return Promise.resolve(this.socket);
     if (!this.socket && !this._reconnectExpected) {
       return Promise.reject(new Error('WebSocket not connected'));
@@ -336,6 +361,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         if (this.isReadyForWork()) {
           finish();
         } else if (
+          !requireAuth &&
           this.socket?.readyState === WebSocket.OPEN &&
           Date.now() - this._openedAt >= AUTHENTICATED_FALLBACK_MS
         ) {
@@ -449,9 +475,12 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       await this.connect();
     }
     const frame = JSON.stringify({ type: messageType, data: base64Encode(JSON.stringify(data)) });
+    const recoverAdmission =
+      messageType === 'jobRequest' &&
+      (data as SocketMessageMap['jobRequest']).retainFailureMessage === true;
     let socket: WebSocket;
     do {
-      socket = await this.waitForConnection(remaining());
+      socket = await this.waitForConnection(remaining(), recoverAdmission);
       if (this._disposed) throw new Error('WebSocket client disposed');
       assertSession();
       remaining();
@@ -460,6 +489,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     } while (socket !== this.socket || socket.readyState !== WebSocket.OPEN);
     this._logger.debug('WebSocket send:', messageType, redactMediaKey(data));
     socket.send(frame);
+    if (recoverAdmission) submissionConnections.set(data as object, this._admissionConnection!);
   }
 }
 

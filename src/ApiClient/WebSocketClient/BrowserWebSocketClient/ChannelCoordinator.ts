@@ -56,7 +56,7 @@ interface RequestMessage {
 
 interface RequestAckMessage {
   type: MessageType.REQUEST_ACK;
-  payload: { id: string; error?: any };
+  payload: { id: string; error?: any; connectionId?: string };
 }
 
 type Message =
@@ -89,8 +89,8 @@ if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
 
 interface Callbacks<M, N> {
   onRoleChange: (isPrimary: boolean) => void;
-  onMessage: (message: M, deadline?: number) => Promise<void>;
-  onNotification: (notification: N) => void;
+  onMessage: (message: M, deadline?: number) => Promise<void | string>;
+  onNotification: (notification: N, senderId: string) => void;
 }
 
 interface Options<M, N> {
@@ -125,7 +125,7 @@ class ChannelCoordinator<M, N> {
   private callbacks: Callbacks<M, N>;
   private logger: Logger;
 
-  private ackCallbacks: Record<string, (error?: any) => void> = {};
+  private ackCallbacks: Record<string, (error?: any, connectionId?: string) => void> = {};
 
   // User to handle election of primary tab
   private electionInProgress: boolean = false;
@@ -170,6 +170,10 @@ class ChannelCoordinator<M, N> {
 
   get isPrimary() {
     return this._isPrimary;
+  }
+
+  get currentPrimaryId() {
+    return this.primaryId;
   }
 
   private tabIsVisible() {
@@ -361,7 +365,7 @@ class ChannelCoordinator<M, N> {
       case MessageType.PRIMARY_HEARTBEAT:
         return this.handlePrimaryHeartbeat(message);
       case MessageType.BROADCAST:
-        return this.handleBroadcast(message);
+        return this.handleBroadcast(message, senderId);
       case MessageType.REQUEST:
         return this.handleRequest(message, envelope);
       case MessageType.REQUEST_ACK:
@@ -432,9 +436,9 @@ class ChannelCoordinator<M, N> {
     this.lastHeartbeatFromPrimary = Date.now();
   }
 
-  private handleBroadcast(message: BroadcastMessage) {
+  private handleBroadcast(message: BroadcastMessage, senderId: string) {
     this.logger.debug(`Received broadcast from primary`, redactMediaKey(message.payload));
-    this.callbacks.onNotification(message.payload);
+    this.callbacks.onNotification(message.payload, senderId);
   }
 
   private handleRequest(message: RequestMessage, envelope: Envelope) {
@@ -448,12 +452,12 @@ class ChannelCoordinator<M, N> {
     const deadline = envelope.timestamp + SEND_READY_TIMEOUT_MS;
     Promise.resolve()
       .then(() => this.callbacks.onMessage(message.payload, deadline))
-      .then(() => {
+      .then((connectionId) => {
         if (this.disposed) return;
         this.send(
           {
             type: MessageType.REQUEST_ACK,
-            payload: { id: envelope.id }
+            payload: { id: envelope.id, ...(connectionId && { connectionId }) }
           },
           envelope.senderId
         );
@@ -473,7 +477,7 @@ class ChannelCoordinator<M, N> {
   private handleRequestAck(message: RequestAckMessage) {
     const ackCallback = this.ackCallbacks[message.payload.id];
     if (ackCallback) {
-      ackCallback(message.payload.error);
+      ackCallback(message.payload.error, message.payload.connectionId);
       delete this.ackCallbacks[message.payload.id];
     }
   }
@@ -482,7 +486,7 @@ class ChannelCoordinator<M, N> {
     message: RequestMessage | RequestAckMessage,
     recipientId?: string,
     ackTimeoutMs = ACK_TIMEOUT
-  ): Promise<void> {
+  ): Promise<void | string> {
     if (this.disposed) throw new Error('WebSocket client disposed');
     const envelope: Envelope = {
       id: getUUID(),
@@ -495,20 +499,20 @@ class ChannelCoordinator<M, N> {
       this.channel.postMessage(envelope);
       return;
     }
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<void | string>((resolve, reject) => {
       const ackTimeout = setTimeout(() => {
         if (this.ackCallbacks[envelope.id]) {
-          this.ackCallbacks[envelope.id](new MessageDeliveryUncertainError());
+          this.ackCallbacks[envelope.id](new MessageDeliveryUncertainError(recipientId));
           delete this.ackCallbacks[envelope.id];
         }
       }, ackTimeoutMs);
-      this.ackCallbacks[envelope.id] = (error?: any) => {
+      this.ackCallbacks[envelope.id] = (error, connectionId) => {
         clearTimeout(ackTimeout);
         delete this.ackCallbacks[envelope.id];
         if (error) {
           reject(error);
         } else {
-          resolve();
+          resolve(connectionId);
         }
       };
       this.channel.postMessage(envelope);
@@ -527,7 +531,11 @@ class ChannelCoordinator<M, N> {
     return envelope.id;
   }
 
-  public async sendMessage(message: M, ackTimeoutMs = ACK_TIMEOUT): Promise<any> {
+  public async sendMessage(
+    message: M,
+    ackTimeoutMs = ACK_TIMEOUT,
+    addressToPrimary = false
+  ): Promise<any> {
     if (this.disposed) throw new Error('WebSocket client disposed');
     this.logger.debug(`Sending message to primary`, redactMediaKey(message));
     await this.ensureFreshPrimaryBeforeRequest();
@@ -544,7 +552,7 @@ class ChannelCoordinator<M, N> {
         type: MessageType.REQUEST,
         payload: message
       },
-      undefined,
+      addressToPrimary ? (this.primaryId ?? undefined) : undefined,
       ackTimeoutMs
     );
   }
