@@ -1,3 +1,12 @@
+## [5.91.2](https://github.com/Sogni-AI/sogni-client/compare/v5.91.1...v5.91.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **projects:** deliver admission retries across browser versions ([42edf3d](https://github.com/Sogni-AI/sogni-client/commit/42edf3da701941407cfb755f57579c22aca54317))
+* **projects:** preserve sessions during submission recovery ([645717b](https://github.com/Sogni-AI/sogni-client/commit/645717b11f14835c3ba5b4187a8fe5c3f81a3436))
+* **projects:** recover missing submissions across browser connections ([1a74235](https://github.com/Sogni-AI/sogni-client/commit/1a74235b73b209e8ec5e8a77ca59027b26e853b7))
+
 ## [5.91.1](https://github.com/Sogni-AI/sogni-client/compare/v5.91.0...v5.91.1) (2026-11-29)
 
 
