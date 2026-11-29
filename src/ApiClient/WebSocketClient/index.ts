@@ -7,7 +7,13 @@ import { base64Decode, base64Encode } from '../../lib/base64.js';
 import isNodejs from '../../lib/isNodejs.js';
 import { isNotRecoverable } from './ErrorCode.js';
 import { LIB_VERSION } from '../../version.js';
-import { SEND_READY_TIMEOUT_MS } from './requestDelivery.js';
+import {
+  admissionTransports,
+  recoveryRequests,
+  SEND_READY_TIMEOUT_MS,
+  submissionConnections
+} from './requestDelivery.js';
+import getUUID from '../../lib/getUUID.js';
 import { Logger } from '../../lib/DefaultLogger.js';
 import { AuthManager } from '../../lib/AuthManager/index.js';
 import { captureRequestSession } from '../../lib/requestSession.js';
@@ -39,6 +45,10 @@ const PING_INTERVAL = 15000;
  */
 const AUTHENTICATED_FALLBACK_MS = 10000;
 const READY_POLL_MS = 100;
+const RECOVERY_CLOSE_CODE = 3001;
+const RECOVERY_CLOSE_TIMEOUT_MS = 4_000;
+const RECOVERY_DUPLICATE_WINDOW_MS = 60_000;
+const lastRecoveryWrite = new WeakMap<WebSocket, number>();
 
 class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketClient {
   appId: string;
@@ -54,6 +64,8 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   private _pingInterval: NodeJS.Timeout | null = null;
   /** The socket the server has sent `authenticated` on, i.e. one that accepts work. */
   private _authenticatedSocket: WebSocket | null = null;
+  private _connectionId?: string;
+  private _renewalTimer?: ReturnType<typeof setTimeout>;
   private _connectionSessionVersion?: number;
   private _connectPromise?: Promise<void>;
   private _connectGeneration = 0;
@@ -94,6 +106,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         _baseUrl.protocol = 'https:';
     }
     super(_baseUrl.toString(), auth, logger);
+    admissionTransports.set(this, this);
     this.appId = appId;
     this.appSource = appSource?.trim() || undefined;
     this.connectionAttribution = normalizeConnectionAttribution(connectionAttribution);
@@ -187,6 +200,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     const assertSession = captureRequestSession(this.auth);
     this._reconnectExpected = false;
     this._authenticatedSocket = null;
+    this._connectionId = undefined;
     const userAgent = `Sogni/${PROTOCOL_VERSION} (sogni-client) ${LIB_VERSION}`;
     const url = new URL(this.baseUrl);
     const isNotSecure = url.protocol === 'http:' || url.protocol === 'ws:';
@@ -229,6 +243,13 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       return;
     }
     const socket = this.socket;
+    this.detachSocket(socket);
+    socket.close(1000, 'Client disconnected');
+  }
+
+  private detachSocket(socket: WebSocket) {
+    clearTimeout(this._renewalTimer);
+    this._renewalTimer = undefined;
     this.socket = null;
     socket.onmessage = null;
     socket.onopen = null;
@@ -242,7 +263,6 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       this._logger.debug('WebSocket error while closing a pending connection');
     };
     this.stopPing();
-    socket.close(1000, 'Client disconnected');
   }
 
   dispose() {
@@ -301,6 +321,31 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     );
   }
 
+  /** @internal */
+  get _admissionConnection(): string | undefined {
+    return this.isReadyForWork() ? (this._connectionId ??= getUUID()) : undefined;
+  }
+
+  /** @internal */
+  _renewAdmissionConnection(connection: string) {
+    if (this._connectionId === connection && this.socket?.readyState === WebSocket.OPEN) {
+      // A browser permits application close codes from 3000. The normal
+      // recoverable-close handler owns backoff and the subsequent snapshot.
+      const socket = this.socket;
+      this._renewalTimer = setTimeout(() => {
+        if (socket !== this.socket) return;
+        // A silent peer may never complete the closing handshake. Ignore its
+        // eventual close, including if it arrives while a replacement opens.
+        socket.onclose = null;
+        this.detachSocket(socket);
+        this._authenticatedSocket = null;
+        this._reconnectExpected = this.auth.isAuthenticated;
+        this.emit('disconnected', { code: RECOVERY_CLOSE_CODE, reason: 'Reconnecting' });
+      }, RECOVERY_CLOSE_TIMEOUT_MS);
+      socket.close(RECOVERY_CLOSE_CODE, 'Reconnecting');
+    }
+  }
+
   /**
    * Wait until the socket can carry work. An open socket is not enough: the
    * server drops frames that arrive before its `authenticated` handshake. A
@@ -310,7 +355,10 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
    * session, or the deadline ends it.
    * @private
    */
-  private waitForConnection(timeoutMs = SEND_READY_TIMEOUT_MS): Promise<WebSocket> {
+  private waitForConnection(
+    timeoutMs = SEND_READY_TIMEOUT_MS,
+    requireAuth = false
+  ): Promise<WebSocket> {
     if (this.socket && this.isReadyForWork()) return Promise.resolve(this.socket);
     if (!this.socket && !this._reconnectExpected) {
       return Promise.reject(new Error('WebSocket not connected'));
@@ -336,6 +384,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         if (this.isReadyForWork()) {
           finish();
         } else if (
+          !requireAuth &&
           this.socket?.readyState === WebSocket.OPEN &&
           Date.now() - this._openedAt >= AUTHENTICATED_FALLBACK_MS
         ) {
@@ -364,15 +413,25 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     if (socket === this.socket || !this.socket) {
       this._logger.info('WebSocket disconnected, cleanup', { code: e.code, wasClean: e.wasClean });
       if (socket === this.socket) {
+        clearTimeout(this._renewalTimer);
+        this._renewalTimer = undefined;
         this.stopPing();
         this.socket = null;
       }
       this._authenticatedSocket = null;
+      const lastRecovery = lastRecoveryWrite.get(socket);
+      // Classify this at the physical writer so even older follower tabs
+      // receive a normal reconnect event for a duplicate recovery write.
+      const recoveryDuplicate =
+        e.code === 4037 &&
+        lastRecovery !== undefined &&
+        performance.now() - lastRecovery <= RECOVERY_DUPLICATE_WINDOW_MS;
+      const code = recoveryDuplicate ? RECOVERY_CLOSE_CODE : e.code;
       this._reconnectExpected =
-        this.auth.isAuthenticated && !!e.code && e.code !== 1000 && !isNotRecoverable(e.code);
+        this.auth.isAuthenticated && !!code && code !== 1000 && !isNotRecoverable(code);
       this.emit('disconnected', {
-        code: e.code,
-        reason: e.reason
+        code,
+        reason: recoveryDuplicate ? 'Reconnecting' : e.reason
       });
     }
   }
@@ -449,9 +508,12 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       await this.connect();
     }
     const frame = JSON.stringify({ type: messageType, data: base64Encode(JSON.stringify(data)) });
+    const recoverAdmission =
+      messageType === 'jobRequest' &&
+      (data as SocketMessageMap['jobRequest']).retainFailureMessage === true;
     let socket: WebSocket;
     do {
-      socket = await this.waitForConnection(remaining());
+      socket = await this.waitForConnection(remaining(), recoverAdmission);
       if (this._disposed) throw new Error('WebSocket client disposed');
       assertSession();
       remaining();
@@ -460,6 +522,9 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     } while (socket !== this.socket || socket.readyState !== WebSocket.OPEN);
     this._logger.debug('WebSocket send:', messageType, redactMediaKey(data));
     socket.send(frame);
+    if (messageType === 'jobRequest' && recoveryRequests.has(data as object))
+      lastRecoveryWrite.set(socket, performance.now());
+    if (recoverAdmission) submissionConnections.set(data as object, this._admissionConnection!);
   }
 }
 

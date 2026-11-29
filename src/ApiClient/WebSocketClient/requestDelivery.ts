@@ -5,10 +5,31 @@ export const SEND_READY_TIMEOUT_MS = 30_000;
 // timeout is ambiguous: the socket may already have sent the request.
 export const REQUEST_ACK_TIMEOUT_MS = SEND_READY_TIMEOUT_MS + 5_000;
 
+// Local to the SDK. A forwarding tab learns the actual writer's connection
+// from its ACK. An expired forward identifies the primary that could have
+// written it. Older peers have no receipt.
+export const submissionConnections = new WeakMap<object, string | { recipientId: string }>();
+
+// The same jobRequest is written on retry. Keep that distinction off the
+// server wire, including when a browser tab asks its primary to do the write.
+export const recoveryRequests = new WeakSet<object>();
+
+// Keep recovery controls private to the SDK transport and ProjectsApi.
+export const admissionTransports = new WeakMap<
+  object,
+  {
+    readonly _admissionConnection: string | undefined;
+    readonly _admissionPrimaryId?: string | null;
+    _renewAdmissionConnection(connection: string): void;
+  }
+>();
+
 export class MessageDeliveryUncertainError extends Error {
-  constructor() {
+  readonly recipientId?: string;
+  constructor(recipientId?: string) {
     // Keeps the message of the plain Error it replaces: consumers match on it.
     super('Message delivery timeout');
     this.name = 'MessageDeliveryUncertainError';
+    if (recipientId) this.recipientId = recipientId;
   }
 }

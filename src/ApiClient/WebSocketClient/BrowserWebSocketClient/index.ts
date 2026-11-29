@@ -11,7 +11,13 @@ import { captureRequestSession } from '../../../lib/requestSession.js';
 import { SocketEventMap } from '../events.js';
 import { MessageType, SocketMessageMap } from '../messages.js';
 import ChannelCoordinator from './ChannelCoordinator.js';
-import { REQUEST_ACK_TIMEOUT_MS } from '../requestDelivery.js';
+import {
+  admissionTransports,
+  MessageDeliveryUncertainError,
+  recoveryRequests,
+  REQUEST_ACK_TIMEOUT_MS,
+  submissionConnections
+} from '../requestDelivery.js';
 import type {
   SocketEventSubscriptionInput,
   SocketEventSubscriptions
@@ -21,9 +27,10 @@ import getUUID from '../../../lib/getUUID.js';
 import { redactMediaKey } from '../../../lib/mediaEncryption/redact.js';
 
 interface SocketSend<T extends MessageType = MessageType> {
-  type: 'socket-send';
+  type: 'socket-send' | 'socket-resend';
   payload: { type: T; data: SocketMessageMap[T] };
   sessionId?: string;
+  recovery?: true;
 }
 
 interface SocketConnect {
@@ -48,6 +55,7 @@ interface SetSocketEventSubscriptions {
 type Message =
   | SocketConnect
   | SocketDisconnect
+  | { type: 'renew-connection'; sessionId: string; connectionId: string }
   | SocketSend
   | SwitchNetwork
   | SetSocketEventSubscriptions;
@@ -56,6 +64,7 @@ interface EventNotification<T extends keyof SocketEventMap = keyof SocketEventMa
   type: 'socket-event';
   payload: { type: T; data: SocketEventMap[T] };
   sessionId?: string;
+  connectionId?: string;
 }
 
 interface AuthStateChanged {
@@ -103,6 +112,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   private _unsubscribeAuth: () => void;
   private _sessionVersion?: number;
   private _sessionId: string | null = null;
+  private _sharedConnection?: { primaryId: string; id: string };
   private _staleSessionIds = new Set<string>();
   private _sessionRequestId?: string;
   private _contextRequest?: Promise<void>;
@@ -156,6 +166,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       connectionAttribution
     );
     super(socketClient.baseUrl, auth, logger);
+    admissionTransports.set(this, this);
     this.socketClient = socketClient;
     this.appId = appId;
     this.baseUrl = socketClient.baseUrl;
@@ -203,6 +214,33 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
 
   get supernetType() {
     return this.coordinator.isPrimary ? this.socketClient.supernetType : this._supernetType;
+  }
+
+  /** @internal */
+  get _admissionConnection(): string | undefined {
+    if (this.coordinator.isPrimary) return this.socketClient._admissionConnection;
+    const shared = this._sharedConnection;
+    return shared && shared.primaryId === this.coordinator.currentPrimaryId ? shared.id : undefined;
+  }
+
+  /** @internal */
+  get _admissionPrimaryId() {
+    return this.coordinator.currentPrimaryId;
+  }
+
+  /** @internal */
+  _renewAdmissionConnection(connectionId: string) {
+    if (this.coordinator.isPrimary) {
+      this.socketClient._renewAdmissionConnection(connectionId);
+    } else if (this._admissionConnection === connectionId && this._sessionId) {
+      void this.coordinator
+        .sendMessage(
+          { type: 'renew-connection', sessionId: this._sessionId, connectionId },
+          undefined,
+          true
+        )
+        .catch((error) => this._logger.debug('Shared socket renewal did not complete', error));
+    }
   }
 
   /**
@@ -331,20 +369,51 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     }
     // The primary may wait out a reconnect before it can send, so the ACK has
     // to outlast that wait. Control messages keep the short default.
-    return this.coordinator.sendMessage(
-      {
-        type: 'socket-send',
-        payload: { type: messageType, data },
-        ...(this._sessionId ? { sessionId: this._sessionId } : {})
-      },
-      REQUEST_ACK_TIMEOUT_MS
-    );
+    const optedIn =
+      messageType === 'jobRequest' &&
+      (data as SocketMessageMap['jobRequest']).retainFailureMessage === true;
+    const resend = messageType === 'jobRequest' && recoveryRequests.has(data as object);
+    // A receipt-capable primary enforces the sender's absolute write deadline.
+    // An election below can select a different peer, including an older SDK.
+    const boundedPrimary =
+      optedIn && this._admissionConnection && this.coordinator.currentPrimaryId;
+    const forward: SocketSend<T> = {
+      type: 'socket-send',
+      payload: { type: messageType, data },
+      ...(this._sessionId ? { sessionId: this._sessionId } : {})
+    };
+    // The coordinator calls this after any election. A primary with no advertised
+    // connection can always deliver socket-send. The optional marker also lets an
+    // updated primary recognize the retry while its socket is still connecting.
+    const recoveryForward = (): SocketSend<T> => {
+      if (this._admissionConnection) return { ...forward, type: 'socket-resend' };
+      return { ...forward, recovery: true };
+    };
+    try {
+      const connectionId = await this.coordinator.sendMessage(
+        resend ? recoveryForward : forward,
+        REQUEST_ACK_TIMEOUT_MS,
+        optedIn || resend
+      );
+      if (optedIn && typeof connectionId === 'string')
+        submissionConnections.set(data as object, connectionId);
+    } catch (error) {
+      if (
+        boundedPrimary &&
+        error instanceof MessageDeliveryUncertainError &&
+        error.recipientId === boundedPrimary
+      ) {
+        submissionConnections.set(data as object, { recipientId: boundedPrimary });
+      }
+      throw error;
+    }
   }
 
   private async handleMessage(message: Message, deadline?: number) {
     if (this._disposed) throw new Error('WebSocket client disposed');
     this._logger.debug('Received control message', redactMediaKey(message));
     switch (message.type) {
+      case 'socket-resend':
       case 'socket-send': {
         this.syncSessionContext();
         if (!message.sessionId && this._legacySessionUnsafe) {
@@ -353,7 +422,17 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
         if (message.sessionId && message.sessionId !== this._sessionId) {
           throw new Error('The account changed. Submit this request again.');
         }
-        return this.socketClient.send(message.payload.type, message.payload.data, deadline);
+        if (message.recovery || message.type === 'socket-resend')
+          recoveryRequests.add(message.payload.data as object);
+        await this.socketClient.send(message.payload.type, message.payload.data, deadline);
+        const receipt = submissionConnections.get(message.payload.data as object);
+        return typeof receipt === 'string' ? receipt : undefined;
+      }
+      case 'renew-connection': {
+        this.syncSessionContext();
+        if (message.sessionId === this._sessionId)
+          this.socketClient._renewAdmissionConnection(message.connectionId);
+        return;
       }
       case 'connect': {
         this.syncSessionContext();
@@ -379,7 +458,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
             payload: {
               type: 'connected',
               data: { network: this.socketClient.supernetType }
-            }
+            },
+            connectionId: this.socketClient._admissionConnection
           });
           // Same live-only forwarding applies to balance: replay the last
           // value the primary saw, or the joining tab keeps the default
@@ -448,7 +528,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     }
   }
 
-  private async handleNotification(notification: Notification) {
+  private async handleNotification(notification: Notification, senderId: string) {
     if (this._disposed) return;
     this._logger.debug('Received notification', notification.type);
     switch (notification.type) {
@@ -483,6 +563,14 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
             });
           }
           return;
+        }
+        if (
+          senderId === this.coordinator.currentPrimaryId &&
+          ['connected', 'authenticated', 'disconnected'].includes(notification.payload.type)
+        ) {
+          this._sharedConnection = notification.connectionId
+            ? { primaryId: senderId, id: notification.connectionId }
+            : undefined;
         }
         this.emit(notification.payload.type, notification.payload.data);
         return;
@@ -552,6 +640,9 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       this.coordinator.notify({
         type: 'socket-event',
         sessionId: this._sessionId ?? undefined,
+        ...(eventType === 'authenticated' && {
+          connectionId: this.socketClient._admissionConnection
+        }),
         payload: { type: eventType, data: payload }
       });
       this.emit(eventType, payload);
@@ -576,6 +667,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       if (this._sessionId) this._staleSessionIds.add(this._sessionId);
       this._sessionVersion = version;
       this._sessionId = null;
+      this._sharedConnection = undefined;
       this._sessionRequestId = undefined;
       this._contextRequest = undefined;
       this._legacySessionVersion = undefined;
@@ -588,6 +680,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
 
   private handleRoleChange(isPrimary: boolean) {
     if (this._disposed) return;
+    this._sharedConnection = undefined;
     // Promoted to primary (e.g. previous primary died and we won the
     // re-election): if the consumer wants the session open, open the
     // underlying WebSocket. Without this, the new primary stays silent until

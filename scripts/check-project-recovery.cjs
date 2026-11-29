@@ -1088,7 +1088,6 @@ async function main() {
       'no error surfaced'
     );
     // A second refusal is not retried again: it surfaces.
-    api._unadmittedRequests.delete(project.id);
     socket.emit('jobError', {
       jobID: project.id,
       isFromWorker: false,
@@ -1265,7 +1264,7 @@ async function main() {
   //     it is unknown everywhere after the reconnect. It is sent again, once,
   //     instead of failing as lost; a second disappearance does fail. With no
   //     drop in between, absence still means lost and nothing is resent.
-  for (const scenario of ['admitted-after-resend', 'lost-again', 'no-drop']) {
+  for (const scenario of ['admitted-after-resend', 'lost-again', 'restart-after-resend', 'no-drop']) {
     const snapshot = { activeProjects: [], unclaimedCompletedProjects: [] };
     const { api, socket, client, synced, apiEvents } = makeHarness({ syncSnapshot: snapshot });
     api.getModelOptions = async () => ({
@@ -1300,6 +1299,15 @@ async function main() {
     assert.equal(socket.sent.length, 2, 'the dropped request is sent once more');
     assert.deepEqual(socket.sent[1], socket.sent[0], 'unchanged, same project ID');
     assert.equal(synced[0].lost.length, 0, 'the reconnect sync does not declare it lost');
+    if (scenario === 'restart-after-resend') {
+      socket.emit('jobError', { jobID: project.id, error: '1001', error_message: 'Server restarting' });
+      client.emit('connected', { network: 'fast' });
+      await sleep(30);
+      assert.equal(project.status, 'failed', 'the retry already used the one resubmission');
+      assert.equal(socket.sent.length, 2, 'a restart refusal cannot cause a third write');
+      stopTimers(api);
+      continue;
+    }
     await sleep(400);
     if (scenario === 'admitted-after-resend') {
       assert.notEqual(project.status, 'failed', 'the resent project runs');

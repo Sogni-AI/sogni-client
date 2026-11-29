@@ -206,7 +206,11 @@ export interface BaseProjectParams {
    * @default false
    */
   priorityMode?: boolean;
-  /** Keep the public subscription refusal message with this project's owner-visible terminal status. */
+  /**
+   * Keep the public subscription refusal message with this project's owner-visible terminal status.
+   * Wait for an authenticated socket before submitting. If the server repeatedly confirms the
+   * project is absent, the SDK may reconnect and resend the same request once.
+   */
   retainFailureMessage?: boolean;
   /**
    * Encrypt this project's media. Read results with

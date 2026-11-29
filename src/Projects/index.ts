@@ -1,5 +1,10 @@
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
-import { MessageDeliveryUncertainError } from '../ApiClient/WebSocketClient/requestDelivery.js';
+import {
+  admissionTransports,
+  MessageDeliveryUncertainError,
+  recoveryRequests,
+  submissionConnections
+} from '../ApiClient/WebSocketClient/requestDelivery.js';
 import ReusableUploads, { type SavedUploadBinding } from './ReusableUploads.js';
 import { captureRequestSession, RequestSessionError } from '../lib/requestSession.js';
 import type MediaEncryptionApi from '../MediaEncryption/index.js';
@@ -406,6 +411,8 @@ const AUTHENTICATED_GRACE_MS = 1500;
  * as missing.
  */
 const RECENTLY_CREATED_GRACE_MS = 5000;
+// A request may still be in admission while every project lookup is empty.
+const ADMISSION_CONFIRMATION_MS = 180_000;
 /**
  * Close code the socket also sends as a project `jobError` when a request
  * reaches it while it is shutting down: the project was never admitted
@@ -642,11 +649,16 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private _syncChain: Promise<unknown> = Promise.resolve();
   private _recoveredCompletedIds = new Set<string>();
   private _recheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private _recheckAt = 0;
   /**
    * Requests sent but not yet acknowledged by any server frame. Kept so a
    * request the socket refused while restarting can be sent again unchanged.
    */
   private _unadmittedRequests = new Map<string, JobRequestRaw>();
+  private _admissionChecks = new WeakMap<
+    JobRequestRaw,
+    { confirmAt: number; renewal?: { connection: string; until: number } }
+  >();
   // Opted-in creates can receive a refusal before their transport acknowledges the send.
   private _submittingRefusals = new Map<string, ErrorData | null>();
   private _requestSessions = new WeakMap<JobRequestRaw, () => void>();
@@ -685,6 +697,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   _recoveryTuning = {
     authenticatedGraceMs: AUTHENTICATED_GRACE_MS,
     recentlyCreatedGraceMs: RECENTLY_CREATED_GRACE_MS,
+    admissionConfirmationMs: ADMISSION_CONFIRMATION_MS,
     missingProjectAttempts: MISSING_PROJECT_ATTEMPTS,
     missingProjectRetryMs: MISSING_PROJECT_RETRY_MS
   };
@@ -916,8 +929,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * generation failure: the server keeps rendering while the socket is down.
    * @internal
    */
-  _shouldDeferProjectTimeouts() {
-    return this.transportDisconnected;
+  _shouldDeferProjectTimeouts(projectId?: string) {
+    const request = projectId ? this._unadmittedRequests.get(projectId) : undefined;
+    const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+    return this.transportDisconnected || (confirmAt !== undefined && performance.now() < confirmAt);
   }
 
   /**
@@ -1077,6 +1092,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private async handleJobResult(data: JobResultData) {
+    this._unadmittedRequests.delete(data.jobID);
     const assertSession = captureRequestSession(this.client.auth);
     const project = this.projects.find((p) => p.id === data.jobID);
     if (project) this.clearJobQueueState(project, data.imgID);
@@ -1265,6 +1281,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * `jobIndex` (see {@link ProjectsApi.findReassignedJob}).
    */
   private handleJobRetry(data: JobRetryData) {
+    this._unadmittedRequests.delete(data?.jobID);
     const project = data?.jobID && this.projects.find((p) => p.id === data.jobID);
     if (!project || project.finished) return;
     const jobIndex = typeof data.jobIndex === 'number' ? data.jobIndex : undefined;
@@ -1343,6 +1360,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private handleProjectQueue(data: SocketEventMap['projectQueue']) {
+    this._unadmittedRequests.delete(data?.jobID);
     const project = this.projects.find((item) => item.id === data?.jobID);
     if (!project || project.finished) return;
     project._queueRevision += 1;
@@ -1448,6 +1466,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private handleJobEvent(event: JobEvent) {
+    this._unadmittedRequests.delete(event.projectId);
     let project = this.projects.find((p) => p.id === event.projectId);
     if (!project) {
       return;
@@ -1652,7 +1671,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private _resubmitAfterReconnect(projectId: string, message: string): boolean {
     const request = this._unadmittedRequests.get(projectId);
     const project = this.projects.find((p) => p.id === projectId);
-    if (!request || !project || project.finished) return false;
+    if (!request || !project || project.finished || this._resubmittedAt.has(projectId))
+      return false;
     const assertSession =
       this._requestSessions.get(request) ?? captureRequestSession(this.client.auth);
     try {
@@ -1698,8 +1718,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       }
       const sent = () => {
         this._awaitingResubmit.delete(projectId);
+        if (project.finished) return;
         this._resubmittedAt.set(projectId, Date.now());
-        this._unadmittedRequests.set(projectId, request);
         project._keepAlive();
         this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
       };
@@ -1707,6 +1727,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         try {
           assertSession();
           try {
+            recoveryRequests.add(request);
             await this.client.socket.send('jobRequest', request);
           } catch (error) {
             // A missing browser ACK may still have been sent: let the recheck decide.
@@ -1735,7 +1756,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * watchdog, minutes later.
    */
   private _scheduleRecheck(delayMs: number) {
+    const due = performance.now() + Math.max(0, delayMs) + 250;
+    if (this._recheckTimer && this._recheckAt <= due) return;
     if (this._recheckTimer) clearTimeout(this._recheckTimer);
+    this._recheckAt = due;
     this._recheckTimer = setTimeout(
       () => {
         this._recheckTimer = null;
@@ -1871,10 +1895,16 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     options: { attempts?: number; delayMs?: number } = {}
   ): Promise<Record<string, ProjectResolution>> {
     const assertSession = captureRequestSession(this.client.auth);
+    const lookupStartedAt = Date.now();
+    const lookupStartTick = performance.now();
     const attempts = Math.max(1, options.attempts ?? this._recoveryTuning.missingProjectAttempts);
     const delayMs = options.delayMs ?? this._recoveryTuning.missingProjectRetryMs;
     const result: Record<string, ProjectResolution> = {};
     let pending = Array.from(new Set(projectIds));
+    const unadmitted = new Set(pending.filter((id) => this._unadmittedRequests.has(id)));
+    const connectionAtLookup = unadmitted.size
+      ? admissionTransports.get(this.client.socket)?._admissionConnection
+      : undefined;
     for (let attempt = 0; attempt < attempts && pending.length; attempt++) {
       if (attempt > 0) await sleep(delayMs);
       assertSession();
@@ -1883,6 +1913,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         try {
           const project = await this.get(id);
           assertSession();
+          this._unadmittedRequests.delete(id);
           result[id] = { state: 'finished', project };
         } catch (error: any) {
           assertSession();
@@ -1915,6 +1946,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       assertSession();
       for (const id of pending) {
         if (live?.includes(id)) {
+          this._unadmittedRequests.delete(id);
           result[id] = { state: 'active' };
           continue;
         }
@@ -1932,8 +1964,18 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         }
         // Nothing on the server knows it. A request that died with a dropped
         // connection is sent again; one just (re)sent is still being admitted.
+        if (unadmitted.has(id) && !this._unadmittedRequests.has(id)) {
+          // A live frame or another lookup acknowledged the request during these reads.
+          result[id] = { state: 'active' };
+          continue;
+        }
         result[id] =
-          (await this._resendUndelivered(id)) || this._recentlyResubmitted(id)
+          (await this._resendUndelivered(
+            id,
+            connectionAtLookup,
+            lookupStartedAt,
+            lookupStartTick
+          )) || this._recentlyResubmitted(id)
             ? { state: 'active' }
             : { state: 'lost' };
         assertSession();
@@ -1945,50 +1987,102 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   /**
    * Send a request again, once, when it was written on a connection that then
    * dropped and no server frame, snapshot or lookup has ever mentioned it. A
-   * frame written into a dead socket can never arrive later, so this cannot run
-   * the generation twice. Requests whose delivery is merely uncertain (a
-   * missing cross-tab ACK) never qualify: the primary tab may still send them.
+   * slow admission may stay invisible to lookups. For opted-in requests,
+   * confirm absence again after the admission window before retiring the
+   * writer. Recheck on its replacement before sending the identical request.
    */
-  private async _resendUndelivered(projectId: string): Promise<boolean> {
+  private async _resendUndelivered(
+    projectId: string,
+    connectionAtLookup?: string,
+    lookupStartedAt = Date.now(),
+    lookupStartTick = performance.now()
+  ): Promise<boolean> {
+    if (this._awaitingResubmit.has(projectId)) return true;
     const request = this._unadmittedRequests.get(projectId);
     const sentOn = this._sentOnGeneration.get(projectId);
     const project = this.projects.find((p) => p.id === projectId);
-    if (
-      !request ||
-      sentOn === undefined ||
-      sentOn >= this._transportGeneration ||
-      this.transportDisconnected ||
-      this._resubmittedAt.has(projectId) ||
-      this._awaitingResubmit.has(projectId) ||
-      (project && project.finished)
-    ) {
-      return false;
-    }
+    if (!request || project?.finished) return false;
+    if (this._resubmittedAt.has(projectId))
+      return request.retainFailureMessage === true && this.transportDisconnected;
     const assertSession =
       this._requestSessions.get(request) ?? captureRequestSession(this.client.auth);
     try {
       assertSession();
+      const writtenOn = submissionConnections.get(request);
+      const transport = admissionTransports.get(this.client.socket);
+      const current = transport?._admissionConnection;
+      if (writtenOn !== undefined && (this.transportDisconnected || current !== connectionAtLookup))
+        return true;
+      const check = this._admissionChecks.get(request);
+      // A concurrent check may see the closing socket, or a follower may
+      // never get its renewal through. Give it time to close, then stop.
+      if (check?.renewal && (!current || current === check.renewal.connection))
+        return performance.now() < check.renewal.until;
+      const hasWriter = writtenOn !== undefined && current !== undefined;
+      // A connected 5.91.x primary has no connection id. Use the original
+      // generation rule so an absent project can reach a terminal outcome.
+      if (
+        !hasWriter &&
+        (sentOn === undefined || sentOn >= this._transportGeneration || this.transportDisconnected)
+      ) {
+        return false;
+      }
+      if (request.retainFailureMessage === true && transport) {
+        if (
+          !project ||
+          this._lastSubmittedAt(project) >
+            lookupStartedAt - this._recoveryTuning.recentlyCreatedGraceMs
+        )
+          return true;
+        if (!check || lookupStartTick < check.confirmAt) {
+          const confirmAt =
+            check?.confirmAt ??
+            performance.now() +
+              (this._recoveryTuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+          this._admissionChecks.set(request, { confirmAt });
+          this._scheduleRecheck(confirmAt - performance.now());
+          return true;
+        }
+        if (
+          hasWriter &&
+          (writtenOn === current ||
+            (typeof writtenOn === 'object' &&
+              writtenOn.recipientId === transport._admissionPrimaryId))
+        ) {
+          check.renewal = {
+            connection: current,
+            until: performance.now() + RESUBMIT_RECONNECT_TIMEOUT_MS
+          };
+          submissionConnections.set(request, current);
+          transport._renewAdmissionConnection(current);
+          return true;
+        }
+      }
       // Claimed before the await so a concurrent lookup cannot send it twice.
+      this._awaitingResubmit.add(projectId);
       this._resubmittedAt.set(projectId, Date.now());
       this._sentOnGeneration.delete(projectId);
       this.client.logger.info(
-        `Project ${projectId} was sent on a connection that dropped before the server received it; resubmitting`
+        `Resubmitting project ${projectId} after the server confirmed its absence`
       );
       try {
+        recoveryRequests.add(request);
         await this.client.socket.send('jobRequest', request);
       } catch (error) {
         if (!(error instanceof MessageDeliveryUncertainError)) throw error;
       }
       assertSession();
+      if (project?.finished) return false;
+      this._resubmittedAt.set(projectId, Date.now());
+      project?._keepAlive();
+      this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
+      return true;
     } catch (error) {
       this.client.logger.warn(`Resubmitting project ${projectId} failed`, error);
       return false;
+    } finally {
+      this._awaitingResubmit.delete(projectId);
     }
-    this._resubmittedAt.set(projectId, Date.now());
-    this._sentOnGeneration.set(projectId, this._transportGeneration);
-    project?._keepAlive();
-    this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
-    return true;
   }
 
   /** Resubmitted within the recently-created grace: the server may not list it yet. */
@@ -2005,7 +2099,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private async _lookupUnlistedProject(projectId: string): Promise<ProjectResolution | undefined> {
     try {
       const project = await this.getStatus(projectId);
-      if (project?.id !== projectId) return undefined;
+      if (project?.id !== projectId) {
+        return {
+          state: 'unknown',
+          error: new Error('The status lookup did not identify the project')
+        };
+      }
+      this._unadmittedRequests.delete(projectId);
       if (!project.finished && IN_FLIGHT_LOOKUP_STATUSES.has(project.status)) {
         return { state: 'active' };
       }
@@ -2021,7 +2121,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           error: new Error('The project finished but its full record is not available yet')
         };
       }
-      return undefined;
+      return { state: 'unknown', error: new Error('The project status could not be determined') };
     } catch (error: any) {
       return error?.status === 404 ? undefined : { state: 'unknown', error };
     }
@@ -2089,6 +2189,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     for (const recovered of snapshot.unclaimedCompletedProjects) {
       if (!recovered?.id || isLLMRecoveredProject(recovered) || seen.has(recovered.id)) continue;
       seen.add(recovered.id);
+      this._unadmittedRequests.delete(recovered.id);
       const tracked = this.projects.find((p) => p.id === recovered.id);
       if (tracked) {
         if (tracked.finished) continue;
@@ -2110,19 +2211,26 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // Tracked, unfinished projects the server did not mention: either they
     // finished (and the socket has already posted them to the REST API) or they
     // are gone. Projects created moments ago may simply not be registered yet.
-    const graceMs = this._recoveryTuning.recentlyCreatedGraceMs;
-    const unlisted = this.projects.filter((p) => !p.finished && !seen.has(p.id));
-    const missing = unlisted.filter(
-      (p) => !this._awaitingResubmit.has(p.id) && this._lastSubmittedAt(p) <= requestedAt - graceMs
-    );
-    // Awaiting-resubmit projects schedule their own recheck once re-sent.
-    const deferred = unlisted.filter(
-      (p) => !missing.includes(p) && !this._awaitingResubmit.has(p.id)
-    );
-    if (deferred.length) {
-      const judgeableAt = Math.max(...deferred.map((p) => this._lastSubmittedAt(p) + graceMs));
-      this._scheduleRecheck(judgeableAt - Date.now());
+    const missing: Project[] = [];
+    let nextLookupAt = Infinity;
+    for (const project of this.projects) {
+      if (project.finished || seen.has(project.id) || this._awaitingResubmit.has(project.id))
+        continue;
+      const request = this._unadmittedRequests.get(project.id);
+      const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+      const remaining = (confirmAt ?? 0) - performance.now();
+      let lookupAt = this._lastSubmittedAt(project) + this._recoveryTuning.recentlyCreatedGraceMs;
+      if (remaining > 0) {
+        // The SDK owns the next confirmation. Consumers can skip their own lookup.
+        result.active.push(project.id);
+        lookupAt = Math.max(lookupAt, Date.now() + remaining);
+      } else if (lookupAt <= requestedAt) {
+        missing.push(project);
+        continue;
+      }
+      nextLookupAt = Math.min(nextLookupAt, lookupAt);
     }
+    if (Number.isFinite(nextLookupAt)) this._scheduleRecheck(nextLookupAt - Date.now());
     if (missing.length) {
       const resolved = await this.resolveMissing(missing.map((p) => p.id));
       assertSession();
@@ -2539,8 +2647,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       }
       if (failure instanceof MessageDeliveryUncertainError) {
         // A missing browser ACK does not establish that jobRequest failed.
-        // Preserve the same project for live events and read-only recovery;
-        // neither report a definite creation failure nor submit another job.
+        // Preserve the original request for live events and admission recovery.
         const tracked = this._trackSubmitted(project);
         if (tracked === project) this._scheduleRecheck(0);
         return tracked;
@@ -3100,7 +3207,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         '/api/v1/artist/projects/active'
       );
       if (!r || !Array.isArray(r.projects)) return null;
-      return r.projects.map((p) => p?.id).filter((id): id is string => typeof id === 'string');
+      const ids: string[] = [];
+      for (const project of r.projects) {
+        if (!project?.id || typeof project.id !== 'string') return null;
+        this._unadmittedRequests.delete(project.id);
+        ids.push(project.id);
+      }
+      return ids;
     } catch {
       return null;
     }
