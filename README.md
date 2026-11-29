@@ -2231,6 +2231,25 @@ work. Lower `meshTargetFaces` for a game-ready asset. `shapeResolution` is
 
 The workflow examples showcase a few powerful open-source frontier models supported by Sogni Supernet:
 
+**Ming Image 0.2 Design** (`ming_image_02_design_int8_convrot`, selector
+`ming-image-design`) is an open-weight text-to-image model for posters, labels,
+UI mock-ups and product shots. It renders clean English typography. Check accented
+Latin and Chinese text for spelling errors. For stickers, logos or cutouts, set
+`transparentBackground: true` to generate real alpha in PNG (default) or WebP.
+Glass can come out opaque, and curly hair can retain a faint fringe.
+
+Ming defaults to 1024×1024 and uses 12 steps, Euler, the simple scheduler and
+fixed guidance of 1. Get the available aspect presets with
+`sogni.projects.getSizePresets('fast', 'ming_image_02_design_int8_convrot')`.
+The launch sizes use multiples of 16 and at most 1,048,576 pixels. Omit starting
+images, context images, negative prompts and LoRAs. Send the artist's original
+prompt. The server adds the alpha prefix when requested. Ordinary jobs support
+PNG, JPG and WebP.
+
+```sh
+node examples/workflow_text_to_image.mjs "An avocado sticker with a white die-cut border" --model ming-image-design --transparent
+```
+
 Both MOSS presets accept optional `mossRopeScaleX` and `mossRopeScaleY`
 (0–100, neutral 1) to adjust spatial composition. These controls preserve the
 requested output dimensions; omitted or neutral values preserve existing behavior.
