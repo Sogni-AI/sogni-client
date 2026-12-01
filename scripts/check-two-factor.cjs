@@ -354,7 +354,52 @@ async function checkWithdrawStepUp() {
   }
 }
 
+// An emailed sign-in code: the API answers with the same step and says where the code went.
+async function checkEmailCode() {
+  const answer = (data) => ({
+    auth: Object.assign(Object.create(TokenAuthManager.prototype), { on() {}, async authenticate() {} }),
+    logger: { info() {}, warn() {}, error() {}, debug() {} },
+    socket: Object.assign(new EventEmitter(), { isConnected: false }),
+    rest: { async post(path) {
+      if (path === '/v1/account/login') return { data };
+      throw new Error(`Unexpected endpoint ${path}`);
+    } }
+  });
+  const signIn = async (data) => {
+    const account = new AccountApi({ client: Object.assign(new EventEmitter(), answer(data)), eip712: { async signTypedData() { return 'signature'; } } });
+    account.getWallet = () => ({ address: '0xABCD' });
+    account.getNonce = async () => 'nonce';
+    let caught;
+    await assert.rejects(account.login('artist', 'password'), error => { caught = error; return error instanceof TwoFactorRequiredError; });
+    return caught;
+  };
+  const step = { requires2FA: true, tempToken: 'pending', username: 'artist', token: '', refreshToken: '' };
+  const emailed = await signIn({ ...step, twoFactorMethod: 'email', emailCodeSentTo: 'a***@e***.com', emailCodeSent: true });
+  assert.equal(emailed.twoFactorMethod, 'email');
+  assert.equal(emailed.emailCodeSentTo, 'a***@e***.com');
+  assert.equal(emailed.emailCodeSent, true);
+  assert.equal(emailed.tempToken, 'pending');
+  assert.equal(emailed.message, 'Enter the 6-digit code we emailed to a***@e***.com to finish signing in.');
+  const resent = await signIn({ ...step, twoFactorMethod: 'email', emailCodeSent: false });
+  assert.equal(resent.emailCodeSentTo, undefined);
+  assert.equal(resent.message, 'Enter the 6-digit code we emailed you to finish signing in.');
+  // A two-factor account: exactly as before.
+  const factor = await signIn(step);
+  assert.equal(factor.twoFactorMethod, undefined);
+  assert.equal(factor.emailCodeSentTo, undefined);
+  assert.equal(factor.emailCodeSent, undefined);
+  assert.equal(factor.message, 'Enter your authenticator code or a backup code to finish signing in.');
+  // Anything else in those fields is ignored.
+  const odd = await signIn({ ...step, twoFactorMethod: 'sms', emailCodeSentTo: 42 });
+  assert.equal(odd.twoFactorMethod, undefined);
+  assert.equal(odd.emailCodeSentTo, undefined);
+  const markup = await signIn({ ...step, twoFactorMethod: 'email', emailCodeSentTo: '<img src=x>' });
+  assert.equal(markup.emailCodeSentTo, undefined);
+  assert.equal(markup.message, 'Enter the 6-digit code we emailed you to finish signing in.');
+}
+
 Promise.all([check(TokenAuthManager), check(CookieAuthManager)])
+  .then(() => checkEmailCode())
   .then(() => checkWithdrawStepUp())
   .then(() => {
     checkWithdrawDeclarations();
