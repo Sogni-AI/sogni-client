@@ -1,3 +1,10 @@
+# [5.92.0](https://github.com/Sogni-AI/sogni-client/compare/v5.91.2...v5.92.0) (2026-12-01)
+
+
+### Features
+
+* **account:** say where an emailed sign-in code went on TwoFactorRequiredError ([302bf97](https://github.com/Sogni-AI/sogni-client/commit/302bf97a609f804dcdbacd0a56a6965fe37d781c))
+
 ## [5.91.2](https://github.com/Sogni-AI/sogni-client/compare/v5.91.1...v5.91.2) (2026-11-29)
 
 
