@@ -1737,7 +1737,8 @@ export interface AudioEstimateRequest {
 }
 
 /**
- * Represents estimation of project cost in different currency formats
+ * The signed-in account's payable project total, returned only when the estimate
+ * request sets includeAccountPrice. Amounts are exact decimal strings.
  */
 export interface AccountProjectPrice {
   token: string;
@@ -1748,6 +1749,9 @@ export interface AccountProjectPrice {
   billingMethod?: 'premium_spark' | 'subscription' | 'spark' | 'sogni';
 }
 
+/**
+ * Represents estimation of project cost in different currency formats
+ */
 export interface CostEstimation {
   /** Personal project total in the settlement currency. For a Spark or plan-covered project, pass spark as maxProjectSpark on submission. SOGNI payments use their own currency. */
   accountPrice?: AccountProjectPrice;
