@@ -1123,7 +1123,7 @@ export interface Sam3ImagePrompt {
 export type Pixal3dTemplateVariant = 'i23d-birefnet';
 
 /**
- * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_bf16`):
+ * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_int8_convrot`):
  * `x2` (the default when omitted) or `x4`.
  */
 export type KandinskyImageSr2Variant = 'x1' | 'x2' | 'x4';
@@ -1206,7 +1206,7 @@ export interface ImageProjectParams
   type: 'image';
   /**
    * Worker template selector. `pixal3d_int8_i23d` accepts `i23d-birefnet`;
-   * `kandinsky_imagesr2_bf16` accepts `x1` (enhance at the original size), `x2` (default) or `x4`. Other models refuse it.
+   * `kandinsky_imagesr2_int8_convrot` accepts `x1` (enhance at the original size), `x2` (default) or `x4`. Other models refuse it.
    * For Kandinsky ImageSR 2.0, `width` and `height` are the SOURCE image's pixels
    * (at least 64 px each side, at most 9 tiles at x1, 25 at x2 or 121 at x4; timed up to 2048x2048 at x1, x2 and x4) and `startingImage` is required.
    */
@@ -1597,7 +1597,7 @@ export interface EstimateRequest {
    */
   outputFormat?: ImageOutputFormat;
   /**
-   * `kandinsky_imagesr2_bf16` only: the scale to quote, `x2` (default when
+   * `kandinsky_imagesr2_int8_convrot` only: the scale to quote, `x2` (default when
    * omitted) or `x4`. With it, `width` and `height` are the SOURCE image's pixels.
    */
   templateVariant?: KandinskyImageSr2Variant;
