@@ -18,6 +18,9 @@ import {
 import {
   validateNumber,
   validateCustomImageSize,
+  isMossImageModel,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID,
+  validateMossImageSteppe2xSize,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -1408,10 +1411,7 @@ function applyImageParams(
   params: ImageProjectParams,
   options: ImageModelOptions
 ) {
-  if (
-    ['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId) &&
-    (params.startingImage || params.contextImages?.length)
-  ) {
+  if (isMossImageModel(params.modelId) && (params.startingImage || params.contextImages?.length)) {
     throw new Error(
       'MOSS-Image SFT generates from text and does not accept guide or reference images.'
     );
@@ -1424,9 +1424,7 @@ function applyImageParams(
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY'] as const) {
     const value = params[name];
     if (value === undefined) continue;
-    if (
-      !['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId)
-    ) {
+    if (!isMossImageModel(params.modelId) || params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID) {
       throw new Error(`${name} is only supported by MOSS-Image`);
     }
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
@@ -1582,6 +1580,9 @@ function applyImageParams(
       modelId: params.modelId,
       propertyName: 'Height'
     });
+  }
+  if (params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID && keyFrame.width !== undefined) {
+    validateMossImageSteppe2xSize(keyFrame.width, keyFrame.height);
   }
   validateGptImageOptions(params);
   for (const field of [

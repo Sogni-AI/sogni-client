@@ -325,6 +325,9 @@ It is text-to-image only; no guide or context images. Preserve JSON layout promp
 The fast preset is `moss_image_sft_dmd8_int8_convrot` (hosted `moss-image-8step`):
 exactly 8 steps and guidance 1, with the same sampler/scheduler and bounds.
 Both support compatible Personal LoRAs; the fast preset applies them after DMD.
+Opt-in `moss_image_sft_int8_convrot_steppe_2x` (`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) renders
+the SFT recipe at half size and upscales 2x with Steppe: `width`/`height` are the DELIVERED
+size, only 1024x1024 or 2048x2048 (the SDK refuses others), same LoRAs, no rope scales.
 
 ```javascript
 const project = await sogni.projects.create({
