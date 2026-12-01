@@ -1123,6 +1123,12 @@ export interface Sam3ImagePrompt {
 export type Pixal3dTemplateVariant = 'i23d-birefnet';
 
 /**
+ * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_bf16`):
+ * `x2` (the default when omitted) or `x4`.
+ */
+export type KandinskyImageSr2Variant = 'x1' | 'x2' | 'x4';
+
+/**
  * Pixal3D image-to-3D generation options, accepted by both `pixal3d_int8_i23d`
  * and `pixal3d_multiview_int8_i23d`. `textureSize`, `meshTargetFaces`,
  * `normalMapSize` and `ambientOcclusionSize` may only REDUCE work: each maximum
@@ -1193,8 +1199,18 @@ export interface Sam3Selection {
 }
 
 export interface ImageProjectParams
-  extends BaseProjectParams, Pixal3dGenerationOptions, Pixal3dMultiViewImages {
+  extends
+    BaseProjectParams,
+    Omit<Pixal3dGenerationOptions, 'templateVariant'>,
+    Pixal3dMultiViewImages {
   type: 'image';
+  /**
+   * Worker template selector. `pixal3d_int8_i23d` accepts `i23d-birefnet`;
+   * `kandinsky_imagesr2_bf16` accepts `x1` (enhance at the original size), `x2` (default) or `x4`. Other models refuse it.
+   * For Kandinsky ImageSR 2.0, `width` and `height` are the SOURCE image's pixels
+   * (at least 64 px each side, at most 9 tiles at x1, 25 at x2 or 121 at x4; timed up to 2048x2048 at x1, x2 and x4) and `startingImage` is required.
+   */
+  templateVariant?: Pixal3dTemplateVariant | KandinskyImageSr2Variant;
   /** MOSS only: horizontal spatial scaling, 0–100; 1 is neutral. Changes composition, not output size. */
   mossRopeScaleX?: number;
   /** MOSS only: vertical spatial scaling, 0–100; 1 is neutral. */
@@ -1580,6 +1596,11 @@ export interface EstimateRequest {
    * Output format, when estimating models with format-specific request metadata.
    */
   outputFormat?: ImageOutputFormat;
+  /**
+   * `kandinsky_imagesr2_bf16` only: the scale to quote, `x2` (default when
+   * omitted) or `x4`. With it, `width` and `height` are the SOURCE image's pixels.
+   */
+  templateVariant?: KandinskyImageSr2Variant;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;

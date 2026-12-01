@@ -122,7 +122,11 @@ import {
   getMaxContextImages,
   validateSampler,
   isGptImageModel,
-  resolveGptImageGifSize
+  resolveGptImageGifSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  validateKandinskyImageSr2Source
 } from '../lib/validation.js';
 import ModelTiersRaw, {
   isAudioTier,
@@ -3858,9 +3862,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     seedreamLayerMaxImages,
     billingMode,
     priorityMode,
-    includeMonthlyFairUse
+    includeMonthlyFairUse,
+    templateVariant
   }: EstimateRequest): Promise<CostEstimation> {
     let apiVersion = 2;
+    if (templateVariant !== undefined || model === KANDINSKY_IMAGESR2_MODEL_ID) {
+      if (model !== KANDINSKY_IMAGESR2_MODEL_ID) {
+        throw new Error(`templateVariant is only supported by ${KANDINSKY_IMAGESR2_MODEL_ID}`);
+      }
+      const variant = templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+      if (!Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)) {
+        throw new Error(
+          `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+        );
+      }
+      if (width && height) validateKandinskyImageSr2Source(variant, width, height);
+    }
     const modelOptions = await this.getModelOptions(model);
     if (outputFormat === 'gif' && (!sizePreset || sizePreset === 'custom' || width || height)) {
       const size = resolveGptImageGifSize(width, height, gptImageFrameCount);
@@ -3904,6 +3921,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       queryParams.set('gptImageFrameDurationMs', String(gptImageFrameDurationMs));
     if (gptImageComplexity !== undefined) queryParams.set('gptImageComplexity', gptImageComplexity);
     if (outputFormat) queryParams.set('outputFormat', outputFormat);
+    if (templateVariant) queryParams.set('templateVariant', templateVariant);
     if (seedreamLayerDecomposition) queryParams.set('seedreamLayerDecomposition', 'true');
     if (seedreamLayerSize) queryParams.set('seedreamLayerSize', seedreamLayerSize);
     if (seedreamLayerMaxImages !== undefined)

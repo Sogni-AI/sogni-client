@@ -312,6 +312,10 @@ likeness task — it reinterprets the subject instead of preserving it. When an
 edit both preserves a likeness and needs general-purpose work, run the identity
 model first, then edit its output.
 
+### Image upscale (Kandinsky ImageSR 2.0)
+
+Opt-in `modelId: KANDINSKY_IMAGESR2_MODEL_ID` (`kandinsky_imagesr2_int8_convrot`). `startingImage` required, no prompt. `width`/`height` are the SOURCE image's pixels (min 64 per edge; at most 9 tiles at x1, 25 at x2 or 121 at x4, timed up to 2048x2048 at x1, x2 and x4; past the tile rule it is refused, not clamped); `templateVariant` `'x2'` (default when omitted, this id only) `'x1'` (enhance at the original size) or `'x4'`. The quote is the Socket's. Use it only when listed by `sogni.projects.waitForModels()`.
+
 ### Image to 3D (Pixal3D)
 
 Pixal3D reconstructs one object as a textured GLB (`job.type === 'model'`, `job.resultUrl` is the GLB). There is no prompt: BiRefNet isolates the subject in each image. `pixal3d_int8_i23d` uses `startingImage` alone. `pixal3d_multiview_int8_i23d` uses `startingImage` as the required FRONT view plus any subset of `leftViewImage`, `backViewImage` and `rightViewImage`, uploaded as `contextImage1`, `contextImage2` and `contextImage3`. Views show the same object at the same height, 90 degrees apart at eye level. Name views from the subject's own point of view: `leftViewImage` is the subject turned so ITS OWN LEFT SIDE faces the camera (it faces screen-left), `rightViewImage` is its own right side toward the camera (it faces screen-right), `backViewImage` is seen from behind. Swapping left and right builds a model turned 180 degrees; some turnaround templates label the subject's right side "left", so do not follow those labels. The single-view id refuses orbit views, both ids refuse `contextImages`, and only the single-view id accepts `templateVariant`.

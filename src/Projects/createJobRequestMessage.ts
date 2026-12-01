@@ -21,6 +21,11 @@ import {
   isMossImageModel,
   MOSS_IMAGE_STEPPE_2X_MODEL_ID,
   validateMossImageSteppe2xSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  validateKandinskyImageSr2Source,
+  type KandinskyImageSr2Variant,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -210,8 +215,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message:
-        'External reference URLs are supported only by Seedance and Wan 3 models.'
+      message: 'External reference URLs are supported only by Seedance and Wan 3 models.'
     });
   }
 
@@ -305,7 +309,10 @@ export function validateSeedanceDraftFields(params: {
   }
   if (seedanceDraft !== true && seedanceDraftJobId === undefined) return;
   const draftModel = String(params.modelId ?? params.model ?? '');
-  if (!isSeedance25Model(draftModel) || ['seedance-2-5-flash', 'seedance-2-5-flash-uncensored'].includes(draftModel)) {
+  if (
+    !isSeedance25Model(draftModel) ||
+    ['seedance-2-5-flash', 'seedance-2-5-flash-uncensored'].includes(draftModel)
+  ) {
     seedanceDraftError('Seedance draft mode is supported only by Seedance 2.5.');
   }
   if (seedanceDraft === true && seedanceDraftJobId !== undefined) {
@@ -1525,11 +1532,35 @@ function applyImageParams(
   // default: a worker resolves only the variants its own manifest declares, so
   // an unset field lets each worker run its own shipped default, while naming
   // one pins the graph for callers that need the other path.
-  if (params.templateVariant !== undefined) {
+  if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+    // Kandinsky ImageSR 2.0: x2 unless x1 or x4 is named (this id only).
+    if (!params.startingImage) {
+      throw new Error(`${KANDINSKY_IMAGESR2_MODEL_ID} requires startingImage`);
+    }
+    const variant = params.templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+    if (
+      typeof variant !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)
+    ) {
+      throw new Error(
+        `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+      );
+    }
+    keyFrame.templateVariant = variant;
+    // Size is checked only when the caller states the source size; the server
+    // requires it either way and refuses a missing size itself.
+    if (params.width !== undefined && params.height !== undefined) {
+      validateKandinskyImageSr2Source(
+        variant as KandinskyImageSr2Variant,
+        params.width,
+        params.height
+      );
+    }
+  } else if (params.templateVariant !== undefined) {
     if (params.modelId !== PIXAL3D_WORKFLOW_ID) {
       throw new Error(`templateVariant is only supported by ${PIXAL3D_WORKFLOW_ID}`);
     }
-    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant)) {
+    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant as Pixal3dTemplateVariant)) {
       throw new Error(`templateVariant must be one of: ${PIXAL3D_TEMPLATE_VARIANTS.join(', ')}`);
     }
     keyFrame.templateVariant = params.templateVariant;
