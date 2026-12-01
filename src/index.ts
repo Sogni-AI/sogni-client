@@ -1,4 +1,5 @@
 export { default as TwoFactorRequiredError } from './Account/TwoFactorRequiredError.js';
+export type { EmailedSignInCode } from './Account/TwoFactorRequiredError.js';
 // Account API
 import AccountApi from './Account/index.js';
 import CurrentAccount from './Account/CurrentAccount.js';

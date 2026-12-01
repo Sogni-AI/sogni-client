@@ -4,7 +4,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON
 } from '@simplewebauthn/browser';
-import TwoFactorRequiredError from './TwoFactorRequiredError.js';
+import TwoFactorRequiredError, { type EmailedSignInCode } from './TwoFactorRequiredError.js';
 import {
   PERMIT_NETWORKS,
   WITHDRAW_DOMAINS,
@@ -608,7 +608,7 @@ class AccountApi extends ApiGroup {
     });
     const resolvedAppSource = appSource?.trim() || this.client.appSource;
     const res = await this.client.rest.post<
-      ApiResponse<LoginData & { requires2FA?: boolean; tempToken?: string }>
+      ApiResponse<LoginData & { requires2FA?: boolean; tempToken?: string } & EmailedSignInCode>
     >('/v1/account/login', {
       walletAddress: wallet.address,
       signature,
@@ -619,7 +619,11 @@ class AccountApi extends ApiGroup {
     if (res.data.requires2FA) {
       if (!res.data.tempToken)
         throw new Error('Unable to start verification. Please sign in again.');
-      throw new TwoFactorRequiredError(res.data.tempToken, wallet.address, res.data.username);
+      throw new TwoFactorRequiredError(res.data.tempToken, wallet.address, res.data.username, {
+        twoFactorMethod: res.data.twoFactorMethod,
+        emailCodeSentTo: res.data.emailCodeSentTo,
+        emailCodeSent: res.data.emailCodeSent
+      });
     }
     await this.acceptLogin(res.data, wallet.address);
     return res.data;
