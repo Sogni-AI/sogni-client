@@ -195,6 +195,48 @@ const zTurbo = 'z_image_turbo_bf16';
 const steppe = 'moss_image_sft_int8_convrot_steppe_2x';
 const kandinsky = 'kandinsky_imagesr2_int8_convrot';
 
+test('direct Ming calls refuse image inputs and invalid canvases before creating a project', async () => {
+  const { generate, submissions } = imageChat([[modelId, 1], [zTurbo, 5]]);
+  for (const model of ['ming-image-design', modelId]) {
+    for (const fields of [
+      { sourceImageIndex: 0, starting_image_strength: 0.5 }, { sourceImageIndex: 0 },
+      { starting_image_strength: 0 }, { sourceImageIndex: -1 }, { referenceImageIndices: [0] },
+      { reference_image_urls: ['fixture'] }, { contextImages: ['fixture'] },
+      { controlNet: {} }, { startingImage: 'fixture' }
+    ]) {
+      const result = await generate({ model, ...fields });
+      assert.equal(result.success, false);
+      assert.equal(result.error, 'Ming Image 0.2 Design takes text only.');
+    }
+    for (const fields of [
+      { aspectRatio: '2048x512' }, { aspectRatio: '512 × 2048' }, { width: 496 }, { height: 512 },
+      { width: 1024, height: 1040 }, { width: 1023, height: 1024 }, { width: 0, height: 512 },
+      { width: 1024, height: 1024, aspectRatio: '2048x512' }
+    ]) {
+      const result = await generate({ model, ...fields });
+      assert.equal(result.success, false);
+      assert.equal(result.error, mingSizeError);
+    }
+  }
+  assert.equal(submissions.length, 0);
+  for (const aspectRatio of ['1:1', '1024x1024']) {
+    assert.equal((await generate({ model: modelId, aspectRatio, referenceImageIndices: [] })).success, true);
+  }
+  assert.equal((await generate({ model: modelId, width: 1536, height: 672 })).success, true);
+  assert.deepEqual(submissions.at(-1), {
+    type: 'image', modelId, positivePrompt: prompt, numberOfMedia: 1,
+    width: 1536, height: 672, sizePreset: 'custom'
+  });
+  const fallback = imageChat([[zTurbo, 1]]);
+  const legacyArgs = { width: 496, sourceImageIndex: 0, starting_image_strength: 0.5, aspectRatio: '2048x512' };
+  for (const model of ['z-turbo', 'ming-image-design']) {
+    assert.equal((await fallback.generate({ model, ...legacyArgs })).success, true);
+    assert.deepEqual(fallback.submissions.at(-1), {
+      type: 'image', modelId: zTurbo, positivePrompt: prompt, numberOfMedia: 1
+    });
+  }
+});
+
 test('prompt-only generation excludes the launch models even with the most workers', async () => {
   for (const id of [modelId, steppe, kandinsky]) {
     const { generate, submissions } = imageChat([[zTurbo, 1], [id, 100]]);
