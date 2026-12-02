@@ -138,6 +138,7 @@ export function isAudioModel(modelId: string): boolean {
   return (
     modelId.startsWith('ace_step') ||
     modelId.startsWith('qwen3_tts_') ||
+    modelId === 'seed-tts-3-0' ||
     modelId === 'minimax_music3'
   );
 }

@@ -2135,6 +2135,9 @@ function applyAudioParams(
   // Speech controls. sogni-socket rejects each of these for the audio models
   // that have no node for it, so they are passed through rather than filtered
   // by model id here - one less place for a new speech model to be forgotten.
+  if (params.speechDelivery !== undefined) {
+    keyFrame.speechDelivery = { ...params.speechDelivery };
+  }
   if (params.speaker !== undefined) {
     keyFrame.speaker = params.speaker;
   }

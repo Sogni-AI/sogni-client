@@ -1657,6 +1657,28 @@ const [upscaledUrl] = await project.waitForCompletion(); // MP4 with the origina
 
 `isRelayVsrModel(modelId)` detects both models, and `isVideoUpscaleModel(modelId)` covers them too. The SDK refuses `detailPreference`, `processingSpeed`, and `seed` for RelayVSR. Quote it the same way as FlashVSR, with the output `width`/`height` and `sourceWidth`/`sourceHeight`; the price follows the source's size and length, not the target. In hosted chat and durable workflows, set `model: 'relayvsr'` on `upscale_video`; the server picks X2 when the target is at most twice the source's short edge and X4 otherwise. FlashVSR stays the tool's default.
 
+### Direct a spoken take with Seed TTS 3.0
+
+On the Fast network, use an audio project with a literal script of up to 10,000 Unicode characters. Put acting notes in `instruct`. Inline cues such as `[whispering]` belong at the point in the script where the performance changes.
+
+```javascript
+const project = await client.projects.create({
+  type: 'audio',
+  modelId: 'seed-tts-3-0',
+  positivePrompt: 'The last ferry leaves at nine. You can leave your bag with me.',
+  speaker: 'multi_female_stokie_v3_uranus_bigtts',
+  language: 'en',
+  instruct: 'Address one passenger who nearly missed the boat.',
+  speechDelivery: { speed: 0.95, pitch: 0, volume: 1 },
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  outputFormat: 'wav',
+});
+const [audioUrl] = await project.waitForCompletion();
+```
+
+Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` on the Sogni API for supported voice IDs, available previews and language codes. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Both MP3 and WAV use 24 kHz audio. Each take is priced by the character count of the script.
+
 ## LLM Text Generation & Tool Calling
 
 The Sogni SDK supports LLM text generation through the Sogni Supernet, providing an OpenAI-compatible chat completions API with streaming, multi-turn conversations, and tool calling (function calling).

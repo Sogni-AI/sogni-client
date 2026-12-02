@@ -1351,7 +1351,7 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   timesignature?: string;
   /**
-   * Lyrics language code (default: en)
+   * Music lyrics language or speech language. Seed TTS accepts auto or a code from its voice catalog.
    */
   language?: string;
   /**
@@ -1406,6 +1406,8 @@ export interface AudioProjectParams extends BaseProjectParams {
    * sohee, eric, dylan). Ignored by music models, which have no voice roster.
    */
   speaker?: string;
+  /** Seed TTS 3.0 preset delivery. Speed and volume are multipliers (0.5–2), pitch is semitones (-12–12). */
+  speechDelivery?: { speed?: number; volume?: number; pitch?: number };
   /**
    * Speech only. A written direction for the delivery. On Qwen3-TTS CustomVoice
    * it restyles the chosen voice ("whispering, close to the mic") without
