@@ -310,6 +310,22 @@ async function main() {
   }
 
   // Apply defaults for non-interactive mode
+  if (OPTIONS.modelKey === 'ming-image-design') {
+    modelConfig.validateSide(OPTIONS.width ?? modelConfig.defaultWidth, modelConfig.minWidth, modelConfig.maxWidth);
+    modelConfig.validateSide(OPTIONS.height ?? modelConfig.defaultHeight, modelConfig.minHeight, modelConfig.maxHeight);
+    const recipe = {
+      steps: modelConfig.defaultSteps,
+      guidance: modelConfig.defaultGuidance,
+      sampler: modelConfig.defaultComfySampler,
+      scheduler: modelConfig.defaultComfyScheduler
+    };
+    for (const [name, value] of Object.entries(recipe)) {
+      if (OPTIONS[name] != null && OPTIONS[name] !== value) {
+        throw new Error(`${modelConfig.name} requires ${name} set to ${value}.`);
+      }
+      OPTIONS[name] = value;
+    }
+  }
   if (!OPTIONS.prompt) OPTIONS.prompt = DEFAULT_PROMPT;
   if (!OPTIONS.width) OPTIONS.width = modelConfig.defaultWidth;
   if (!OPTIONS.height) OPTIONS.height = modelConfig.defaultHeight;

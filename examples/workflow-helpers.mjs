@@ -1001,14 +1001,24 @@ export const MODELS = {
       description: 'English design typography, product shots and transparent cutouts',
       defaultWidth: 1024,
       defaultHeight: 1024,
-      maxWidth: 2048,
-      maxHeight: 2048,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 1536,
+      maxHeight: 1536,
       dimensionStep: 16,
       maxPixels: 1048576,
+      validateSide(value, min, max) {
+        if (!(value >= min && value <= max && value % this.dimensionStep === 0)) {
+          throw new Error(`${this.name} needs each side between ${min} and ${max} in multiples of ${this.dimensionStep}.`);
+        }
+      },
       minSteps: 12,
       maxSteps: 12,
       defaultSteps: 12,
-      supportsGuidance: false,
+      supportsGuidance: true,
+      defaultGuidance: 1,
+      minGuidance: 1,
+      maxGuidance: 1,
       supportsStartingImage: false,
       supportsNegativePrompt: false,
       supportsTransparentBackground: true,
@@ -2908,6 +2918,7 @@ export async function promptCoreOptions(options, modelConfig, config = {}) {
   let userChangedWidth = false;
   if (widthInput.trim()) {
     const w = parseInt(widthInput.trim(), 10);
+    modelConfig.validateSide?.(w, minWidth, maxWidth);
     if (!isNaN(w) && w > 0) {
       // Round to nearest step
       let adjustedWidth = Math.round(w / dimensionStep) * dimensionStep;
@@ -2941,6 +2952,7 @@ export async function promptCoreOptions(options, modelConfig, config = {}) {
   const heightInput = await askQuestion(`Height${heightRange} (default: ${defaultHeight}): `);
   if (heightInput.trim()) {
     const h = parseInt(heightInput.trim(), 10);
+    modelConfig.validateSide?.(h, minHeight, maxHeight);
     if (!isNaN(h) && h > 0) {
       // Round to nearest step
       let adjustedHeight = Math.round(h / dimensionStep) * dimensionStep;
@@ -3223,7 +3235,7 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
     if (options.shift === undefined) options.shift = defaultShift;
   }
 
-  if (!modelConfig.isExternalAPI) {
+  if (!modelConfig.isExternalAPI && modelConfig !== MODELS.image['ming-image-design']) {
     // Steps
     const defaultSteps = modelConfig.defaultSteps || 20;
     const minSteps = modelConfig.minSteps || 1;
