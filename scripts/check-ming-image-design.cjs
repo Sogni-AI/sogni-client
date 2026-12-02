@@ -5,12 +5,15 @@ const { EventEmitter } = require('node:events');
 const test = require('node:test');
 const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
 const ChatToolsApi = require('../dist/Chat/ChatTools.js').default;
+const ProjectsApi = require('../dist/Projects/index.js').default;
 const { isEditImageModel } = require('../dist/Chat/modelRouting.js');
 const { getMaxContextImages } = require('../dist/lib/validation.js');
 const baseline = require('./fixtures/seedream-request-baseline-5.80.1.json');
 
 const modelId = 'ming_image_02_design_int8_convrot';
 const prompt = 'A paper label reading “CAFÉ”, with a fine gold border.';
+const mingSizeError =
+  'Ming Image 0.2 Design needs both sides aligned to 16, 512 to 1536 pixels each and at most 1,048,576 pixels.';
 const options = {
   type: 'image',
   steps: { min: 12, max: 12, default: 12, step: 1 },
@@ -134,6 +137,59 @@ function imageChat(entries) {
     });
   return { generate, submissions };
 }
+
+test('Ming estimates quote the recipe it submits and refuse invalid canvases before transport', async () => {
+  const api = Object.create(ProjectsApi.prototype);
+  const urls = [];
+  api.getModelOptions = async () => options;
+  api.getSizePresets = async () => [{ id: 'square', width: 1024, height: 1024 }];
+  api.client = { socket: { get: async (url) => {
+    urls.push(url);
+    return { quote: { project: {} } };
+  } } };
+  const estimate = (params) => api.estimateCost({
+    model: modelId, imageCount: 1, stepCount: 12, previewCount: 0, ...params
+  });
+  // The quote carries the steps, guidance and sampler the submitted keyframe carries.
+  const frame = request({ width: 1024, height: 1024 }).keyFrames[0];
+  const prefix = `/api/v3/job/estimate/spark/fast/${modelId}/1/${frame.steps}/0/0/0`;
+  const suffix = `${frame.guidanceScale}/${frame.comfySampler}/0`;
+  assert.equal(`${prefix}/1024/1024/${suffix}`,
+    `/api/v3/job/estimate/spark/fast/${modelId}/1/12/0/0/0/1024/1024/1/euler/0`);
+  // Reviewer counterexample: 12 steps, Euler, guidance omitted quoted guidance 0.
+  for (const controls of [
+    { sampler: 'euler' }, {}, { guidance: 0 }, { stepCount: 50, guidance: 4, sampler: 'heun' }
+  ]) {
+    await estimate({ width: 1024, height: 1024, ...controls });
+    assert.equal(urls.at(-1), `${prefix}/1024/1024/${suffix}`, JSON.stringify(controls));
+  }
+  await estimate({ sizePreset: 'square' });
+  assert.equal(urls.at(-1), `${prefix}/1024/1024/${suffix}`);
+  await estimate({ width: 1536, height: 672 });
+  assert.equal(urls.at(-1), `${prefix}/1536/672/${suffix}`);
+  const count = urls.length;
+  for (const params of [
+    { width: 2048, height: 512, stepCount: 50, guidance: 4, sampler: 'euler' },
+    { width: 496, height: 1024 }, { width: 1024, height: 1040 }, { width: 1023, height: 1024 },
+    { width: 2048, height: 2048 }, { width: 512 }, { height: 512 }, { sizePreset: 'custom' }
+  ]) {
+    await assert.rejects(estimate(params), { message: mingSizeError }, JSON.stringify(params));
+    assert.throws(() => request({ width: params.width, height: params.height, sizePreset: params.sizePreset }),
+      { message: mingSizeError });
+  }
+  assert.equal(urls.length, count);
+
+  // Other models keep quoting what the caller passed.
+  for (const [params, url] of [
+    [{ model: 'z_image_turbo_bf16', stepCount: 50, guidance: 4, sampler: 'euler', width: 2048, height: 512 },
+      '/api/v3/job/estimate/spark/fast/z_image_turbo_bf16/1/50/0/0/0/2048/512/4/euler/0'],
+    [{ model: 'z_image_turbo_bf16', width: 496, height: 1024 },
+      '/api/v2/job/estimate/spark/fast/z_image_turbo_bf16/1/12/0/0/0/496/1024']
+  ]) {
+    await estimate(params);
+    assert.equal(urls.at(-1), url);
+  }
+});
 
 const zTurbo = 'z_image_turbo_bf16';
 const steppe = 'moss_image_sft_int8_convrot_steppe_2x';

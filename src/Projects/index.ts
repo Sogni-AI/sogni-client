@@ -123,6 +123,9 @@ import {
   validateSampler,
   isGptImageModel,
   resolveGptImageGifSize,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
+  validateMingImageSize,
   KANDINSKY_IMAGESR2_MODEL_ID,
   KANDINSKY_IMAGESR2_VARIANTS,
   KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
@@ -3867,6 +3870,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     templateVariant
   }: EstimateRequest): Promise<CostEstimation> {
     let apiVersion = 2;
+    // Ming Image 0.2 Design always runs its fixed recipe, so quote that recipe whatever was
+    // passed, and refuse a canvas creation would refuse before anything is requested.
+    const isMing = model === MING_IMAGE_DESIGN_MODEL_ID;
+    if (isMing) {
+      validateMingImageSize({ width, height, sizePreset });
+      stepCount = MING_IMAGE_DESIGN_RECIPE.steps;
+    }
     if (model === KANDINSKY_IMAGESR2_MODEL_ID) {
       const variant = templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
       if (!Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)) {
@@ -3906,7 +3916,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     } else {
       pathParams.push(0, 0);
     }
-    if (sampler || contextImages !== undefined) {
+    if (isMing) {
+      apiVersion = 3;
+      pathParams.push(
+        MING_IMAGE_DESIGN_RECIPE.guidance,
+        MING_IMAGE_DESIGN_RECIPE.sampler,
+        contextImages || 0
+      );
+    } else if (sampler || contextImages !== undefined) {
       apiVersion = 3;
       pathParams.push(guidance || 0);
       pathParams.push(sampler ? validateSampler(sampler, modelOptions)! : '_');

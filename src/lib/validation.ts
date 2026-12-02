@@ -298,6 +298,12 @@ export function validateSeedreamOptions(params: ImageProjectParams): void {
 }
 
 export const MING_IMAGE_DESIGN_MODEL_ID = 'ming_image_02_design_int8_convrot';
+export const MING_IMAGE_DESIGN_RECIPE = {
+  steps: 12,
+  guidance: 1,
+  sampler: 'euler',
+  scheduler: 'simple'
+} as const;
 
 export function validateMingImageOptions(params: ImageProjectParams): void {
   if (params.startingImage || params.contextImages?.length || params.controlNet) {
@@ -306,24 +312,31 @@ export function validateMingImageOptions(params: ImageProjectParams): void {
   if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
     throw new Error('Ming Image 0.2 Design does not support negative prompts or LoRAs.');
   }
-  if (params.steps !== undefined && params.steps !== 12) {
+  if (params.steps !== undefined && params.steps !== MING_IMAGE_DESIGN_RECIPE.steps) {
     throw new Error('Ming Image 0.2 Design uses exactly 12 steps.');
   }
-  if (params.guidance !== undefined && params.guidance !== 1) {
+  if (params.guidance !== undefined && params.guidance !== MING_IMAGE_DESIGN_RECIPE.guidance) {
     throw new Error('Ming Image 0.2 Design uses fixed guidance of 1.');
   }
-  if (params.sampler !== undefined && params.sampler !== 'euler') {
+  if (params.sampler !== undefined && params.sampler !== MING_IMAGE_DESIGN_RECIPE.sampler) {
     throw new Error('Ming Image 0.2 Design requires the euler sampler.');
   }
-  if (params.scheduler !== undefined && params.scheduler !== 'simple') {
+  if (params.scheduler !== undefined && params.scheduler !== MING_IMAGE_DESIGN_RECIPE.scheduler) {
     throw new Error('Ming Image 0.2 Design requires the simple scheduler.');
   }
 
+  validateMingImageSize(params);
+}
+
+export function validateMingImageSize({
+  width,
+  height,
+  sizePreset
+}: Pick<ImageProjectParams, 'width' | 'height' | 'sizePreset'>): void {
   // Named presets come from getSizePresets(). Keep custom 2K sizes disabled
   // until the Ming launch contract's worker 1.0.297 2K gate passes.
-  if (params.sizePreset && params.sizePreset !== 'custom') return;
-  const { width, height } = params;
-  if (width === undefined && height === undefined && params.sizePreset !== 'custom') return;
+  if (sizePreset && sizePreset !== 'custom') return;
+  if (width === undefined && height === undefined && sizePreset !== 'custom') return;
   if (
     !width ||
     !height ||

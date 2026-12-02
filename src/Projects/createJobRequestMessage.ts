@@ -27,6 +27,7 @@ import {
   validateKandinskyImageSr2Source,
   type KandinskyImageSr2Variant,
   MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
   validateMingImageOptions,
   validateGptImageOptions,
   resolveGptImageGifSize,
@@ -1450,10 +1451,10 @@ function applyImageParams(
     // ComfyUI models use comfySampler/comfyScheduler fields
     if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
       validateMingImageOptions(params);
-      keyFrame.steps = 12;
-      keyFrame.guidanceScale = 1;
-      keyFrame.comfySampler = 'euler';
-      keyFrame.comfyScheduler = 'simple';
+      keyFrame.steps = MING_IMAGE_DESIGN_RECIPE.steps;
+      keyFrame.guidanceScale = MING_IMAGE_DESIGN_RECIPE.guidance;
+      keyFrame.comfySampler = MING_IMAGE_DESIGN_RECIPE.sampler;
+      keyFrame.comfyScheduler = MING_IMAGE_DESIGN_RECIPE.scheduler;
       delete keyFrame.negativePrompt;
     } else {
       keyFrame.comfySampler = validateSampler(params.sampler, options);
