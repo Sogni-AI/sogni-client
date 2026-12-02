@@ -1124,7 +1124,7 @@ export type Pixal3dTemplateVariant = 'i23d-birefnet';
 
 /**
  * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_int8_convrot`):
- * `x2` (the default when omitted) or `x4`.
+ * `x1` (the original size), `x2` (the default when omitted) or `x4`.
  */
 export type KandinskyImageSr2Variant = 'x1' | 'x2' | 'x4';
 
@@ -1602,10 +1602,13 @@ export interface EstimateRequest {
    */
   outputFormat?: ImageOutputFormat;
   /**
-   * Kandinsky ImageSR 2.0 quotes use the source width and height and a scale of
-   * `x1`, `x2` (default) or `x4`. Other models ignore the variant when quoting.
+   * Template variant of the job being quoted. Kandinsky ImageSR 2.0
+   * (`kandinsky_imagesr2_int8_convrot`) quotes the source width and height at a scale of
+   * `x1`, `x2` (the default when omitted) or `x4` ({@link KandinskyImageSr2Variant}) and
+   * refuses any other value. Other models ignore it when quoting. Typed as `string` so
+   * option objects whose variant TypeScript infers as `string` keep compiling.
    */
-  templateVariant?: Pixal3dTemplateVariant | KandinskyImageSr2Variant;
+  templateVariant?: string;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;

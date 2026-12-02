@@ -9,7 +9,7 @@ const pixal = {
   previewCount: 0,
   width: 1024,
   height: 1024
-} as const;
+};
 
 const estimate: EstimateRequest = pixal;
 sdk.projects.estimateCost(estimate);
