@@ -10,11 +10,12 @@ import {
   type KandinskyImageSr2Variant
 } from '../lib/validation.js';
 import getUUID from '../lib/getUUID.js';
-import { EnhancementStrength, ImageLayer } from './types/index.js';
+import { EnhancementStrength, ImageLayer, MingLayerSet } from './types/index.js';
 import Project from './Project.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 import { getEnhacementStrength, isSegmentationModel } from './utils/index.js';
-import { imageLayersFromResult } from './utils/imageLayers.js';
+import { MING_LAYER_MODEL_ID } from './utils/mingLayers.js';
+import { imageLayersFromResult, mingLayerSetFromResult } from './utils/imageLayers.js';
 import { TokenType } from '../types/token.js';
 import has from 'lodash/has.js';
 import type { JobProvenance } from './types/JobProvenance.js';
@@ -217,6 +218,7 @@ export interface JobData {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  layerSet?: MingLayerSet;
   error?: ErrorData;
   positivePrompt?: string;
   negativePrompt?: string;
@@ -258,12 +260,24 @@ export interface JobOptions {
   project: Project;
 }
 
+function mingLayerSetFromRaw(modelId: string, job: RawJob) {
+  if (
+    modelId !== MING_LAYER_MODEL_ID ||
+    job.status !== 'jobCompleted' ||
+    job.reason === 'artistCanceled' ||
+    (job.triggeredNSFWFilter && !job.nsfwDetected)
+  )
+    return undefined;
+  return mingLayerSetFromResult(job.result?.layerSet);
+}
+
 class Job extends DataEntity<JobData, JobEventMap> {
   static fromRaw(
     rawProject: Pick<RawProject, 'id' | 'stepCount'>,
     rawJob: RawJob,
     options: JobOptions
   ) {
+    const layerSet = mingLayerSetFromRaw(options.project.params.modelId, rawJob);
     return new Job(
       {
         id: rawJob.imgID || getUUID(),
@@ -281,6 +295,7 @@ class Job extends DataEntity<JobData, JobEventMap> {
         lastFrameKey: rawJob.lastFrameKey ?? (rawJob.result?.lastFrameKey as string | undefined),
         outputFormat: rawJob.outputFormat ?? (rawJob.result?.outputFormat as string | undefined),
         ...seedanceDraftResultFields(rawJob),
+        ...(layerSet ? { layerSet } : {}),
         provenance: rawJob.result
       },
       options
@@ -430,6 +445,11 @@ class Job extends DataEntity<JobData, JobEventMap> {
     return this.data.layers;
   }
 
+  /** Ming Design-Layer composite canvas and editable PNGs, ordered front to back. */
+  get layerSet(): MingLayerSet | undefined {
+    return this.hasResultMedia ? this.data.layerSet : undefined;
+  }
+
   /** Worker-attested input/output hashes for this result, when available. */
   get provenance() {
     return this.data.provenance;
@@ -537,10 +557,11 @@ class Job extends DataEntity<JobData, JobEventMap> {
 
   /**
    * Mint a fresh, ownership-checked PNG URL for an extracted layer, by its
-   * `zIndex` (1-99) in `job.layers`.
+   * `zIndex` in `job.layerSet.layers` (Ming) or `job.layers` (Seedream).
    */
   async getLayerUrl(zIndex: number): Promise<string> {
-    if (this.data.status !== 'completed' || !this.layers?.some((layer) => layer.zIndex === zIndex))
+    const layers = this.layerSet?.layers ?? this.layers;
+    if (this.data.status !== 'completed' || !layers?.some((layer) => layer.zIndex === zIndex))
       throw new Error('Layer is not available');
     return this._api.downloadUrl({
       jobId: this.projectId,
@@ -650,7 +671,9 @@ class Job extends DataEntity<JobData, JobEventMap> {
    */
   async _syncWithRestData(data: RawJob) {
     const directResultUrl = directResultUrlFromRawJob(data);
-    const layers = imageLayersFromResult(data.result?.layers);
+    const isMingLayer = this._project.params.modelId === MING_LAYER_MODEL_ID;
+    const layers = isMingLayer ? undefined : imageLayersFromResult(data.result?.layers);
+    const layerSet = mingLayerSetFromRaw(this._project.params.modelId, data);
     const delta: Partial<JobData> = {
       step: data.performedSteps,
       workerName: data.worker?.name,
@@ -663,7 +686,8 @@ class Job extends DataEntity<JobData, JobEventMap> {
       lastFrameKey: data.lastFrameKey ?? (data.result?.lastFrameKey as string | undefined),
       outputFormat: data.outputFormat ?? (data.result?.outputFormat as string | undefined),
       ...seedanceDraftResultFields(data),
-      ...(layers ? { layers } : {})
+      ...(layers ? { layers } : {}),
+      ...(layerSet ? { layerSet } : {})
     };
     if (JOB_STATUS_MAP[data.status]) {
       delta.status = JOB_STATUS_MAP[data.status];

@@ -137,6 +137,35 @@ export interface ImageLayer {
   /** Seedream 5.5 text recognition, when asked for and the layer is regular text. */
   textRecognition?: ImageLayerTextRecognition;
 }
+/** One editable part, in front-to-back order. Boxes use integer xyxy coordinates from 0 to 999. */
+export interface MingLayerPart {
+  description: string;
+  name?: string;
+  box?: [number, number, number, number];
+}
+
+export interface MingLayerOptions {
+  mode?: 'general' | 'rigging' | 'boxes';
+  bucket?: 512 | 1024;
+  layerCount?: number;
+  layers?: MingLayerPart[];
+}
+
+export interface MingLayerPlanRequest {
+  /** An accessible image URL or image data URI. */
+  source_image_url: string;
+  mode: 'rigging' | 'general';
+  layerCount?: number;
+}
+
+export interface MingLayerSet {
+  primaryRole: 'composite';
+  width: number;
+  height: number;
+  /** Frame order is front to back. zIndex 1 is the bottom editable layer. */
+  layers: Array<{ index: number; zIndex: number; name?: string }>;
+}
+
 export type VideoOutputFormat = 'mp4' | 'mov';
 export type AudioOutputFormat = 'mp3' | 'flac' | 'wav';
 export type BillingMode = 'auto' | 'subscription' | 'tokens';
@@ -1241,6 +1270,8 @@ export interface ImageProjectParams
    * `true` - indicates that the image is already uploaded to the server
    */
   startingImage?: InputMedia;
+  /** Ming Image 0.2 Design-Layer only. The starting image supplies the canvas aspect. */
+  mingLayers?: MingLayerOptions;
   /**
    * Interactive selection prompt for the SAM3 image segmentation
    * workflow. Coordinates are normalized from 0 to 1 and refer to the original
@@ -1621,6 +1652,8 @@ export interface EstimateRequest {
    * option objects whose variant TypeScript infers as `string` keep compiling.
    */
   templateVariant?: string;
+  /** Quote the same bucket and ordered part list or count used for creation. */
+  mingLayers?: MingLayerOptions;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;

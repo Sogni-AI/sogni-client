@@ -1,3 +1,4 @@
+import { MING_LAYER_MODEL_ID } from '../Projects/utils/mingLayers.js';
 import {
   calculateVideoFrames,
   getVideoWorkflowType,
@@ -317,6 +318,7 @@ const IMAGE_MODEL_SELECTORS: Record<string, string> = {
   'krea-2-turbo': 'krea2_turbo_fp8_scaled',
   'krea2-turbo': 'krea2_turbo_fp8_scaled',
   'ming-image-design': MING_IMAGE_DESIGN_MODEL_ID,
+  'ming-image-design-layer': MING_LAYER_MODEL_ID,
   'moss-image': PREFERRED_MODEL_IDS.image.mossImage,
   'moss-image-sft': PREFERRED_MODEL_IDS.image.mossImage,
   'moss-steppe-2x': MOSS_IMAGE_STEPPE_2X_MODEL_ID,
@@ -572,6 +574,10 @@ export function resolveHostedToolModelSelector(
   }
   let selectors: Record<string, string> | null = null;
   switch (toolName) {
+    case 'decompose_image':
+      return normalizeSelectorKey(requestedModel) === 'ming-image-design-layer'
+        ? MING_LAYER_MODEL_ID
+        : requestedModel;
     case 'generate_image':
       selectors = IMAGE_MODEL_SELECTORS;
       break;

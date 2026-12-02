@@ -1,4 +1,9 @@
 import {
+  MING_LAYER_MODEL_ID,
+  validateMingLayerOptions,
+  validateMingLayerRecipe
+} from './utils/mingLayers.js';
+import {
   AudioProjectParams,
   ImageProjectParams,
   Sam3ImagePrompt,
@@ -1478,7 +1483,37 @@ function applyImageParams(
   // sogni-socket normalizes values for both ComfyUI and Forge workers.
   if (isComfyModel(params.modelId)) {
     // ComfyUI models use comfySampler/comfyScheduler fields
-    if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+    if (params.modelId === MING_LAYER_MODEL_ID) {
+      validateMingLayerRecipe(params);
+      const source = params.startingImage;
+      if (
+        !(
+          source === true ||
+          (source instanceof Blob && source.size > 0) ||
+          (source instanceof Uint8Array && source.byteLength > 0)
+        ) ||
+        params.contextImages?.length ||
+        params.controlNet ||
+        params.gptImageMask ||
+        params.gptImageMaskUrl
+      ) {
+        throw new Error('Ming Image 0.2 Design-Layer requires exactly one starting image');
+      }
+      if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
+        throw new Error('Ming Image 0.2 Design-Layer does not support negative prompts or LoRAs');
+      }
+      keyFrame.steps = 12;
+      keyFrame.guidanceScale = 2;
+      keyFrame.comfySampler = 'euler';
+      keyFrame.comfyScheduler = 'simple';
+      keyFrame.seed = params.seed ?? 42;
+      if (params.transparentBackground === true)
+        throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+      keyFrame.hasStartingImage = true;
+      delete keyFrame.negativePrompt;
+      delete keyFrame.strength;
+      keyFrame.strengthIsEnabled = false;
+    } else if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
       validateMingImageOptions(params);
       keyFrame.steps = MING_IMAGE_DESIGN_RECIPE.steps;
       keyFrame.guidanceScale = MING_IMAGE_DESIGN_RECIPE.guidance;
@@ -1496,7 +1531,7 @@ function applyImageParams(
     keyFrame.timeStepSpacing = validateScheduler(params.scheduler, options);
   }
 
-  if (params.startingImage) {
+  if (params.startingImage && params.modelId !== MING_LAYER_MODEL_ID) {
     keyFrame.hasStartingImage = true;
     keyFrame.strengthIsEnabled = true;
     keyFrame.strength =
@@ -2243,6 +2278,8 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   ) {
     throw new Error('sam3VideoPrompt requires the SAM 3 video selection model.');
   }
+  const mingLayers = (params as ImageProjectParams).mingLayers;
+  validateMingLayerOptions(params.modelId, mingLayers);
   const template = getTemplate();
   const worldGenerationReceipt = normalizeWorldGenerationReceipt(params.worldGenerationReceipt);
   const negativePrompt =
@@ -2329,7 +2366,9 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     // No utility workflow has intermediate images to preview: segmentation
     // returns one mask and Pixal3D a 3D reconstruction.
     previews:
-      isSegmentationModel(params.modelId) || isPixal3dModel(params.modelId)
+      isSegmentationModel(params.modelId) ||
+      isPixal3dModel(params.modelId) ||
+      params.modelId === MING_LAYER_MODEL_ID
         ? 0
         : isImageParams(params)
           ? params.numberOfPreviews || 0
@@ -2350,6 +2389,7 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     ...workloadAttributionToWireFields(params.attribution)
   };
 
+  if (mingLayers !== undefined) jobRequest.mingLayers = mingLayers;
   if (params.network) {
     jobRequest.network = params.network;
   }
