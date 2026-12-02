@@ -1,7 +1,14 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
 const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
 const { KANDINSKY_IMAGESR2_MODEL_ID } = require('../dist/index.js');
 const { kandinskyTileCount } = require('../dist/lib/validation.js');
+
+execFileSync(process.execPath, [
+  require.resolve('typescript/bin/tsc'), '--strict', '--noEmit', '--skipLibCheck',
+  '--module', 'NodeNext', '--target', 'ES2022', path.join(__dirname, 'fixtures/estimate-template-variant.ts')
+], { stdio: 'inherit' });
 
 // Kandinsky ImageSR 2.0: opt-in id, x2 default, startingImage required, source size refused (never clamped).
 const id = 'kandinsky_imagesr2_int8_convrot';
@@ -53,13 +60,23 @@ assert.equal(createJobRequestMessage('o', other, options).keyFrames[0].templateV
   fake.getModelOptions = async () => ({ type: 'image' });
   fake.client = { socket: { get: async (url) => { calls.push(url); return { quote: { project: {} } }; } } };
   const est = (o) => fake.estimateCost({ model: id, imageCount: 1, stepCount: 1, previewCount: 0, width: 1024, height: 768, ...o });
+  const url = (model, height = 768) => `/api/v2/job/estimate/spark/fast/${model}/1/1/0/0/0/1024/${height}`;
   await est({});
-  await est({ templateVariant: 'x4' });
-  assert.match(calls[0], /\/1024\/768/);
-  assert.ok(!calls[0].includes('templateVariant'));
-  assert.match(calls[1], /templateVariant=x4/);
+  assert.equal(calls.at(-1), url(id));
+  for (const templateVariant of ['x1', 'x2', 'x4']) {
+    await est({ templateVariant });
+    assert.equal(calls.at(-1), url(id) + '?templateVariant=' + templateVariant);
+  }
+  await assert.rejects(est({ templateVariant: 'i23d-birefnet' }), /templateVariant must be one of: x1, x2, x4/);
   await assert.rejects(est({ templateVariant: 'x4', width: 2304, height: 2304 }), /x4 accepts sources up to/);
-  await assert.rejects(est({ model: 'z_image_turbo_bf16', templateVariant: 'x2' }), /only supported by/);
+  const pixal = { model: 'pixal3d_int8_i23d', templateVariant: 'i23d-birefnet', width: 1024, height: 1024 };
+  await est(pixal);
+  assert.equal(calls.at(-1), url(pixal.model, 1024));
+  const model = 'z_image_turbo_bf16';
+  for (const templateVariant of ['x2', 'i23d-birefnet', 'unrecognized']) {
+    await est({ model, templateVariant, outputFormat: 'webp' });
+    assert.equal(calls.at(-1), url(model) + '?outputFormat=webp');
+  }
   console.log('kandinsky estimate checks passed');
 })();
 console.log('kandinsky imagesr2 checks passed');

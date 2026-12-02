@@ -1602,10 +1602,10 @@ export interface EstimateRequest {
    */
   outputFormat?: ImageOutputFormat;
   /**
-   * `kandinsky_imagesr2_int8_convrot` only: the scale to quote, `x2` (default when
-   * omitted) or `x4`. With it, `width` and `height` are the SOURCE image's pixels.
+   * Kandinsky ImageSR 2.0 quotes use the source width and height and a scale of
+   * `x1`, `x2` (default) or `x4`. Other models ignore the variant when quoting.
    */
-  templateVariant?: KandinskyImageSr2Variant;
+  templateVariant?: Pixal3dTemplateVariant | KandinskyImageSr2Variant;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;
