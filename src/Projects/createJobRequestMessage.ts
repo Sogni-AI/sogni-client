@@ -87,6 +87,7 @@ import {
   MINIMAX_H3_FRAME_STEP,
   MINIMAX_H3_BASE_FRAMES,
   isSegmentationModel,
+  isSttModelId,
   isPixal3dModel,
   isPixal3dMultiViewModel,
   getPixal3dOrbitViewSlots,
@@ -2191,6 +2192,18 @@ function applyAudioParams(
   if (params.referenceAudio) {
     keyFrame.hasReferenceAudio = true;
   }
+  if (params.timestamps !== undefined) {
+    keyFrame.timestamps = params.timestamps;
+  }
+  if (params.diarize !== undefined) {
+    keyFrame.diarize = params.diarize;
+  }
+  if (params.hotwords !== undefined) {
+    keyFrame.hotwords = params.hotwords;
+  }
+  if (isSttModelId(params.modelId) || options.stt === true) {
+    keyFrame.positivePrompt = params.positivePrompt ?? '';
+  }
 
   keyFrame.comfySampler = validateSampler(params.sampler, options);
   keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
@@ -2221,7 +2234,7 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     guidanceScale: params.guidance,
     modelID: params.modelId,
     seed: params.seed,
-    positivePrompt: params.positivePrompt,
+    positivePrompt: params.positivePrompt ?? '',
     // Only include optional prompts if they have actual non-empty values
     // This allows the server to use its defaults when not specified
     ...(negativePrompt && { negativePrompt }),
@@ -2308,7 +2321,13 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
       : isSegmentationModel(params.modelId)
         ? 'png'
         : params.outputFormat ||
-          (isAudioParams(params) ? 'mp3' : isVideoParams(params) ? 'mp4' : 'png'),
+          (isAudioParams(params)
+            ? isSttModelId(params.modelId) || (options as AudioModelOptions).stt === true
+              ? 'json'
+              : 'mp3'
+            : isVideoParams(params)
+              ? 'mp4'
+              : 'png'),
     ...workloadAttributionToWireFields(params.attribution)
   };
 
