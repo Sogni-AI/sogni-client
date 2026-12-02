@@ -1,3 +1,17 @@
+# [5.95.0](https://github.com/Sogni-AI/sogni-client/compare/v5.94.0...v5.95.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** pin protocol alpha.68 for Ming image layer decomposition ([231731b](https://github.com/Sogni-AI/sogni-client/commit/231731b333ddf72ab9efbe818be9e9837e5fbed4))
+* **projects:** read qualified layer counts from the model tier ([1ed77f1](https://github.com/Sogni-AI/sogni-client/commit/1ed77f104ba485f298cc943362b6f97495464180))
+
+
+### Features
+
+* **projects:** expose available Ming layer controls ([ef7a8a5](https://github.com/Sogni-AI/sogni-client/commit/ef7a8a5ce5f8e245f06ebb3243dc99f766880a49))
+* **projects:** support image layer decomposition ([60dafd2](https://github.com/Sogni-AI/sogni-client/commit/60dafd2c4d11679082e148d137d2952de19432ea))
+
 # [5.94.0](https://github.com/Sogni-AI/sogni-client/compare/v5.93.0...v5.94.0) (2026-12-02)
 
 
