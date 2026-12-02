@@ -4520,6 +4520,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     if (isComfyImageTier(tier)) {
       const options = mapComfyImageTier(tier);
+      if (modelId === MING_LAYER_MODEL_ID) {
+        options.mingLayerModes = tier.mingLayerModes ?? [];
+        options.mingLayerPlan = tier.mingLayerPlan === true;
+      }
       if (
         modelId === MING_LAYER_MODEL_ID &&
         tier.mingLayerPricing?.warmSecondsByBucketAndLayerCount

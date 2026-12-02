@@ -2357,9 +2357,8 @@ alpha when compositing. Apparently clear foreground areas can retain faint color
 Supply `mingLayers.layerCount` for a general split, or `mingLayers.layers` for a front-to-back
 list of parts with a `description` and optional `name`. In boxes mode, give each foreground
 part a `box: [x0, y0, x1, y1]` in 0–999 coordinates. The final background may omit its box.
-For a proposed rigging or general list, call
-`sogni.projects.planLayers({ source_image_url, mode, layerCount })` and edit the returned
-`layers`. Planning creates no image job or Spark charge. Pass the same options to
+Read `mingLayerModes` and `mingLayerCounts` from `projects.getModelOptions(modelId)`.
+Use 3–6 layers for a count alone or up to 8 with a list. Pass the same options to
 `projects.estimateCost()` and `projects.create()`. Availability and price depend on bucket and count.
 
 ```sh

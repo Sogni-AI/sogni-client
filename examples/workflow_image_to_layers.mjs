@@ -11,14 +11,13 @@ const model = MODELS.imageLayers['ming-image-design-layer'];
 const help = `node examples/workflow_image_to_layers.mjs <image file or URL> [options]
   --layers N          Number of editable layers (default 6)
   --layer-list FILE   JSON array of {description, name?, box?}, front to back
-  --mode MODE         general (default), rigging, or boxes
+  --mode MODE         Mode advertised for this model (default general)
   --bucket SIZE       1024 (default) or 512 (softer draft), subject to the exact quote
   --boxes FILE        JSON part list with boxes, or xyxy boxes paired with --layer-list
                       (the last background box may be null or omitted)
   --output DIR        New directory for the PNGs and manifest
 
-Rigging without a list saves a proposed part list for review. Edit it and rerun
-with --layer-list. Boxes use integer xyxy coordinates on a 0–999 grid.`;
+Boxes use integer xyxy coordinates on a 0–999 grid.`;
 
 async function readList(file) {
   const parts = JSON.parse(await readFile(file, 'utf8'));
@@ -65,8 +64,6 @@ export async function run(
   if (values.help) return console.log(help);
   if (positionals.length !== 1) throw new Error(help);
   const mode = values.mode ?? (values.boxes ? 'boxes' : 'general');
-  if (!['general', 'boxes', 'rigging'].includes(mode))
-    throw new Error('Choose general, rigging, or boxes');
   if (values.boxes && mode !== 'boxes') throw new Error('--boxes requires boxes mode');
   let layers = values['layer-list'] && (await readList(values['layer-list']));
   if (values.boxes) {
@@ -90,7 +87,10 @@ export async function run(
   const source = await sourceBytes(positionals[0]);
   const client = await connect();
   try {
+    const options = await client.projects.getModelOptions(model.id);
+    if (!options.mingLayerModes?.includes(mode)) throw new Error('Layer mode is unavailable');
     if (mode === 'rigging' && !layers) {
+      if (!options.mingLayerPlan) throw new Error('Layer planning is unavailable');
       const format = imageSize(source).type;
       const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[format];
       if (!mime) throw new Error('Use a PNG, JPEG or WebP image to plan parts');

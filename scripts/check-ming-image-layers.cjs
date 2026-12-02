@@ -266,22 +266,36 @@ test('uses the advertised count table and leaves the default bucket to the serve
   const { api } = harness();
   api.getSupportedModels = async () => [{ id: modelId, tier: 'layer' }];
   let pricing = MING_LAYER_CANARY_TIER;
+  const capabilities = {};
   api._getModelTiers = async () => ({
-    layer: { type: 'image', steps: { min: 12, max: 12, default: 12 }, mingLayerPricing: pricing }
+    layer: {
+      type: 'image',
+      steps: { min: 12, max: 12, default: 12 },
+      mingLayerPricing: pricing,
+      ...capabilities
+    }
   });
   const catalog = () => ProjectsApi.prototype.getModelOptions.call(api, modelId);
   const initial = await catalog();
   assert.deepEqual(initial.mingLayerCounts, { 512: [6] });
+  assert.deepEqual(initial.mingLayerModes, []);
+  assert.equal(initial.mingLayerPlan, false);
+  Object.assign(capabilities, { mingLayerModes: ['general', 'boxes'], mingLayerPlan: false });
   const make = (mingLayers, opts) => build('job', { ...params, mingLayers }, opts);
   assert.throws(() => make({ bucket: 1024, layerCount: 6 }, initial), /no qualified price/);
   pricing = {
     warmSecondsByBucketAndLayerCount: { 512: { 3: 10.61, 6: 15.03, 8: 17.85 }, 1024: { 6: 63.76 } }
   };
   const expanded = await catalog();
+  assert.deepEqual(expanded.mingLayerModes, ['general', 'boxes']);
+  assert.equal(expanded.mingLayerPlan, false);
+  capabilities.mingLayerPlan = true;
+  assert.equal((await catalog()).mingLayerPlan, true);
+  assert.throws(() => make({ layerCount: 7 }, expanded), /Count-only/);
   assert.deepEqual(expanded.mingLayerCounts, { 512: [3, 6, 8], 1024: [6] });
   for (const mingLayers of [
     { bucket: 1024, layerCount: 6 },
-    { bucket: 512, layerCount: 8 },
+    { bucket: 512, layerCount: 8, layers: [...parts, ...parts.slice(0, 2)] },
     { layerCount: 6 }
   ]) {
     assert.deepEqual(make(mingLayers, expanded).mingLayers, mingLayers);

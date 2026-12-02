@@ -1,8 +1,12 @@
+import type { MingLayerOptions } from './index.js';
+
 export type ModelTiersRaw = Record<string, ModelTier>;
 
 export type ModelTier = ImageTier | VideoTier | ComfyImageTier | AudioTier;
 
 export interface ComfyImageTier {
+  mingLayerModes?: NonNullable<MingLayerOptions['mode']>[];
+  mingLayerPlan?: boolean;
   mingLayerPricing?: {
     warmSecondsByBucketAndLayerCount: Partial<Record<512 | 1024, Record<string, number>>>;
   };

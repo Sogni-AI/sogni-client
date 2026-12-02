@@ -34,6 +34,7 @@ async function example(t) {
   const calls = [];
   const client = {
     projects: {
+      getModelOptions: async () => ({ mingLayerModes: ['general', 'boxes'] }),
       estimateCost: async (args) => {
         calls.push(['quote', args]);
         return { spark: 5.94 };
@@ -114,6 +115,12 @@ test('URL input, an editable list and boxes reach quote and creation unchanged',
 test('image-only rigging saves the proposed parts for review before quote or creation', async (t) => {
   const { input, output, pngs, client, calls, invoke } = await example(t);
   const layers = [{ description: 'Front curl' }, { description: 'Background' }];
+  await assert.rejects(invoke([input, '--mode', 'rigging']), /unavailable/);
+  calls.length = 0;
+  client.projects.getModelOptions = async () => ({
+    mingLayerModes: ['rigging'],
+    mingLayerPlan: true
+  });
   client.projects.planLayers = async (args) => {
     assert.deepEqual(args, {
       source_image_url: `data:image/png;base64,${pngs[6].toString('base64')}`,

@@ -37,6 +37,10 @@ export function validateMingLayerOptions(
   ) {
     throw new Error('mingLayers.layerCount must be a positive integer matching the ordered list');
   }
+  if (!layers && layerCount > 6)
+    throw new Error('Count-only requests support up to 6 layers. Supply an ordered list for more.');
+  if (layerCount < 3 || layerCount > 8)
+    throw new Error('Ming Image 0.2 Design-Layer supports 3 to 8 layers');
   // An omitted bucket selects the server's current default. Older tier responses
   // can also omit the capability; in both cases the server validates availability.
   if (bucket !== undefined && qualifiedCounts && !qualifiedCounts[bucket]?.includes(layerCount)) {

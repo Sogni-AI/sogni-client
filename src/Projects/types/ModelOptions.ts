@@ -28,6 +28,8 @@ interface NumOptions {
 export interface ImageModelOptions {
   /** Qualified editable layer counts by working bucket, when advertised for Ming Design-Layer. */
   mingLayerCounts?: Partial<Record<512 | 1024, number[]>>;
+  mingLayerModes?: ComfyImageTier['mingLayerModes'];
+  mingLayerPlan?: boolean;
   type: 'image';
   steps: NumRange;
   guidance?: NumRange;
