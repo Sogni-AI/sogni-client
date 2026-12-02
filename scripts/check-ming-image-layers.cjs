@@ -265,6 +265,28 @@ test('plan keeps its descriptions and quotes send only pricing fields on both ne
   }
 });
 
+test('estimate and submission enforce the quoted UTF-8 name size before sending', async () => {
+  const { api, client } = harness();
+  let quotes = 0;
+  client.socket.get = async () => {
+    quotes++;
+    return { quote: { project: { costInSpark: '1' } } };
+  };
+  const quote = { model: modelId, network: 'fast', imageCount: 1, stepCount: 12 };
+  for (const name of ['x'.repeat(1022), '😀'.repeat(255) + 'ab', '"'.repeat(511)]) {
+    const mingLayers = { layers: [...parts.slice(1), { description: 'back', name }] };
+    await api.estimateCost({ ...quote, mingLayers });
+    assert.equal(request({ mingLayers }).mingLayers.layers.at(-1).name, name);
+    mingLayers.layers.at(-1).name += 'a';
+    await assert.rejects(
+      api.estimateCost({ ...quote, mingLayers }),
+      /layer 6.*1024 encoded bytes/i
+    );
+    await assert.rejects(api.create({ ...params, mingLayers }), /layer 6.*1024 encoded bytes/i);
+  }
+  assert.equal(quotes, 3);
+});
+
 test('uses the advertised count table and leaves the default bucket to the server', async () => {
   const { api } = harness();
   api.getSupportedModels = async () => [{ id: modelId, tier: 'layer' }];

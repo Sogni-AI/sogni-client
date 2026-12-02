@@ -57,6 +57,11 @@ export function validateMingLayerOptions(
     ) {
       throw new Error(`Invalid description or name for layer ${index + 1}`);
     }
+    if (
+      part.name !== undefined &&
+      new TextEncoder().encode(JSON.stringify(part.name)).length > 1024
+    )
+      throw new Error(`Name for layer ${index + 1} exceeds 1024 encoded bytes`);
     const box = part.box;
     if (box !== undefined) {
       if (
