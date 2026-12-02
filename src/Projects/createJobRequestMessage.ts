@@ -1429,11 +1429,6 @@ function applyImageParams(
     ...inputKeyframe,
     sizePreset: params.sizePreset
   };
-  if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
-    validateMingImageOptions(params);
-    keyFrame.steps = 12;
-    delete keyFrame.negativePrompt;
-  }
   const contextImages = params.contextImages || [];
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY'] as const) {
     const value = params[name];
@@ -1453,8 +1448,17 @@ function applyImageParams(
   // sogni-socket normalizes values for both ComfyUI and Forge workers.
   if (isComfyModel(params.modelId)) {
     // ComfyUI models use comfySampler/comfyScheduler fields
-    keyFrame.comfySampler = validateSampler(params.sampler, options);
-    keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+      validateMingImageOptions(params);
+      keyFrame.steps = 12;
+      keyFrame.guidanceScale = 1;
+      keyFrame.comfySampler = 'euler';
+      keyFrame.comfyScheduler = 'simple';
+      delete keyFrame.negativePrompt;
+    } else {
+      keyFrame.comfySampler = validateSampler(params.sampler, options);
+      keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    }
     keyFrame.vae = validateVae(params.vae, options);
   } else {
     // Legacy Forge models use scheduler/timeStepSpacing fields

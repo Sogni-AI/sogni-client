@@ -5,7 +5,9 @@ import type { AvailableModel } from '../Projects/types/index.js';
 import {
   getMaxContextImages,
   isSeedreamModel,
-  MING_IMAGE_DESIGN_MODEL_ID
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID
 } from '../lib/validation.js';
 import {
   getMinimaxH3FramesForAudioDuration,
@@ -145,19 +147,19 @@ function normalizeImageOutputFormat(value: unknown): string | undefined {
 }
 
 /**
- * Image tools use Seedream and Ming only when the caller selects them by name.
+ * Seedream, Ming and Steppe require a named request. Kandinsky needs an upscale workflow.
  */
 function imageModelFilter(
   requestedModel: string | undefined,
   filter?: (modelId: string) => boolean
 ): (modelId: string) => boolean {
-  if (requestedModel === MING_IMAGE_DESIGN_MODEL_ID) {
-    return (modelId) => modelId === requestedModel && (!filter || filter(modelId));
-  }
   return (modelId) =>
     (!filter || filter(modelId)) &&
-    modelId !== MING_IMAGE_DESIGN_MODEL_ID &&
-    (modelId === requestedModel || !isSeedreamModel(modelId));
+    modelId !== KANDINSKY_IMAGESR2_MODEL_ID &&
+    (modelId === requestedModel ||
+      (modelId !== MING_IMAGE_DESIGN_MODEL_ID &&
+        modelId !== MOSS_IMAGE_STEPPE_2X_MODEL_ID &&
+        !isSeedreamModel(modelId)));
 }
 
 function applyHostedImageOptions(

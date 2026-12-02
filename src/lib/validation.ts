@@ -312,6 +312,12 @@ export function validateMingImageOptions(params: ImageProjectParams): void {
   if (params.guidance !== undefined && params.guidance !== 1) {
     throw new Error('Ming Image 0.2 Design uses fixed guidance of 1.');
   }
+  if (params.sampler !== undefined && params.sampler !== 'euler') {
+    throw new Error('Ming Image 0.2 Design requires the euler sampler.');
+  }
+  if (params.scheduler !== undefined && params.scheduler !== 'simple') {
+    throw new Error('Ming Image 0.2 Design requires the simple scheduler.');
+  }
 
   // Named presets come from getSizePresets(). Keep custom 2K sizes disabled
   // until the Ming launch contract's worker 1.0.297 2K gate passes.

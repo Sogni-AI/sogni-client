@@ -18,11 +18,11 @@ const options = {
   scheduler: { allowed: ['simple'], default: 'simple' }
 };
 
-function request(overrides = {}) {
+function request(overrides = {}, modelOptions = options) {
   return createJobRequestMessage(
     'ming-test',
     { type: 'image', modelId, positivePrompt: prompt, numberOfMedia: 1, ...overrides },
-    options
+    modelOptions
   );
 }
 
@@ -59,10 +59,11 @@ test('Ming sends the true-only project flag, original prompt and chosen format',
 });
 
 test('Ming uses Comfy sampling and accepts only its fixed text-to-image recipe', () => {
-  const frame = request({ sampler: 'euler', scheduler: 'simple', seed: 0 }).keyFrames[0];
-  assert.equal(frame.steps, 12);
-  assert.equal(frame.comfySampler, 'euler');
-  assert.equal(frame.comfyScheduler, 'simple');
+  const frame = JSON.parse(JSON.stringify(request({ seed: 0 }))).keyFrames[0];
+  assert.deepEqual([frame.steps, frame.guidanceScale, frame.comfySampler, frame.comfyScheduler],
+    [12, 1, 'euler', 'simple']);
+  const recipe = { steps: 12, guidance: 1, sampler: 'euler', scheduler: 'simple', seed: 0 };
+  assert.deepEqual(request(recipe).keyFrames[0], request({ seed: 0 }).keyFrames[0]);
   assert.equal(frame.seed, 0);
   assert.ok(!Object.hasOwn(frame, 'negativePrompt'));
   assert.equal(getMaxContextImages(modelId), 0);
@@ -70,14 +71,21 @@ test('Ming uses Comfy sampling and accepts only its fixed text-to-image recipe',
   for (const [params, error] of [
     [{ steps: 11 }, /12 steps/],
     [{ guidance: 2 }, /guidance of 1/],
-    [{ sampler: 'heun' }, /Invalid sampler/],
-    [{ scheduler: 'karras' }, /Invalid scheduler/],
     [{ startingImage: true }, /text only/],
     [{ contextImages: [true] }, /text only/],
     [{ negativePrompt: 'blur' }, /negative prompts/],
     [{ loras: ['adapter'] }, /LoRAs/]
   ])
     assert.throws(() => request(params), error);
+
+  const flexible = {
+    ...options,
+    sampler: { allowed: ['euler', 'heun'], default: 'heun' },
+    scheduler: { allowed: ['simple', 'karras'], default: 'karras' }
+  };
+  assert.throws(() => request({ sampler: 'heun' }, flexible), /requires the euler sampler/);
+  assert.throws(() => request({ scheduler: 'karras' }, flexible), /requires the simple scheduler/);
+  assert.deepEqual(request({}, flexible), request({}));
 });
 
 test('Ming passes through named presets and restricts custom sizes to the 1 MP launch grid', () => {
@@ -109,15 +117,10 @@ test('Ming passes through named presets and restricts custom sizes to the 1 MP l
   }
 });
 
-test('SDK chat selects Ming by name and never falls back to or from it', async () => {
-  const otherId = 'z_image_turbo_bf16';
-  let available = [
-    { id: modelId, media: 'image', workerCount: 100 },
-    { id: otherId, media: 'image', workerCount: 1 }
-  ];
+function imageChat(entries) {
   const submissions = [];
   const chat = new ChatToolsApi({
-    waitForModels: async () => available,
+    waitForModels: async () => entries.map(([id, workerCount]) => ({ id, media: 'image', workerCount })),
     create: async (params) => {
       submissions.push(params);
       return Object.assign(new EventEmitter(), { jobs: [], waitForCompletion: async () => [] });
@@ -129,9 +132,33 @@ test('SDK chat selects Ming by name and never falls back to or from it', async (
       type: 'function',
       function: { name: 'generate_image', arguments: JSON.stringify({ prompt, ...args }) }
     });
-  assert.equal((await generate({})).success, true);
-  assert.equal(submissions[0].modelId, otherId);
-  assert.ok(!Object.hasOwn(submissions[0], 'transparentBackground'));
+  return { generate, submissions };
+}
+
+const zTurbo = 'z_image_turbo_bf16';
+const steppe = 'moss_image_sft_int8_convrot_steppe_2x';
+const kandinsky = 'kandinsky_imagesr2_int8_convrot';
+
+test('prompt-only generation excludes the launch models even with the most workers', async () => {
+  for (const id of [modelId, steppe, kandinsky]) {
+    const { generate, submissions } = imageChat([[zTurbo, 1], [id, 100]]);
+    assert.equal((await generate({})).success, true);
+    assert.equal(submissions[0].modelId, zTurbo);
+    assert.ok(!Object.hasOwn(submissions[0], 'transparentBackground'));
+  }
+  const onlyUpscaler = imageChat([[kandinsky, 100]]);
+  for (const args of [{}, { model: kandinsky }]) {
+    assert.equal((await onlyUpscaler.generate(args)).success, false);
+  }
+  assert.equal(onlyUpscaler.submissions.length, 0);
+});
+
+test('named Ming and Steppe win by selector or id, with the usual unavailable-model fallback', async () => {
+  const { generate, submissions } = imageChat([[zTurbo, 100], [modelId, 1], [steppe, 1]]);
+  for (const [model, expected] of [['moss-steppe-2x', steppe], [steppe, steppe], [modelId, modelId]]) {
+    assert.equal((await generate({ model })).success, true);
+    assert.equal(submissions.at(-1).modelId, expected);
+  }
   assert.equal(
     (
       await generate({
@@ -142,12 +169,31 @@ test('SDK chat selects Ming by name and never falls back to or from it', async (
     ).success,
     true
   );
-  assert.equal(submissions[1].modelId, modelId);
-  assert.equal(submissions[1].transparentBackground, true);
-  assert.equal(submissions[1].outputFormat, 'webp');
-  assert.equal(submissions[1].positivePrompt, prompt);
+  assert.equal(submissions.at(-1).modelId, modelId);
+  assert.equal(submissions.at(-1).transparentBackground, true);
+  assert.equal(submissions.at(-1).outputFormat, 'webp');
+  assert.equal(submissions.at(-1).positivePrompt, prompt);
   assert.equal((await generate({ model: 'z-turbo', transparentBackground: true })).success, false);
-  available = available.filter((model) => model.id === otherId);
-  assert.equal((await generate({ model: 'ming-image-design' })).success, false);
-  assert.equal(submissions.length, 2);
+  const fallback = imageChat([[zTurbo, 1], [kandinsky, 100]]);
+  for (const model of ['seedream-5-0-pro', 'moss-steppe-2x', steppe, 'ming-image-design', modelId, kandinsky]) {
+    assert.equal((await fallback.generate({ model })).success, true);
+    assert.equal(fallback.submissions.at(-1).modelId, zTurbo);
+  }
+});
+
+test('legacy catalog selections reproduce the 5.92.0 generate_image request bytes', async () => {
+  const moss = 'moss_image_sft_int8_convrot';
+  const seedream = 'seedream-5-0-pro';
+  const krea = 'krea2_turbo_fp8_scaled';
+  const catalog = [[seedream, 99], [zTurbo, 8], [krea, 8], [moss, 2]];
+  const { generate, submissions } = imageChat(catalog);
+  for (const [args, expected] of [
+    [{}, zTurbo], [{ model: 'krea-2-turbo' }, krea], [{ model: 'moss-image' }, moss],
+    [{ model: seedream }, seedream], [{ model: 'seedream-5-5-uncensored' }, zTurbo],
+    [{ model: 'missing-model' }, zTurbo]
+  ]) {
+    assert.equal((await generate(args)).success, true);
+    assert.equal(JSON.stringify(submissions.at(-1)),
+      JSON.stringify({ type: 'image', modelId: expected, positivePrompt: prompt, numberOfMedia: 1 }));
+  }
 });
