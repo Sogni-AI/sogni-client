@@ -1232,6 +1232,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       !data.imgID &&
       errorCode === SERVER_RESTARTING_ERROR_CODE &&
       this._submittingRefusals.has(data.jobID);
+    if (!data.imgID && errorCode === 4103 && this._unadmittedRequests.has(data.jobID)
+      && !this.projects.some((project) => project.id === data.jobID)) {
+      // create() registers the project after the transport resolves its write.
+      this._submittingRefusals.set(data.jobID, null);
+    }
     if (!restartWhileSubmitting) this._unadmittedRequests.delete(data.jobID);
     let error: ErrorData;
     if (!isNaN(errorCode)) {

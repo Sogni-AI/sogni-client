@@ -636,6 +636,17 @@ async function main() {
     assert.equal(unavailable.status, 'failed');
     assert.deepEqual(unavailable.error, { code: 4004, message: 'Model unavailable' });
     assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 2);
+    const consentRequired = { key: 'seedance-2-5-uncensored', version: 2, modelId: 'seedance-2-5-flash' };
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', {
+        jobID: data.jobID, error: '4103', error_message: 'Review the likeness agreement.', consentRequired
+      });
+    };
+    const consentRefused = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds', steps: 4
+    });
+    assert.equal(consentRefused.status, 'failed');
+    assert.deepEqual(consentRefused.error, { code: 4103, message: 'Review the likeness agreement.', consentRequired });
     // A restart refusal before create() tracks the project means it was never
     // admitted: keep it pending and let recovery send it once more.
     let restartSends = 0;
