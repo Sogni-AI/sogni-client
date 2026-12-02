@@ -2345,6 +2345,32 @@ PNG, JPG and WebP.
 node examples/workflow_text_to_image.mjs "An avocado sticker with a white die-cut border" --model ming-image-design --transparent
 ```
 
+#### Ming Image 0.2 Design-Layer
+
+Splits a finished design, poster or character illustration into separate, editable transparent layers.
+Use one starting image with `ming_image_02_design_layer_int8_convrot` and `numberOfMedia: 1`.
+The reconstruction and every layer are full-canvas PNGs at the input aspect ratio. The six-layer
+poster example at bucket 512 produced 448 × 544 PNGs from an 896 × 1088 source. Inspect the
+alpha when compositing. Apparently clear foreground areas can retain faint color at alpha 1–2/255.
+
+Supply `mingLayers.layerCount` for a general split, or `mingLayers.layers` for a front-to-back
+list of parts with a `description` and optional `name`. In boxes mode, give each foreground
+part a `box: [x0, y0, x1, y1]` in 0–999 coordinates. The final background may omit its box.
+For a proposed rigging or general list, call
+`sogni.projects.planLayers({ source_image_url, mode, layerCount })` and edit the returned
+`layers`. Planning creates no image job or Spark charge. Pass the same options to
+`projects.estimateCost()` and `projects.create()`. Availability and price depend on bucket and count.
+
+```sh
+node examples/workflow_image_to_layers.mjs poster.png --layers 6 --bucket 512
+node examples/workflow_image_to_layers.mjs poster.png --mode boxes --boxes parts-with-boxes.json
+```
+
+The example saves `composite.png`, `layer-01.png` through the last part, and `manifest.json`.
+One job returns one composite URL from `waitForCompletion()`. Each entry in `job.layerSet.layers`
+has a one-based frame `index` and a `zIndex` for `job.getLayerUrl(zIndex)`. Frame 1 is the
+frontmost layer. Stack the editable PNGs from the background up and display the composite separately.
+
 Both MOSS presets accept optional `mossRopeScaleX` and `mossRopeScaleY`
 (0–100, neutral 1) to adjust spatial composition. These controls preserve the
 requested output dimensions; omitted or neutral values preserve existing behavior.
