@@ -187,6 +187,8 @@ export type JobErrorData = {
    * on model consent refusals (error `'4103'`).
    */
   consentRequired?: ModelConsentRequirement;
+  /** The server could not verify consent and the submission may be retried. */
+  consentVerificationUnavailable?: boolean;
 };
 
 /**

@@ -647,6 +647,16 @@ async function main() {
     });
     assert.equal(consentRefused.status, 'failed');
     assert.deepEqual(consentRefused.error, { code: 4103, message: 'Review the likeness agreement.', consentRequired });
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', {
+        jobID: data.jobID, error: '4007', error_message: 'Could not verify consent.', consentVerificationUnavailable: true
+      });
+    };
+    const verificationFailedProject = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds', steps: 4
+    });
+    assert.equal(verificationFailedProject.status, 'failed');
+    assert.deepEqual(verificationFailedProject.error, { code: 4007, message: 'Could not verify consent.' });
     // A restart refusal before create() tracks the project means it was never
     // admitted: keep it pending and let recovery send it once more.
     let restartSends = 0;
