@@ -3,6 +3,12 @@ import ErrorData from '../types/ErrorData.js';
 import { RawJob, RawProject } from './types/RawProject.js';
 import ProjectsApi from './index.js';
 import { Logger } from '../lib/DefaultLogger.js';
+import {
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  type KandinskyImageSr2Variant
+} from '../lib/validation.js';
 import getUUID from '../lib/getUUID.js';
 import { EnhancementStrength, ImageLayer } from './types/index.js';
 import Project from './Project.js';
@@ -822,23 +828,33 @@ class Job extends DataEntity<JobData, JobEventMap> {
    * The parent render's canvas as explicit dimensions. The enhancer is a different model
    * from the parent, and models do not share size-preset ids, so a preset is resolved
    * against the parent's own model. Undefined when the parent used its model's default size.
+   * Kandinsky ImageSR 2.0's width and height are its source, so its canvas is the source
+   * times the scale of its `templateVariant` (x2 when omitted).
    */
   private async enhancementSize(): Promise<{ width: number; height: number } | undefined> {
     const params = this._project.params;
     if (params.type !== 'image') return undefined;
+    let size: { width: number; height: number };
     const preset = params.sizePreset;
     if (!preset || preset === 'custom') {
-      return params.width && params.height
-        ? { width: params.width, height: params.height }
-        : undefined;
+      if (!params.width || !params.height) return undefined;
+      size = { width: params.width, height: params.height };
+    } else {
+      const network = params.network || enhancementDefaults.network;
+      const presets = await this._api.getSizePresets(network, params.modelId);
+      const match = presets.find((p) => p.id === preset);
+      if (!match) {
+        throw new Error(`Size preset "${preset}" is not available for ${params.modelId}`);
+      }
+      size = { width: match.width, height: match.height };
     }
-    const network = params.network || enhancementDefaults.network;
-    const presets = await this._api.getSizePresets(network, params.modelId);
-    const match = presets.find((p) => p.id === preset);
-    if (!match) {
-      throw new Error(`Size preset "${preset}" is not available for ${params.modelId}`);
+    if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+      const variant = (params.templateVariant ??
+        KANDINSKY_IMAGESR2_DEFAULT_VARIANT) as KandinskyImageSr2Variant;
+      const scale = KANDINSKY_IMAGESR2_VARIANTS[variant];
+      size = { width: size.width * scale, height: size.height * scale };
     }
-    return { width: match.width, height: match.height };
+    return size;
   }
 
   /**
