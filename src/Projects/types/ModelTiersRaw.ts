@@ -3,6 +3,9 @@ export type ModelTiersRaw = Record<string, ModelTier>;
 export type ModelTier = ImageTier | VideoTier | ComfyImageTier | AudioTier;
 
 export interface ComfyImageTier {
+  mingLayerPricing?: {
+    warmSecondsByBucketAndLayerCount: Partial<Record<512 | 1024, Record<string, number>>>;
+  };
   benchmark: Benchmark;
   comfySampler: StringDefaults;
   comfyScheduler?: StringDefaults;

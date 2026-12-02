@@ -3923,7 +3923,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     templateVariant,
     mingLayers
   }: EstimateRequest): Promise<CostEstimation> {
-    validateMingLayerOptions(model, mingLayers);
+    if (model !== MING_LAYER_MODEL_ID && mingLayers !== undefined)
+      validateMingLayerOptions(model, mingLayers);
     if (model === MING_LAYER_MODEL_ID) {
       validateMingLayerRecipe({
         steps: stepCount,
@@ -3957,6 +3958,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         validateKandinskyImageSr2Source(variant as KandinskyImageSr2Variant, width, height);
     }
     const modelOptions = await this.getModelOptions(model);
+    if (model === MING_LAYER_MODEL_ID) {
+      validateMingLayerOptions(
+        model,
+        mingLayers,
+        modelOptions.type === 'image' ? modelOptions.mingLayerCounts : undefined
+      );
+    }
     if (outputFormat === 'gif' && (!sizePreset || sizePreset === 'custom' || width || height)) {
       const size = resolveGptImageGifSize(width, height, gptImageFrameCount);
       width = size.width;
@@ -4511,7 +4519,21 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       return mapVideoTier(tier);
     }
     if (isComfyImageTier(tier)) {
-      return mapComfyImageTier(tier);
+      const options = mapComfyImageTier(tier);
+      if (
+        modelId === MING_LAYER_MODEL_ID &&
+        tier.mingLayerPricing?.warmSecondsByBucketAndLayerCount
+      ) {
+        options.mingLayerCounts = {};
+        for (const bucket of [512, 1024] as const) {
+          const cells = tier.mingLayerPricing.warmSecondsByBucketAndLayerCount[bucket];
+          if (cells)
+            options.mingLayerCounts[bucket] = Object.entries(cells)
+              .filter(([, seconds]) => Number.isFinite(seconds) && seconds > 0)
+              .map(([count]) => Number(count));
+        }
+      }
+      return options;
     }
     if (isAudioTier(tier)) {
       return mapAudioTier(tier);

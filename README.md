@@ -2349,6 +2349,7 @@ node examples/workflow_text_to_image.mjs "An avocado sticker with a white die-cu
 
 Splits a finished design, poster or character illustration into separate, editable transparent layers.
 Use one starting image with `ming_image_02_design_layer_int8_convrot` and `numberOfMedia: 1`.
+The default 1024 bucket preserves more detail. Select 512 for a softer draft.
 The reconstruction and every layer are full-canvas PNGs at the input aspect ratio. The six-layer
 poster example at bucket 512 produced 448 × 544 PNGs from an 896 × 1088 source. Inspect the
 alpha when compositing. Apparently clear foreground areas can retain faint color at alpha 1–2/255.

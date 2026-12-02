@@ -12,7 +12,7 @@ const help = `node examples/workflow_image_to_layers.mjs <image file or URL> [op
   --layers N          Number of editable layers (default 6)
   --layer-list FILE   JSON array of {description, name?, box?}, front to back
   --mode MODE         general (default), rigging, or boxes
-  --bucket SIZE       Working resolution bucket, subject to the exact quote
+  --bucket SIZE       1024 (default) or 512 (softer draft), subject to the exact quote
   --boxes FILE        JSON part list with boxes, or xyxy boxes paired with --layer-list
                       (the last background box may be null or omitted)
   --output DIR        New directory for the PNGs and manifest

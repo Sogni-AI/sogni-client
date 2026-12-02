@@ -2,12 +2,11 @@ import type { ImageProjectParams, MingLayerOptions } from '../types/index.js';
 
 export const MING_LAYER_MODEL_ID = 'ming_image_02_design_layer_int8_convrot';
 
-// Qualified request settings. Prices are returned by the quote endpoint.
-const QUALIFIED_MING_LAYER_COUNTS: Partial<Record<512 | 1024, readonly number[]>> = {
-  512: [6]
-};
-
-export function validateMingLayerOptions(model: string, options?: MingLayerOptions) {
+export function validateMingLayerOptions(
+  model: string,
+  options?: MingLayerOptions,
+  qualifiedCounts?: Partial<Record<512 | 1024, number[]>>
+) {
   if (options === undefined) return;
   if (model !== MING_LAYER_MODEL_ID) {
     throw new Error('Layer options are only available for Ming Image 0.2 Design-Layer');
@@ -20,10 +19,11 @@ export function validateMingLayerOptions(model: string, options?: MingLayerOptio
   ) {
     throw new Error('Invalid mingLayers options');
   }
-  const { mode = 'general', bucket = 512, layers } = options;
+  const { mode = 'general', bucket, layers } = options;
   if (!['general', 'rigging', 'boxes'].includes(mode))
     throw new Error('mingLayers.mode must be general, rigging or boxes');
-  if (bucket !== 512 && bucket !== 1024) throw new Error('mingLayers.bucket must be 512 or 1024');
+  if (bucket !== undefined && bucket !== 512 && bucket !== 1024)
+    throw new Error('mingLayers.bucket must be 512 or 1024');
   if (layers !== undefined && (!Array.isArray(layers) || !layers.length)) {
     throw new Error('mingLayers.layers must be a nonempty ordered list');
   }
@@ -37,7 +37,9 @@ export function validateMingLayerOptions(model: string, options?: MingLayerOptio
   ) {
     throw new Error('mingLayers.layerCount must be a positive integer matching the ordered list');
   }
-  if (!QUALIFIED_MING_LAYER_COUNTS[bucket]?.includes(layerCount)) {
+  // An omitted bucket selects the server's current default. Older tier responses
+  // can also omit the capability; in both cases the server validates availability.
+  if (bucket !== undefined && qualifiedCounts && !qualifiedCounts[bucket]?.includes(layerCount)) {
     throw new Error(
       `Ming Image 0.2 Design-Layer has no qualified price for bucket ${bucket} with ${layerCount} layers`
     );

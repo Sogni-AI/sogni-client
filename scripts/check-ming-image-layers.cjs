@@ -21,7 +21,9 @@ const params = {
   positivePrompt: '',
   numberOfMedia: 1
 };
-const options = { type: 'image', ...baseline.options };
+// Initial canary tier. The desk can extend its live counterpart without an SDK release.
+const MING_LAYER_CANARY_TIER = { warmSecondsByBucketAndLayerCount: { 512: { 6: 15.7544 } } };
+const options = { type: 'image', ...baseline.options, mingLayerCounts: { 512: [6] } };
 const request = (overrides = {}) => build('job', { ...params, ...overrides }, options);
 const parts = Array.from({ length: 6 }, (_, i) => ({
   name: `Part ${i + 1}`,
@@ -170,7 +172,7 @@ test('refuses incompatible models, sources, recipes, counts, names and boxes', (
     { bucket: 1024 },
     { layerCount: 0 },
     { layerCount: 2.5 },
-    { layerCount: 7 },
+    { bucket: 512, layerCount: 7 },
     { layers: [] },
     { mode: 'rigging' },
     { mode: 'boxes' },
@@ -257,6 +259,32 @@ test('plan calls the shared endpoint and quote uses the unmodified options on bo
       await assert.rejects(api.estimateCost({ ...quote, ...invalid }));
     }
     assert.equal(paths.length, 2);
+  }
+});
+
+test('uses the advertised count table and leaves the default bucket to the server', async () => {
+  const { api } = harness();
+  api.getSupportedModels = async () => [{ id: modelId, tier: 'layer' }];
+  let pricing = MING_LAYER_CANARY_TIER;
+  api._getModelTiers = async () => ({
+    layer: { type: 'image', steps: { min: 12, max: 12, default: 12 }, mingLayerPricing: pricing }
+  });
+  const catalog = () => ProjectsApi.prototype.getModelOptions.call(api, modelId);
+  const initial = await catalog();
+  assert.deepEqual(initial.mingLayerCounts, { 512: [6] });
+  const make = (mingLayers, opts) => build('job', { ...params, mingLayers }, opts);
+  assert.throws(() => make({ bucket: 1024, layerCount: 6 }, initial), /no qualified price/);
+  pricing = {
+    warmSecondsByBucketAndLayerCount: { 512: { 3: 10.61, 6: 15.03, 8: 17.85 }, 1024: { 6: 63.76 } }
+  };
+  const expanded = await catalog();
+  assert.deepEqual(expanded.mingLayerCounts, { 512: [3, 6, 8], 1024: [6] });
+  for (const mingLayers of [
+    { bucket: 1024, layerCount: 6 },
+    { bucket: 512, layerCount: 8 },
+    { layerCount: 6 }
+  ]) {
+    assert.deepEqual(make(mingLayers, expanded).mingLayers, mingLayers);
   }
 });
 
