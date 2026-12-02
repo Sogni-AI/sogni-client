@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "5.93.0",
+  "version": "5.94.0",
   "engines": {
     "node": ">=22"
   },
@@ -103,6 +103,7 @@
     "test:minimax-h3-keyframes": "npm run build && node scripts/check-minimax-h3-keyframes.cjs",
     "test:minimax-h3-prism": "npm run build && node scripts/check-minimax-h3-prism.cjs",
     "test:minimax-h3-extend": "npm run build && node scripts/check-minimax-h3-extend.cjs",
+    "test:minimax-h3-control": "npm run build && node scripts/check-minimax-h3-control.cjs",
     "test:lora-catalog": "npm run build && node scripts/check-lora-catalog.cjs",
     "test:personal-loras": "npm run build && node scripts/check-personal-loras.cjs",
     "test:reusable-uploads": "npm run build && node scripts/check-reusable-uploads.cjs",
