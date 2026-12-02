@@ -1,3 +1,10 @@
+# [5.94.0](https://github.com/Sogni-AI/sogni-client/compare/v5.93.0...v5.94.0) (2026-12-02)
+
+
+### Features
+
+* **video:** support opt-in MiniMax H3 Control requests ([58e8d83](https://github.com/Sogni-AI/sogni-client/commit/58e8d83723ae10c2eadfe4522f532a1863e61fc9))
+
 # [5.93.0](https://github.com/Sogni-AI/sogni-client/compare/v5.92.0...v5.93.0) (2026-12-02)
 
 
