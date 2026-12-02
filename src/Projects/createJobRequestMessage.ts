@@ -2278,7 +2278,8 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   ) {
     throw new Error('sam3VideoPrompt requires the SAM 3 video selection model.');
   }
-  const mingLayers = (params as ImageProjectParams).mingLayers;
+  const mingLayers =
+    params.modelId === MING_LAYER_MODEL_ID ? (params as ImageProjectParams).mingLayers : undefined;
   validateMingLayerOptions(
     params.modelId,
     mingLayers,

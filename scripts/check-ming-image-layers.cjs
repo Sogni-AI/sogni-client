@@ -66,7 +66,7 @@ function harness() {
 
 test('existing request bytes and default tool list stay intact', () => {
   for (const [name, { params, message }] of Object.entries(baseline.requests)) {
-    for (const extra of [{}, { mingLayers: undefined }]) {
+    for (const extra of [{}, { mingLayers: undefined }, { mingLayers: { ignored: true } }]) {
       assert.equal(
         JSON.stringify(build(`baseline-${name}`, { ...params, ...extra }, baseline.options)),
         JSON.stringify(message),
@@ -140,9 +140,8 @@ test('refuses incompatible models, sources, recipes, counts, names and boxes', (
     'seedream-5-5',
     'z_image_turbo_bf16'
   ]) {
-    assert.throws(() => request({ modelId, mingLayers: {} }), {
-      message: 'Layer options are only available for Ming Image 0.2 Design-Layer'
-    });
+    const ordinary = { modelId, startingImage: undefined, positivePrompt: 'A poster' };
+    assert.deepEqual(request({ ...ordinary, mingLayers: {} }), request(ordinary));
   }
   for (const bad of [
     { startingImage: false },
@@ -202,7 +201,7 @@ test('refuses incompatible models, sources, recipes, counts, names and boxes', (
   }
 });
 
-test('plan calls the shared endpoint and quote uses the unmodified options on both networks', async () => {
+test('plan keeps its descriptions and quotes send only pricing fields on both networks', async () => {
   const { api, client } = harness();
   const input = {
     source_image_url: 'https://fixture.invalid/one.png',
@@ -242,10 +241,13 @@ test('plan calls the shared endpoint and quote uses the unmodified options on bo
       url.pathname,
       `/api/v3/job/estimate/spark/${network}/${modelId}/1/12/0/0/0/0/0/2/euler/0`
     );
-    assert.deepEqual(
-      JSON.parse(url.searchParams.get('mingLayers')),
-      request({ mingLayers }).mingLayers
-    );
+    assert.deepEqual(JSON.parse(url.searchParams.get('mingLayers')), {
+      bucket: 512,
+      mode: 'rigging',
+      layerCount: parts.length,
+      hasOrderedList: true,
+      hasBoxes: false
+    });
     await api.estimateCost(quote);
     assert.equal(new URL(paths[1], url).searchParams.has('mingLayers'), false);
     for (const invalid of [
@@ -253,12 +255,13 @@ test('plan calls the shared endpoint and quote uses the unmodified options on bo
       { startingImageStrength: 0 },
       { cnEnabled: true },
       { contextImages: 1 },
-      { mingLayers: { bucket: 1024 } },
-      { model: 'seedream-5-5', mingLayers: {} }
+      { mingLayers: { bucket: 1024 } }
     ]) {
       await assert.rejects(api.estimateCost({ ...quote, ...invalid }));
     }
-    assert.equal(paths.length, 2);
+    await api.estimateCost({ ...quote, model: 'seedream-5-5', mingLayers: {} });
+    assert.equal(paths.length, 3);
+    assert.equal(new URL(paths[2], url).searchParams.has('mingLayers'), false);
   }
 });
 

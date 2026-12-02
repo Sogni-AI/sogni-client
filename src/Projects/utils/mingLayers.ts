@@ -7,10 +7,7 @@ export function validateMingLayerOptions(
   options?: MingLayerOptions,
   qualifiedCounts?: Partial<Record<512 | 1024, number[]>>
 ) {
-  if (options === undefined) return;
-  if (model !== MING_LAYER_MODEL_ID) {
-    throw new Error('Layer options are only available for Ming Image 0.2 Design-Layer');
-  }
+  if (model !== MING_LAYER_MODEL_ID || options === undefined) return;
   if (
     !options ||
     typeof options !== 'object' ||

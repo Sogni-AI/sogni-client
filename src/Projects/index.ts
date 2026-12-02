@@ -3923,8 +3923,6 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     templateVariant,
     mingLayers
   }: EstimateRequest): Promise<CostEstimation> {
-    if (model !== MING_LAYER_MODEL_ID && mingLayers !== undefined)
-      validateMingLayerOptions(model, mingLayers);
     if (model === MING_LAYER_MODEL_ID) {
       validateMingLayerRecipe({
         steps: stepCount,
@@ -4010,7 +4008,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       pathParams.push(contextImages || 0);
     }
     const queryParams = new URLSearchParams();
-    if (mingLayers !== undefined) queryParams.set('mingLayers', JSON.stringify(mingLayers));
+    if (model === MING_LAYER_MODEL_ID && mingLayers !== undefined) {
+      const { bucket, layerCount, mode, layers } = mingLayers;
+      queryParams.set(
+        'mingLayers',
+        JSON.stringify({
+          bucket,
+          mode,
+          layerCount: layerCount ?? layers?.length,
+          hasOrderedList: layers !== undefined,
+          hasBoxes: layers?.some((part) => part.box !== undefined) ?? false
+        })
+      );
+    }
     if (gptImageQuality) queryParams.set('gptImageQuality', gptImageQuality);
     if (gptImageFrameCount !== undefined)
       queryParams.set('gptImageFrameCount', String(gptImageFrameCount));
