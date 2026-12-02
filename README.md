@@ -2185,6 +2185,33 @@ accept at most one box. Do not turn the prompt box into a substitute object mask
 
 The [examples](https://github.com/Sogni-AI/sogni-client/tree/main/examples) directory contains working examples for all workflows:
 
+### Image upscale (Kandinsky ImageSR 2.0)
+
+The opt-in model `kandinsky_imagesr2_int8_convrot` (exported as `KANDINSKY_IMAGESR2_MODEL_ID`) upscales one
+image 2x or 4x, or enhances it at its original size (`x1`). It is selected only by naming the id; no existing model, default or price changes.
+`startingImage` is required and there is no prompt. `width` and `height` are the SOURCE image's pixels
+(not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only), `'x1'` (enhance at the original size) or `'x4'`.
+The output is the source size times the scale. Accepted sources are at least 64 px on each edge and at most
+9 tiles at x1, 25 at x2 or 121 at x4 (timed up to 2048x2048 at x1, x2 and x4); a source past the
+tile rule is refused, never clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
+Socket's. Offer it only when the model appears in `sogni.projects.waitForModels()`. It needs a worker
+with 16 GB VRAM and 16 GiB RAM (8.10 GB download).
+
+```javascript
+import { KANDINSKY_IMAGESR2_MODEL_ID } from '@sogni-ai/sogni-client';
+
+const project = await sogni.projects.create({
+  type: 'image',
+  modelId: KANDINSKY_IMAGESR2_MODEL_ID,
+  positivePrompt: '', // no prompt; the field is required on image projects
+  startingImage: sourceImageBuffer,
+  width: 1024, // source width
+  height: 768, // source height
+  templateVariant: 'x4', // omit for x2
+  numberOfMedia: 1
+});
+```
+
 ### Pixal3D image to 3D
 
 Pixal3D reconstructs one object as a textured GLB model (base colour,
@@ -2271,6 +2298,25 @@ work. Lower `meshTargetFaces` for a game-ready asset. `shapeResolution` is
 
 The workflow examples showcase a few powerful open-source frontier models supported by Sogni Supernet:
 
+**Ming Image 0.2 Design** (`ming_image_02_design_int8_convrot`, selector
+`ming-image-design`) is an open-weight text-to-image model for posters, labels,
+UI mock-ups and product shots. It renders clean English typography. Check accented
+Latin and Chinese text for spelling errors. For stickers, logos or cutouts, set
+`transparentBackground: true` to generate real alpha in PNG (default) or WebP.
+Glass can come out opaque, and curly hair can retain a faint fringe.
+
+Ming defaults to 1024×1024 and uses 12 steps, Euler, the simple scheduler and
+fixed guidance of 1. Get the available aspect presets with
+`sogni.projects.getSizePresets('fast', 'ming_image_02_design_int8_convrot')`.
+The launch sizes use multiples of 16 and at most 1,048,576 pixels. Omit starting
+images, context images, negative prompts and LoRAs. Send the artist's original
+prompt. The server adds the alpha prefix when requested. Ordinary jobs support
+PNG, JPG and WebP.
+
+```sh
+node examples/workflow_text_to_image.mjs "An avocado sticker with a white die-cut border" --model ming-image-design --transparent
+```
+
 Both MOSS presets accept optional `mossRopeScaleX` and `mossRopeScaleY`
 (0–100, neutral 1) to adjust spatial composition. These controls preserve the
 requested output dimensions; omitted or neutral values preserve existing behavior.
@@ -2283,6 +2329,14 @@ It accepts no `startingImage` or `contextImages`. See the
 The 8-step preset is `moss_image_sft_dmd8_int8_convrot` (hosted
 `moss-image-8step`), using exactly 8 steps and guidance 1 with the same sampler,
 scheduler and dimension bounds. Both presets accept compatible Personal LoRAs.
+
+The opt-in model `moss_image_sft_int8_convrot_steppe_2x` (exported as
+`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) generates the MOSS-Image SFT recipe at half the
+requested size and upscales it 2x with Steppe. Its `width` and `height` are the
+delivered size and must be 1024×1024 or 2048×2048; it keeps the 50-step, guidance 3
+recipe, accepts the same LoRAs and does not accept `mossRopeScaleX`/`mossRopeScaleY`.
+Offer it only when the model appears in `sogni.projects.waitForModels()`; existing
+MOSS ids behave exactly as before.
 
 | Model ID                              | Description                                              | Use Case                                                                                                     |
 | ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

@@ -36,6 +36,13 @@ jobs:
           node scripts/check-chat-transport-recovery.cjs
           node scripts/generate-hosted-tool-alias-parity.mjs --check
           node scripts/check-chat-model-routing.cjs
+          node scripts/check-ming-image-design.cjs
+      - name: Check image upscale quotes and enhancement sizes
+        run: |
+          node scripts/check-kandinsky-imagesr2.cjs
+          node scripts/check-enhancement.cjs
+      - name: Check the Ming text-to-image example
+        run: node scripts/check-ming-image-example.cjs
       - name: Check socket handoff and reconnects
         run: |
           node scripts/check-browser-request-handoff.cjs

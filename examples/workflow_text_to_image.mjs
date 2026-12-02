@@ -14,10 +14,12 @@
  *   node workflow_text_to_image.mjs                          # Interactive mode
  *   node workflow_text_to_image.mjs "A beautiful sunset"     # With prompt
  *   node workflow_text_to_image.mjs "Portrait" --seed 12345  # With specific seed
+ *   node workflow_text_to_image.mjs "A die-cut avocado sticker" --model ming-image-design --transparent
  *   node workflow_text_to_image.mjs "Fantasy art" --model chroma-v46-flash --starting-image ./test-assets/placeholder.jpg --strength 0.7
  *
  * Options:
- *   --model     Model key: z-turbo, z-image, krea-2-turbo, flux-3-klein, chroma-v46-flash, chroma-v48-detail-svd, chroma-hd, flux1-schnell, dark-beast-z-image-turbo, dark-beast-krea-2, one-obsession-v22 (default: prompts for selection)
+ *   --model     Model key (see --help for available models)
+ *   --transparent  Generate a transparent PNG with Ming Image 0.2 Design
  *   --width     Image width (default: model-specific, max: 2048)
  *   --height    Image height (default: model-specific, max: 2048)
  *   --batch     Number of images to generate (default: 1)
@@ -116,6 +118,8 @@ async function parseArgs() {
         i = billingModeIndex;
       } else if (arg === '--no-interactive') {
         options.interactive = false;
+      } else if (arg === '--transparent') {
+        options.transparentBackground = true;
       } else if (arg === '--model' && args[i + 1]) {
         options.modelKey = args[++i];
       } else if (arg === '--width' && args[i + 1]) {
@@ -180,6 +184,7 @@ Available Models:
   z-image              - Z-Image (high quality 20-50 steps, max: 2048x2048, supports img2img)
   krea-2-turbo         - Krea 2 Turbo (fast 8-step, max: 2560x2560, supports img2img, strong text)
   flux-3-klein         - FLUX 3 Image Klein (16-step, max: 4096x4096, supports img2img, full scene captions)
+  ming-image-design    - Ming Image 0.2 Design (12 steps, up to 1,048,576 pixels, text-to-image)
   chroma-v46-flash     - Chroma v.46 Flash (fast high-quality, max: 2048x2048, supports img2img)
   chroma-v48-detail-svd - Chroma v48 Detail SVD (high detail, max: 2048x2048, supports img2img)
   chroma-hd            - Chroma1-HD (final high-res Chroma, max: 2048x2048, supports img2img)
@@ -191,6 +196,7 @@ Available Models:
 
 Options:
   --model     Model key (see "Available Models" above; default: prompts for selection)
+  --transparent  Generate a transparent PNG with ming-image-design
   --negative  Negative prompt (default: none)
   --style     Style prompt (default: none)
   --width     Image width (default: model-specific, max: 2048)
@@ -247,6 +253,13 @@ async function main() {
 
   log('🎨', `Selected model: ${modelConfig.name}`);
 
+  if (OPTIONS.transparentBackground && !modelConfig.supportsTransparentBackground) {
+    throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+  }
+  if (OPTIONS.modelKey === 'ming-image-design' && (OPTIONS.startingImage || OPTIONS.styleLora || OPTIONS.negative)) {
+    throw new Error('Ming Image 0.2 Design takes text only, without a negative prompt or LoRA.');
+  }
+
   // Create SDK connection early to fetch dynamic sampler/scheduler options
   let sogni = null;
   if (OPTIONS.interactive) {
@@ -297,10 +310,30 @@ async function main() {
   }
 
   // Apply defaults for non-interactive mode
+  if (OPTIONS.modelKey === 'ming-image-design') {
+    modelConfig.validateSide(OPTIONS.width ?? modelConfig.defaultWidth, modelConfig.minWidth, modelConfig.maxWidth);
+    modelConfig.validateSide(OPTIONS.height ?? modelConfig.defaultHeight, modelConfig.minHeight, modelConfig.maxHeight);
+    const recipe = {
+      steps: modelConfig.defaultSteps,
+      guidance: modelConfig.defaultGuidance,
+      sampler: modelConfig.defaultComfySampler,
+      scheduler: modelConfig.defaultComfyScheduler
+    };
+    for (const [name, value] of Object.entries(recipe)) {
+      if (OPTIONS[name] != null && OPTIONS[name] !== value) {
+        throw new Error(`${modelConfig.name} requires ${name} set to ${value}.`);
+      }
+      OPTIONS[name] = value;
+    }
+  }
   if (!OPTIONS.prompt) OPTIONS.prompt = DEFAULT_PROMPT;
   if (!OPTIONS.width) OPTIONS.width = modelConfig.defaultWidth;
   if (!OPTIONS.height) OPTIONS.height = modelConfig.defaultHeight;
-  if (!OPTIONS.outputFormat) OPTIONS.outputFormat = 'jpg'; // Default to JPG
+  if (!OPTIONS.outputFormat) OPTIONS.outputFormat = OPTIONS.transparentBackground ? 'png' : 'jpg';
+
+  if (modelConfig.maxPixels && OPTIONS.width * OPTIONS.height > modelConfig.maxPixels) {
+    throw new Error(`${modelConfig.name} supports at most ${modelConfig.maxPixels} pixels.`);
+  }
 
   // Apply default negative prompt if model has one and user hasn't specified one
   if (!OPTIONS.negative && modelConfig.defaultNegativePrompt) {
@@ -599,6 +632,7 @@ async function main() {
       numberOfPreviews: OPTIONS.previews,
       disableNSFWFilter: OPTIONS.disableSafeContentFilter,
       outputFormat: OPTIONS.outputFormat,
+      ...(OPTIONS.transparentBackground && { transparentBackground: true }),
       tokenType: tokenType,
       billingMode: OPTIONS.billingMode,
       width: OPTIONS.width,

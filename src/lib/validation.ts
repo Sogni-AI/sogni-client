@@ -297,6 +297,63 @@ export function validateSeedreamOptions(params: ImageProjectParams): void {
   }
 }
 
+export const MING_IMAGE_DESIGN_MODEL_ID = 'ming_image_02_design_int8_convrot';
+export const MING_IMAGE_DESIGN_RECIPE = {
+  steps: 12,
+  guidance: 1,
+  sampler: 'euler',
+  scheduler: 'simple'
+} as const;
+
+export function validateMingImageOptions(params: ImageProjectParams): void {
+  if (params.startingImage || params.contextImages?.length || params.controlNet) {
+    throw new Error('Ming Image 0.2 Design takes text only.');
+  }
+  if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
+    throw new Error('Ming Image 0.2 Design does not support negative prompts or LoRAs.');
+  }
+  if (params.steps !== undefined && params.steps !== MING_IMAGE_DESIGN_RECIPE.steps) {
+    throw new Error('Ming Image 0.2 Design uses exactly 12 steps.');
+  }
+  if (params.guidance !== undefined && params.guidance !== MING_IMAGE_DESIGN_RECIPE.guidance) {
+    throw new Error('Ming Image 0.2 Design uses fixed guidance of 1.');
+  }
+  if (params.sampler !== undefined && params.sampler !== MING_IMAGE_DESIGN_RECIPE.sampler) {
+    throw new Error('Ming Image 0.2 Design requires the euler sampler.');
+  }
+  if (params.scheduler !== undefined && params.scheduler !== MING_IMAGE_DESIGN_RECIPE.scheduler) {
+    throw new Error('Ming Image 0.2 Design requires the simple scheduler.');
+  }
+
+  validateMingImageSize(params);
+}
+
+export function validateMingImageSize({
+  width,
+  height,
+  sizePreset
+}: Pick<ImageProjectParams, 'width' | 'height' | 'sizePreset'>): void {
+  // Named presets come from getSizePresets(). Keep custom 2K sizes disabled
+  // until the Ming launch contract's worker 1.0.297 2K gate passes.
+  if (sizePreset && sizePreset !== 'custom') return;
+  if (width === undefined && height === undefined && sizePreset !== 'custom') return;
+  if (
+    !width ||
+    !height ||
+    width % 16 !== 0 ||
+    height % 16 !== 0 ||
+    width < 512 ||
+    height < 512 ||
+    width > 1536 ||
+    height > 1536 ||
+    width * height > 1024 * 1024
+  ) {
+    throw new Error(
+      'Ming Image 0.2 Design needs both sides aligned to 16, 512 to 1536 pixels each and at most 1,048,576 pixels.'
+    );
+  }
+}
+
 const EXTENDED_IMAGE_SIZE_MODEL_IDS = new Set([
   'z_image_bf16',
   'z_image_turbo_bf16',
@@ -346,8 +403,97 @@ interface ImageSizeValidationOptions {
   propertyName?: string;
 }
 
+/**
+ * MOSS-Image SFT with a Steppe 2x latent upscale. A separate, opt-in model id:
+ * width and height are the DELIVERED size (the base canvas is half of it), and
+ * only the two measured square sizes are offered. Existing MOSS ids are unchanged.
+ */
+export const MOSS_IMAGE_STEPPE_2X_MODEL_ID = 'moss_image_sft_int8_convrot_steppe_2x';
+export const MOSS_IMAGE_STEPPE_2X_SIZES: readonly number[] = [1024, 2048];
+
+export function isMossImageModel(modelId?: string): boolean {
+  return (
+    modelId === 'moss_image_sft_int8_convrot' ||
+    modelId === 'moss_image_sft_dmd8_int8_convrot' ||
+    modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID
+  );
+}
+
+/** Refuse any delivered size other than 1024x1024 or 2048x2048 for the Steppe 2x id. */
+export function validateMossImageSteppe2xSize(width: any, height: any): void {
+  const w = Number(width);
+  const h = Number(height);
+  if (w !== h || !MOSS_IMAGE_STEPPE_2X_SIZES.includes(w)) {
+    throw new Error(
+      `${MOSS_IMAGE_STEPPE_2X_MODEL_ID} delivers 1024x1024 or 2048x2048 (got ${width}x${height})`
+    );
+  }
+}
+
+/**
+ * Kandinsky ImageSR 2.0, an opt-in 1x / 2x / 4x tiled image upscaler (x1 enhances at the original size). A separate
+ * model id: `startingImage` is required, `width` and `height` are the SOURCE
+ * image's pixels (not the output), and `templateVariant` picks the scale (x2
+ * when omitted, for this id only). The server refuses a source past 9 tiles
+ * at x1, 25 at x2 or 121 at x4 and never clamps; this mirrors that rule locally.
+ */
+export const KANDINSKY_IMAGESR2_MODEL_ID = 'kandinsky_imagesr2_int8_convrot';
+export const KANDINSKY_IMAGESR2_VARIANTS = { x1: 1, x2: 2, x4: 4 } as const;
+export type KandinskyImageSr2Variant = keyof typeof KANDINSKY_IMAGESR2_VARIANTS;
+export const KANDINSKY_IMAGESR2_DEFAULT_VARIANT: KandinskyImageSr2Variant = 'x2';
+export const KANDINSKY_IMAGESR2_MAX_TILES: Record<KandinskyImageSr2Variant, number> = {
+  x1: 9,
+  x2: 25,
+  x4: 121
+};
+export const KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE = 64;
+
+/** Tiles along one source axis: 1 + max(0, ceil((L - 1024/f) / (768/f))) with f the scale. */
+export function kandinskyTilesAlongAxis(length: number, scale: number): number {
+  return 1 + Math.max(0, Math.ceil((length - 1024 / scale) / (768 / scale)));
+}
+
+export function kandinskyTileCount(
+  variant: KandinskyImageSr2Variant,
+  width: number,
+  height: number
+): number {
+  const scale = KANDINSKY_IMAGESR2_VARIANTS[variant];
+  return kandinskyTilesAlongAxis(width, scale) * kandinskyTilesAlongAxis(height, scale);
+}
+
+/** Refuse (never clamp) a source this scale will not render. */
+export function validateKandinskyImageSr2Source(
+  variant: KandinskyImageSr2Variant,
+  width: any,
+  height: any
+): void {
+  const w = Number(width);
+  const h = Number(height);
+  if (
+    !Number.isInteger(w) ||
+    !Number.isInteger(h) ||
+    w < KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE ||
+    h < KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE
+  ) {
+    throw new Error(
+      `${KANDINSKY_IMAGESR2_MODEL_ID} needs the source image's width and height in whole pixels, each at least ${KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE} (got ${width}x${height})`
+    );
+  }
+  const tiles = kandinskyTileCount(variant, w, h);
+  const maxTiles = KANDINSKY_IMAGESR2_MAX_TILES[variant];
+  if (tiles > maxTiles) {
+    throw new Error(
+      `${KANDINSKY_IMAGESR2_MODEL_ID} ${variant} accepts sources up to ${maxTiles} tiles (timed up to 2048x2048 at x1, x2 and x4); a ${w}x${h} source is ${tiles} tiles. Resize the source and try again`
+    );
+  }
+}
+
 function getCustomImageSizeBounds(modelId?: string): { min: number; max: number } {
-  if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || '')) {
+  if (modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+    return { min: KANDINSKY_IMAGESR2_MIN_SOURCE_EDGE, max: Number.MAX_SAFE_INTEGER };
+  }
+  if (isMossImageModel(modelId)) {
     return { min: 512, max: 2048 };
   }
   if (modelId === 'rtx_vsr_pro') {
@@ -455,6 +601,7 @@ export function validateTeacacheThreshold(value?: number): number | undefined {
 }
 
 export function isComfyModel(modelId: string): boolean {
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return true;
   const COMFY_PREFIXES = [
     'z_image_',
     'dark_beast_z_image_',
@@ -485,8 +632,8 @@ export function isComfyModel(modelId: string): boolean {
  * - Default: 3 images
  */
 export function getMaxContextImages(modelId: string): number {
-  if (['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(modelId || ''))
-    return 0;
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return 0;
+  if (isMossImageModel(modelId)) return 0;
   if (isGptImageModel(modelId)) {
     return 16;
   }

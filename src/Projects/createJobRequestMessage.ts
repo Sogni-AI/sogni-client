@@ -18,6 +18,17 @@ import {
 import {
   validateNumber,
   validateCustomImageSize,
+  isMossImageModel,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID,
+  validateMossImageSteppe2xSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  validateKandinskyImageSr2Source,
+  type KandinskyImageSr2Variant,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
+  validateMingImageOptions,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -207,8 +218,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message:
-        'External reference URLs are supported only by Seedance and Wan 3 models.'
+      message: 'External reference URLs are supported only by Seedance and Wan 3 models.'
     });
   }
 
@@ -302,7 +312,10 @@ export function validateSeedanceDraftFields(params: {
   }
   if (seedanceDraft !== true && seedanceDraftJobId === undefined) return;
   const draftModel = String(params.modelId ?? params.model ?? '');
-  if (!isSeedance25Model(draftModel) || ['seedance-2-5-flash', 'seedance-2-5-flash-uncensored'].includes(draftModel)) {
+  if (
+    !isSeedance25Model(draftModel) ||
+    ['seedance-2-5-flash', 'seedance-2-5-flash-uncensored'].includes(draftModel)
+  ) {
     seedanceDraftError('Seedance draft mode is supported only by Seedance 2.5.');
   }
   if (seedanceDraft === true && seedanceDraftJobId !== undefined) {
@@ -1408,10 +1421,7 @@ function applyImageParams(
   params: ImageProjectParams,
   options: ImageModelOptions
 ) {
-  if (
-    ['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId) &&
-    (params.startingImage || params.contextImages?.length)
-  ) {
+  if (isMossImageModel(params.modelId) && (params.startingImage || params.contextImages?.length)) {
     throw new Error(
       'MOSS-Image SFT generates from text and does not accept guide or reference images.'
     );
@@ -1424,9 +1434,7 @@ function applyImageParams(
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY'] as const) {
     const value = params[name];
     if (value === undefined) continue;
-    if (
-      !['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId)
-    ) {
+    if (!isMossImageModel(params.modelId) || params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID) {
       throw new Error(`${name} is only supported by MOSS-Image`);
     }
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
@@ -1441,8 +1449,17 @@ function applyImageParams(
   // sogni-socket normalizes values for both ComfyUI and Forge workers.
   if (isComfyModel(params.modelId)) {
     // ComfyUI models use comfySampler/comfyScheduler fields
-    keyFrame.comfySampler = validateSampler(params.sampler, options);
-    keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+      validateMingImageOptions(params);
+      keyFrame.steps = MING_IMAGE_DESIGN_RECIPE.steps;
+      keyFrame.guidanceScale = MING_IMAGE_DESIGN_RECIPE.guidance;
+      keyFrame.comfySampler = MING_IMAGE_DESIGN_RECIPE.sampler;
+      keyFrame.comfyScheduler = MING_IMAGE_DESIGN_RECIPE.scheduler;
+      delete keyFrame.negativePrompt;
+    } else {
+      keyFrame.comfySampler = validateSampler(params.sampler, options);
+      keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    }
     keyFrame.vae = validateVae(params.vae, options);
   } else {
     // Legacy Forge models use scheduler/timeStepSpacing fields
@@ -1527,11 +1544,35 @@ function applyImageParams(
   // default: a worker resolves only the variants its own manifest declares, so
   // an unset field lets each worker run its own shipped default, while naming
   // one pins the graph for callers that need the other path.
-  if (params.templateVariant !== undefined) {
+  if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+    // Kandinsky ImageSR 2.0: x2 unless x1 or x4 is named (this id only).
+    if (!params.startingImage) {
+      throw new Error(`${KANDINSKY_IMAGESR2_MODEL_ID} requires startingImage`);
+    }
+    const variant = params.templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+    if (
+      typeof variant !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)
+    ) {
+      throw new Error(
+        `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+      );
+    }
+    keyFrame.templateVariant = variant;
+    // Size is checked only when the caller states the source size; the server
+    // requires it either way and refuses a missing size itself.
+    if (params.width !== undefined && params.height !== undefined) {
+      validateKandinskyImageSr2Source(
+        variant as KandinskyImageSr2Variant,
+        params.width,
+        params.height
+      );
+    }
+  } else if (params.templateVariant !== undefined) {
     if (params.modelId !== PIXAL3D_WORKFLOW_ID) {
       throw new Error(`templateVariant is only supported by ${PIXAL3D_WORKFLOW_ID}`);
     }
-    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant)) {
+    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant as Pixal3dTemplateVariant)) {
       throw new Error(`templateVariant must be one of: ${PIXAL3D_TEMPLATE_VARIANTS.join(', ')}`);
     }
     keyFrame.templateVariant = params.templateVariant;
@@ -1582,6 +1623,9 @@ function applyImageParams(
       modelId: params.modelId,
       propertyName: 'Height'
     });
+  }
+  if (params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID && keyFrame.width !== undefined) {
+    validateMossImageSteppe2xSize(keyFrame.width, keyFrame.height);
   }
   validateGptImageOptions(params);
   for (const field of [
@@ -2275,6 +2319,9 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     jobRequest.network = params.network;
   }
   if (params.retainFailureMessage === true) jobRequest.retainFailureMessage = true;
+  if (isImageParams(params) && params.transparentBackground === true) {
+    jobRequest.transparentBackground = true;
+  }
   if (params.priorityMode !== undefined) {
     if (typeof params.priorityMode !== 'boolean')
       throw new Error('Priority mode must be true or false.');

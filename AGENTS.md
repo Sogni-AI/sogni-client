@@ -240,6 +240,8 @@ The SDK supports two families of video models with **fundamentally different FPS
 
 ### Video Upscaling (FlashVSR)
 
+**Kandinsky ImageSR 2.0** (`KANDINSKY_IMAGESR2_MODEL_ID`, `kandinsky_imagesr2_int8_convrot`) is an opt-in 1x/2x/4x image upscaler: `startingImage` required, `width`/`height` are the SOURCE size (the SDK refuses past 9 tiles at x1, 25 at x2 or 121 at x4, at least 64 px each side, when both are given; timed up to 2048x2048 at x1, x2 and x4), `templateVariant` `x1` (original size), `x2` (default for this id only) or `x4`. Other models refuse `templateVariant` except Pixal3D.
+
 **FlashVSR v1.1** (`FLASHVSR_VIDEO_UPSCALE_MODEL_ID`, `flashvsr_v1.1_tiny_long_bf16`) is a standalone, promptless upscale job, not a generation model:
 - Exactly one `referenceVideo`, `numberOfMedia: 1`, empty prompt; the SDK fixes steps to 1 and seed to 0 and rejects generation controls.
 - Output short edge is `upscaleResolution` (1080 or 1440); the aspect ratio, every frame, the exact (possibly fractional) fps, and the original audio are preserved.
@@ -319,12 +321,20 @@ not. Judge by whether the client contract moved.
 
 ### Generate an Image
 
+Ming Image 0.2 Design uses `ming_image_02_design_int8_convrot` (selector
+`ming-image-design`). Use a text prompt, 12 steps and the 1 MP presets.
+For transparent PNG or WebP cutouts, set `transparentBackground: true` and send
+the artist's prompt verbatim. The server supplies the alpha prefix.
+
 MOSS-Image SFT uses `moss_image_sft_int8_convrot` (hosted `moss-image`),
 50 steps, guidance 3, Euler / `sgm_uniform`, 512–2048 px aligned to 16.
 It is text-to-image only; no guide or context images. Preserve JSON layout prompts.
 The fast preset is `moss_image_sft_dmd8_int8_convrot` (hosted `moss-image-8step`):
 exactly 8 steps and guidance 1, with the same sampler/scheduler and bounds.
 Both support compatible Personal LoRAs; the fast preset applies them after DMD.
+Opt-in `moss_image_sft_int8_convrot_steppe_2x` (`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) renders
+the SFT recipe at half size and upscales 2x with Steppe: `width`/`height` are the DELIVERED
+size, only 1024x1024 or 2048x2048 (the SDK refuses others), same LoRAs, no rope scales.
 
 ```javascript
 const project = await sogni.projects.create({

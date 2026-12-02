@@ -447,7 +447,9 @@ sogni.apiClient.on('disconnected', ({ code, reason }) => {
 ================================================================================ 4. IMAGE GENERATION
 ================================================================================
 
-MOSS-Image SFT uses modelId `moss_image_sft_int8_convrot` (hosted selector `moss-image`). It generates from English/Chinese text or one complete literal JSON layout; it does not accept a starting image, guide image, or context image. Use 1024x1024, 50 steps, guidance 3, Euler and sgm_uniform as the author recipe. Supported dimensions are 512-2048 per edge, aligned to 16 pixels. Preserve layout JSON verbatim, including vertical bars in text. numberOfVariations changes seeds; use separate calls for different layouts instead of Dynamic Prompt choices inside JSON. Both MOSS presets accept optional mossRopeScaleX and mossRopeScaleY (0–100, neutral 1) to adjust spatial composition while preserving output dimensions. Omitted or neutral values preserve existing behavior.
+Ming Image 0.2 Design uses modelId `ming_image_02_design_int8_convrot` (selector `ming-image-design`). This open-weight model renders English design typography and product shots from text. Use the default 1024×1024 or an aspect preset from getSizePresets(network, modelId). Sizes are aligned to 16 and capped at 1,048,576 pixels. Sampling is fixed at 12 steps, Euler/simple, guidance 1. Omit negative prompts, LoRAs and image inputs. For a cutout with real alpha, set transparentBackground: true and use PNG (default) or WebP. Send the original artist prompt so the server can add the alpha prefix. Ordinary output is opaque and can also be JPG. Proofread accented Latin and Chinese characters. Glass may render opaque and curly hair may retain a fringe.
+
+MOSS-Image SFT uses modelId `moss_image_sft_int8_convrot` (hosted selector `moss-image`). It generates from English/Chinese text or one complete literal JSON layout; it does not accept a starting image, guide image, or context image. Use 1024x1024, 50 steps, guidance 3, Euler and sgm_uniform as the author recipe. Supported dimensions are 512-2048 per edge, aligned to 16 pixels. Preserve layout JSON verbatim, including vertical bars in text. numberOfVariations changes seeds; use separate calls for different layouts instead of Dynamic Prompt choices inside JSON. Both MOSS presets accept optional mossRopeScaleX and mossRopeScaleY (0–100, neutral 1) to adjust spatial composition while preserving output dimensions. Omitted or neutral values preserve existing behavior. Opt-in modelId moss_image_sft_int8_convrot_steppe_2x (MOSS_IMAGE_STEPPE_2X_MODEL_ID) renders the SFT recipe at half size and upscales 2x with Steppe: width and height are the delivered size, only 1024x1024 or 2048x2048; same LoRAs; no rope scales; use it only when sogni.projects.waitForModels() lists it.
 
 BASIC IMAGE GENERATION:
 
@@ -683,6 +685,8 @@ transforms, in-image text edits, multi-person changes, combining up to 3
 references — use a qwen_image_edit_2511 variant. A higher-step general-purpose
 editor does not beat the identity model at a likeness task; it reinterprets the
 subject instead of preserving it.
+
+IMAGE UPSCALE (KANDINSKY IMAGESR 2.0): opt-in modelId kandinsky_imagesr2_int8_convrot (KANDINSKY_IMAGESR2_MODEL_ID). startingImage required, no prompt. width and height are the SOURCE image's pixels (min 64 per edge; at most 9 tiles at x1, 25 at x2 or 121 at x4, timed up to 2048x2048 at x1, x2 and x4; sources past the tile rule are refused, never clamped). templateVariant is 'x2' (default when omitted, this id only) 'x1' (enhance at the original size) or 'x4'. The quote is the Socket's; offer it only when sogni.projects.waitForModels() lists it.
 
 IMAGE TO 3D (PIXAL3D): reconstructs one object as a textured GLB; the job's
 type is 'model' and resultUrl is the GLB. No prompt: BiRefNet isolates the

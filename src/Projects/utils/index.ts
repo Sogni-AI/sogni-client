@@ -1,3 +1,4 @@
+import { KANDINSKY_IMAGESR2_MODEL_ID } from '../../lib/validation.js';
 import {
   AssetRequirement,
   EnhancementStrength,
@@ -320,7 +321,11 @@ export function isSegmentationModel(modelId: string): boolean {
  * generating from a prompt alone.
  */
 export function requiresStartingImage(modelId: string): boolean {
-  return isSegmentationModel(modelId) || isModelArtifactModel(modelId);
+  return (
+    modelId === KANDINSKY_IMAGESR2_MODEL_ID ||
+    isSegmentationModel(modelId) ||
+    isModelArtifactModel(modelId)
+  );
 }
 
 /**

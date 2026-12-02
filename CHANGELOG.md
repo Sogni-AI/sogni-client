@@ -1,3 +1,25 @@
+# [5.93.0](https://github.com/Sogni-AI/sogni-client/compare/v5.92.0...v5.93.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **chat:** refuse direct Ming image inputs and off-grid canvases ([3b12462](https://github.com/Sogni-AI/sogni-client/commit/3b12462a07f7aa794a40b90a9926e3bc140b8b94))
+* **docs:** type-check the Kandinsky upscale example ([f88fa6e](https://github.com/Sogni-AI/sogni-client/commit/f88fa6e4524a27e218f54360fccd84c30e9d3924))
+* **examples:** quote the fixed Ming image recipe ([839831d](https://github.com/Sogni-AI/sogni-client/commit/839831df60391ad765698106511484c460c83f5f))
+* **ming:** match the socket's 512 to 1536 pixel side limits ([3745c56](https://github.com/Sogni-AI/sogni-client/commit/3745c560c32faec6dabe9106acb594cd2fb26130))
+* **projects:** enhance Kandinsky results at their delivered size ([2b71342](https://github.com/Sogni-AI/sogni-client/commit/2b71342ea2b2772abf69a81030ea9cb3abba5685))
+* **projects:** keep Ming and Steppe opt-in and send Ming's fixed recipe ([32fd54f](https://github.com/Sogni-AI/sogni-client/commit/32fd54f6a04264eaa52fe997840f139ba3b207cc))
+* **projects:** preserve Pixal3D estimate compatibility ([e0bbf59](https://github.com/Sogni-AI/sogni-client/commit/e0bbf594e205e79fc2c75b1a89c955a268ca8665))
+* **projects:** quote Ming at the recipe and canvas it submits ([4a0b13d](https://github.com/Sogni-AI/sogni-client/commit/4a0b13d49d726c245887337aa164091f6cdb4628))
+* **types:** accept inferred string variants in image estimates ([c1b8358](https://github.com/Sogni-AI/sogni-client/commit/c1b835878dce7140ed7c310cbc2f489a3d2705db))
+
+
+### Features
+
+* **image:** support Kandinsky INT8 image enhancement ([222fb63](https://github.com/Sogni-AI/sogni-client/commit/222fb633295c0921b63e4e9a47310565d40fd871))
+* **image:** support MOSS Steppe generation ([acd017a](https://github.com/Sogni-AI/sogni-client/commit/acd017a475c7134fc7837b7e3f3bd2154afd4913))
+* **projects:** support opt-in Ming design image requests ([c3429eb](https://github.com/Sogni-AI/sogni-client/commit/c3429eb1b38e46c0b38a4ba6cfb5d41ab0a058fa))
+
 # [5.92.0](https://github.com/Sogni-AI/sogni-client/compare/v5.91.2...v5.92.0) (2026-12-01)
 
 

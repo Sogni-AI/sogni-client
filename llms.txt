@@ -190,10 +190,18 @@ Keep `appSource` as the stable product/integration ID. Agent wrappers may additi
 
 ## 2. Image Generation
 
+Ming Image 0.2 Design (`ming_image_02_design_int8_convrot`, selector `ming-image-design`)
+uses 12 fixed steps at up to 1,048,576 pixels. Set `transparentBackground: true`
+for transparent PNG or WebP cutouts. Send the original text prompt without image inputs.
+Proofread accented Latin and Chinese text. Glass can render opaque and curly hair may retain a fringe.
+
 MOSS-Image SFT: `modelId: 'moss_image_sft_int8_convrot'` (hosted `moss-image`),
 1024×1024, 50 steps, guidance 3, Euler / `sgm_uniform`; 512–2048 px per edge,
 multiples of 16. It accepts captions, tags or experimental JSON layouts and no
 guide/reference images. Keep JSON layouts literal, including quoted text and boxes.
+Opt-in 2x: `modelId: 'moss_image_sft_int8_convrot_steppe_2x'` (`MOSS_IMAGE_STEPPE_2X_MODEL_ID`);
+width/height are the delivered size, 1024×1024 or 2048×2048 only; same LoRAs, no rope scales.
+Use it only when listed by `sogni.projects.waitForModels()`.
 
 ### Basic Parameters
 
@@ -308,6 +316,10 @@ A higher-step general-purpose editor does not beat the identity model at a
 likeness task — it reinterprets the subject instead of preserving it. When an
 edit both preserves a likeness and needs general-purpose work, run the identity
 model first, then edit its output.
+
+### Image upscale (Kandinsky ImageSR 2.0)
+
+Opt-in `modelId: KANDINSKY_IMAGESR2_MODEL_ID` (`kandinsky_imagesr2_int8_convrot`). `startingImage` required, no prompt. `width`/`height` are the SOURCE image's pixels (min 64 per edge; at most 9 tiles at x1, 25 at x2 or 121 at x4, timed up to 2048x2048 at x1, x2 and x4; past the tile rule it is refused, not clamped); `templateVariant` `'x2'` (default when omitted, this id only) `'x1'` (enhance at the original size) or `'x4'`. The quote is the Socket's. Use it only when listed by `sogni.projects.waitForModels()`.
 
 ### Image to 3D (Pixal3D)
 

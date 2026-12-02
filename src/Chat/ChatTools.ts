@@ -2,7 +2,14 @@ import type ProjectsApi from '../Projects/index.js';
 import type { AuthManager } from '../lib/AuthManager/index.js';
 import { captureRequestSession } from '../lib/requestSession.js';
 import type { AvailableModel } from '../Projects/types/index.js';
-import { getMaxContextImages, isSeedreamModel } from '../lib/validation.js';
+import {
+  getMaxContextImages,
+  isSeedreamModel,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID,
+  validateMingImageSize
+} from '../lib/validation.js';
 import {
   getMinimaxH3FramesForAudioDuration,
   isMinimaxH3AudioGuideModel
@@ -141,14 +148,19 @@ function normalizeImageOutputFormat(value: unknown): string | undefined {
 }
 
 /**
- * Image tools use a Seedream model only when the caller selects it by name.
+ * Seedream, Ming and Steppe require a named request. Kandinsky needs an upscale workflow.
  */
 function imageModelFilter(
   requestedModel: string | undefined,
   filter?: (modelId: string) => boolean
 ): (modelId: string) => boolean {
   return (modelId) =>
-    (!filter || filter(modelId)) && (modelId === requestedModel || !isSeedreamModel(modelId));
+    (!filter || filter(modelId)) &&
+    modelId !== KANDINSKY_IMAGESR2_MODEL_ID &&
+    (modelId === requestedModel ||
+      (modelId !== MING_IMAGE_DESIGN_MODEL_ID &&
+        modelId !== MOSS_IMAGE_STEPPE_2X_MODEL_ID &&
+        !isSeedreamModel(modelId)));
 }
 
 function applyHostedImageOptions(
@@ -166,6 +178,47 @@ function applyHostedImageOptions(
 
   const outputFormat = normalizeImageOutputFormat(args.output_format ?? args.outputFormat);
   if (outputFormat) projectParams.outputFormat = outputFormat;
+}
+
+/**
+ * Ming Image 0.2 Design is text to image only and refuses canvases off its grid. This tool path
+ * would otherwise drop image inputs and a lone or exact-pixel size and submit a different job,
+ * so refuse them with the SDK's own errors. The argument names are the ones the hosted
+ * generate_image validator in sogni-intelligence-client refuses for Ming. A zero index selects
+ * the first result; an empty list supplies no images.
+ */
+function validateMingImageToolInputs(args: Record<string, unknown>): void {
+  const imageInputs = [
+    args.sourceImageIndex,
+    args.sourceImageIndices,
+    args.sourceImageUrl,
+    args.source_image_url,
+    args.startingImage,
+    args.starting_image_strength,
+    args.referenceImageIndex,
+    args.referenceImageIndices,
+    args.referenceImage,
+    args.referenceImages,
+    args.referenceImageUrl,
+    args.referenceImageUrls,
+    args.reference_image_url,
+    args.reference_image_urls,
+    args.contextImages,
+    args.contextImageIndices,
+    args.contextImageUrls,
+    args.controlNet,
+    args.mask_image_url,
+    args.markup_image_url
+  ];
+  if (imageInputs.some((input) => (Array.isArray(input) ? input.length > 0 : input != null))) {
+    throw new Error('Ming Image 0.2 Design takes text only.');
+  }
+  validateMingImageSize({ width: asFiniteNumber(args.width), height: asFiniteNumber(args.height) });
+  // aspectRatio also accepts exact pixel dimensions. Validate these independently of width/height.
+  const pixels = getStringArg(args.aspectRatio)?.match(
+    /^([+-]?\d+(?:\.\d+)?)\s*[xX×]\s*([+-]?\d+(?:\.\d+)?)$/
+  );
+  if (pixels) validateMingImageSize({ width: Number(pixels[1]), height: Number(pixels[2]) });
 }
 
 class ChatToolsApi {
@@ -478,6 +531,7 @@ class ChatToolsApi {
       requestedModel,
       filter: imageModelFilter(requestedModel)
     });
+    if (modelId === MING_IMAGE_DESIGN_MODEL_ID) validateMingImageToolInputs(args);
     // Seedream takes no negative prompt, seed or steps.
     const takesSampling = !isSeedreamModel(modelId);
 
@@ -496,6 +550,12 @@ class ChatToolsApi {
     }
     if (takesSampling && args.steps !== undefined) projectParams.steps = args.steps;
     if (takesSampling && args.seed !== undefined) projectParams.seed = args.seed;
+    if (args.transparentBackground === true) {
+      if (modelId !== MING_IMAGE_DESIGN_MODEL_ID) {
+        throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+      }
+      projectParams.transparentBackground = true;
+    }
     applyHostedImageOptions(projectParams, args);
     if (options?.tokenType) projectParams.tokenType = options.tokenType;
     if (options?.network) projectParams.network = options.network;

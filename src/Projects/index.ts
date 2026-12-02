@@ -122,7 +122,15 @@ import {
   getMaxContextImages,
   validateSampler,
   isGptImageModel,
-  resolveGptImageGifSize
+  resolveGptImageGifSize,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
+  validateMingImageSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  type KandinskyImageSr2Variant,
+  validateKandinskyImageSr2Source
 } from '../lib/validation.js';
 import ModelTiersRaw, {
   isAudioTier,
@@ -3858,9 +3866,27 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     seedreamLayerMaxImages,
     billingMode,
     priorityMode,
-    includeMonthlyFairUse
+    includeMonthlyFairUse,
+    templateVariant
   }: EstimateRequest): Promise<CostEstimation> {
     let apiVersion = 2;
+    // Ming Image 0.2 Design always runs its fixed recipe, so quote that recipe whatever was
+    // passed, and refuse a canvas creation would refuse before anything is requested.
+    const isMing = model === MING_IMAGE_DESIGN_MODEL_ID;
+    if (isMing) {
+      validateMingImageSize({ width, height, sizePreset });
+      stepCount = MING_IMAGE_DESIGN_RECIPE.steps;
+    }
+    if (model === KANDINSKY_IMAGESR2_MODEL_ID) {
+      const variant = templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+      if (!Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)) {
+        throw new Error(
+          `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+        );
+      }
+      if (width && height)
+        validateKandinskyImageSr2Source(variant as KandinskyImageSr2Variant, width, height);
+    }
     const modelOptions = await this.getModelOptions(model);
     if (outputFormat === 'gif' && (!sizePreset || sizePreset === 'custom' || width || height)) {
       const size = resolveGptImageGifSize(width, height, gptImageFrameCount);
@@ -3890,7 +3916,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     } else {
       pathParams.push(0, 0);
     }
-    if (sampler || contextImages !== undefined) {
+    if (isMing) {
+      apiVersion = 3;
+      pathParams.push(
+        MING_IMAGE_DESIGN_RECIPE.guidance,
+        MING_IMAGE_DESIGN_RECIPE.sampler,
+        contextImages || 0
+      );
+    } else if (sampler || contextImages !== undefined) {
       apiVersion = 3;
       pathParams.push(guidance || 0);
       pathParams.push(sampler ? validateSampler(sampler, modelOptions)! : '_');
@@ -3904,6 +3937,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       queryParams.set('gptImageFrameDurationMs', String(gptImageFrameDurationMs));
     if (gptImageComplexity !== undefined) queryParams.set('gptImageComplexity', gptImageComplexity);
     if (outputFormat) queryParams.set('outputFormat', outputFormat);
+    if (model === KANDINSKY_IMAGESR2_MODEL_ID && templateVariant)
+      queryParams.set('templateVariant', templateVariant);
     if (seedreamLayerDecomposition) queryParams.set('seedreamLayerDecomposition', 'true');
     if (seedreamLayerSize) queryParams.set('seedreamLayerSize', seedreamLayerSize);
     if (seedreamLayerMaxImages !== undefined)
