@@ -1705,6 +1705,8 @@ export interface VideoEstimateRequest {
 }
 
 export interface AudioEstimateRequest {
+  /** Billable character count for one speech take. Use countSeedTtsCharacters for Seed TTS 3.0. */
+  characters?: number;
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
   /** Include Priority mode's 1.5× usage in the daily-capacity estimate. */

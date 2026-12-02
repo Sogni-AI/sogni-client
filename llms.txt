@@ -1156,6 +1156,8 @@ console.log(cost.sogni, cost.usd);
 ```
 
 Use `estimateVideoCost()` for video jobs and `estimateAudioCost()` for audio jobs.
+For Seed TTS 3.0, pass `characters: countSeedTtsCharacters(script)` to `estimateAudioCost()`.
+Import the helper from `@sogni-ai/sogni-client` and give it the exact `positivePrompt` for one take.
 For reference-to-video estimates, supply `referenceImageCount`, `referenceVideoCount`,
 and `referenceVideoDurationSeconds` for the assets the job will actually submit.
 MiniMax H3 keyframe pricing: the first two keyframes are included; each extra keyframe adds output time at the job's per-second rate, 0.75 s on FastH3 and 0.3 s on every other tier, FastH3 Reference included (an 8 s FastH3 clip with 8 keyframes: 32 + 18 = 50 Spark). Pass `keyframeCount` (or the job's `keyframes`) to `estimateVideoCost` to quote it.

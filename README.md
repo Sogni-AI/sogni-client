@@ -1662,10 +1662,24 @@ const [upscaledUrl] = await project.waitForCompletion(); // MP4 with the origina
 On the Fast network, use an audio project with a literal script of up to 10,000 Unicode characters. Put acting notes in `instruct`. Inline cues such as `[whispering]` belong at the point in the script where the performance changes.
 
 ```javascript
+import { countSeedTtsCharacters } from '@sogni-ai/sogni-client';
+
+const script = 'Wait. Is the cat flying this thing? Look at his little headset. Keep that shot.';
+const quote = await client.projects.estimateAudioCost({
+  model: 'seed-tts-3-0',
+  characters: countSeedTtsCharacters(script),
+  duration: 1,
+  steps: 1,
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  network: 'fast',
+});
+console.log(quote.spark);
+
 const project = await client.projects.create({
   type: 'audio',
   modelId: 'seed-tts-3-0',
-  positivePrompt: 'Wait. Is the cat flying this thing? Look at his little headset. Keep that shot.',
+  positivePrompt: script,
   speaker: 'multi_male_michael_v3_uranus_bigtts',
   language: 'en',
   instruct: 'Ask your friend about the cat. End the scene with a short, decisive call.',
@@ -1677,7 +1691,9 @@ const project = await client.projects.create({
 const [audioUrl] = await project.waitForCompletion();
 ```
 
-Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` on the Sogni API for supported voice IDs, available previews and language codes. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Both MP3 and WAV use 24 kHz audio. Each take is priced by the character count of the script.
+Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` on the Sogni API for supported voice IDs, available previews and language codes. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Both MP3 and WAV use 24 kHz audio.
+
+For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
 
 ## LLM Text Generation & Tool Calling
 

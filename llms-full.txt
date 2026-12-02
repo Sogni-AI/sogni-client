@@ -2692,6 +2692,27 @@ console.log(cost.spark); // Cost in Spark tokens
 console.log(cost.usd); // Cost in USD
 ```
 
+ESTIMATE A SEED TTS 3.0 SCRIPT
+
+```javascript
+import { countSeedTtsCharacters } from '@sogni-ai/sogni-client';
+
+const script = '[whispering] 你好!';
+const quote = await sogni.projects.estimateAudioCost({
+  network: 'fast',
+  tokenType: 'spark',
+  model: 'seed-tts-3-0',
+  characters: countSeedTtsCharacters(script),
+  duration: 1,
+  steps: 1,
+  numberOfMedia: 1
+});
+```
+
+Use the literal script passed to the project's `positivePrompt`. Each Han character counts as two
+billable units and every other Unicode code point counts as one. This includes inline tags and
+whitespace. Supply the count for one take even when requesting multiple takes via `numberOfMedia`.
+
 ESTIMATE VIDEO COST:
 
 ```javascript

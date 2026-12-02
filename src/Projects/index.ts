@@ -4090,6 +4090,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    *   - duration: Duration of the audio in seconds.
    *   - steps: Number of inference steps.
    *   - numberOfMedia: Number of audio tracks to generate.
+   *   - characters: Billable characters per speech take. Omit to quote the model's default length.
    * @return {Promise<CostEstimation>} Returns an object containing the estimated costs in different units.
    */
   async estimateAudioCost(params: AudioEstimateRequest): Promise<CostEstimation> {
@@ -4102,6 +4103,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     ];
     const path = pathParams.map((p) => encodeURIComponent(p)).join('/');
     const query = new URLSearchParams();
+    const { characters } = params;
+    if (characters !== undefined && Number.isSafeInteger(characters) && characters > 0) {
+      query.set('characters', String(characters));
+    }
     // Unpinned, the job renders on the connection's network, so quote that one.
     const network = params.network ?? this._currentNetworkType;
     if (network) query.set('network', network);

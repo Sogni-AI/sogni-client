@@ -8,6 +8,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const ProjectsApi = require('../dist/Projects/index.js').default;
+const { countSeedTtsCharacters } = require('../dist/index.js');
 
 class SocketStub extends EventEmitter {
   constructor() {
@@ -251,6 +252,30 @@ async function main() {
     client.socket.paths.at(-1),
     '/api/v1/job-audio/estimate/spark/audio-model/30/8/1?network=fast'
   );
+  const script = '漢字𠀀AΩ， 🚀\r\n[chuckles]';
+  assert.equal(Array.from(script).length, 20);
+  assert.equal(countSeedTtsCharacters(script), 23);
+  assert.equal(countSeedTtsCharacters(' A '), 3);
+  assert.equal(countSeedTtsCharacters(''), 0);
+  const speechQuote = {
+    tokenType: 'spark',
+    model: 'seed-tts-3-0',
+    duration: 1,
+    steps: 1,
+    numberOfMedia: 2
+  };
+  await projects.estimateAudioCost({ ...speechQuote, characters: countSeedTtsCharacters(script) });
+  assert.equal(query().get('characters'), '23', 'quote one script for each requested take');
+  assert.equal(query().get('network'), 'fast');
+  await projects.estimateAudioCost({
+    ...speechQuote,
+    characters: countSeedTtsCharacters('漢'.repeat(10_000))
+  });
+  assert.equal(query().get('characters'), '20000', '10,000 Han characters use 20,000 units');
+  for (const characters of [undefined, 0, -1, 0.5, NaN, Infinity]) {
+    await projects.estimateAudioCost({ ...speechQuote, characters });
+    assert.equal(query().has('characters'), false);
+  }
   const shareSocket = client.socket.get.bind(client.socket);
   client.socket.get = async (path) => ({
     ...(await shareSocket(path)),
