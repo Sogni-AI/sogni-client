@@ -1,14 +1,32 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
 const { KANDINSKY_IMAGESR2_MODEL_ID } = require('../dist/index.js');
 const { kandinskyTileCount } = require('../dist/lib/validation.js');
 
-execFileSync(process.execPath, [
-  require.resolve('typescript/bin/tsc'), '--strict', '--noEmit', '--skipLibCheck',
-  '--module', 'NodeNext', '--target', 'ES2022', path.join(__dirname, 'fixtures/estimate-template-variant.ts')
-], { stdio: 'inherit' });
+// Compile the published example itself so edits to its request are type-checked in CI.
+const readme = readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+const section = readme.split('### Image upscale (Kandinsky ImageSR 2.0)')[1].split('\n### ')[0];
+const example = section.match(/```javascript\n([\s\S]*?)\n```/)[1];
+const fixtures = path.join(__dirname, 'fixtures');
+const temp = mkdtempSync(path.join(fixtures, 'kandinsky-'));
+try {
+  const exampleFile = path.join(temp, 'example.mts');
+  writeFileSync(exampleFile, [
+    "import type { SogniClient } from '@sogni-ai/sogni-client';",
+    'declare const sogni: SogniClient, sourceImageBuffer: Buffer;',
+    example
+  ].join('\n'));
+  execFileSync(process.execPath, [
+    require.resolve('typescript/bin/tsc'), '--strict', '--noEmit', '--skipLibCheck',
+    '--module', 'NodeNext', '--target', 'ES2022',
+    path.join(fixtures, 'estimate-template-variant.ts'), exampleFile
+  ], { stdio: 'inherit' });
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
 
 // Kandinsky ImageSR 2.0: opt-in id, x2 default, startingImage required, source size refused (never clamped).
 const id = 'kandinsky_imagesr2_int8_convrot';

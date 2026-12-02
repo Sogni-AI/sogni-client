@@ -2165,6 +2165,7 @@ import { KANDINSKY_IMAGESR2_MODEL_ID } from '@sogni-ai/sogni-client';
 const project = await sogni.projects.create({
   type: 'image',
   modelId: KANDINSKY_IMAGESR2_MODEL_ID,
+  positivePrompt: '', // no prompt; the field is required on image projects
   startingImage: sourceImageBuffer,
   width: 1024, // source width
   height: 768, // source height
