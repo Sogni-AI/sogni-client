@@ -220,6 +220,8 @@ export interface BaseProjectParams {
    * If not specified, the Sogni token will be used.
    */
   tokenType?: TokenType;
+  /** Refuse the request if the project would exceed this Spark amount or use another currency. */
+  maxProjectSpark?: string;
   /**
    * Select how eligible jobs should be billed.
    * - auto: use Unlimited subscription coverage when available, otherwise use tokens.
@@ -1610,6 +1612,8 @@ export type MediaUrlParams = {
 export interface EstimateRequest {
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
+  /** Request this account’s payable project price for the chosen settings and billing mode. */
+  includeAccountPrice?: boolean;
   /** Include Priority mode's 1.5× usage in the daily-capacity estimate. */
   priorityMode?: boolean;
   /**
@@ -1729,6 +1733,8 @@ export interface EstimateRequest {
 export interface VideoEstimateRequest {
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
+  /** Request this account’s payable project price for the chosen settings and billing mode. */
+  includeAccountPrice?: boolean;
   /** Include Priority mode's 1.5× usage in the daily-capacity estimate. */
   priorityMode?: boolean;
   /** Video upscale source geometry for an estimate. The server verifies the uploaded file at admission. */
@@ -1814,8 +1820,12 @@ export interface VideoEstimateRequest {
 }
 
 export interface AudioEstimateRequest {
+  /** Script length for speech tiers priced per character. */
+  characters?: number;
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
+  /** Request this account’s payable project price for the chosen settings and billing mode. */
+  includeAccountPrice?: boolean;
   /** Include Priority mode's 1.5× usage in the daily-capacity estimate. */
   priorityMode?: boolean;
   tokenType: TokenType;
@@ -1838,9 +1848,24 @@ export interface AudioEstimateRequest {
 }
 
 /**
+ * The signed-in account's payable project total, returned only when the estimate
+ * request sets includeAccountPrice. Amounts are exact decimal strings.
+ */
+export interface AccountProjectPrice {
+  token: string;
+  usd: string;
+  spark: string;
+  sogni: string;
+  discountBps: number;
+  billingMethod?: 'premium_spark' | 'subscription' | 'spark' | 'sogni';
+}
+
+/**
  * Represents estimation of project cost in different currency formats
  */
 export interface CostEstimation {
+  /** Personal project total in the settlement currency. For a Spark or plan-covered project, pass spark as maxProjectSpark on submission. SOGNI payments use their own currency. */
+  accountPrice?: AccountProjectPrice;
   /** Cost in selected token type */
   token: string;
   /** Cost in USD */
