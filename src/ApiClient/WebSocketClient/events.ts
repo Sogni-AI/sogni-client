@@ -585,6 +585,7 @@ export type SocketEventMap = {
    * @event WebSocketClient#jobProgress - Job progress update
    */
   jobProgress: JobProgressData;
+  speechAudio: import('../../Projects/SeedSpeech.js').LiveSpeechAudio;
   /**
    * @event WebSocketClient#jobETA - Job ETA update (sent every second during inference by ComfyUI workers)
    * Note: Only available for ComfyUI-based workers during video generation

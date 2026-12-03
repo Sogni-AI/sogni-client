@@ -1476,6 +1476,10 @@ export interface AudioProjectParams extends BaseProjectParams {
   speechCaptions?: boolean;
   /** Seed TTS script interpretation and recording settings. A WAV has no compressed bitrate. */
   speechOptions?: {
+    privateVoiceId?: string;
+    activateVoice?: boolean;
+    dictionaryRevision?: number;
+    streamPlayback?: boolean;
     inputFormat?: 'text' | 'ssml';
     sampleRate?: number;
     bitRate?: number;
@@ -1790,6 +1794,8 @@ export interface VideoEstimateRequest {
 }
 
 export interface AudioEstimateRequest {
+  /** Include the first-use private voice fee. Submit one take with the same option. */
+  activateVoice?: boolean;
   /** Billable character count for one speech take. Use countSeedTtsCharacters for Seed TTS 3.0. */
   characters?: number;
   /** Request the optional monthly capacity share alongside the daily estimate. */

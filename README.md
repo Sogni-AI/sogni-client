@@ -1772,6 +1772,10 @@ MP3 and WAV default to 24 kHz and accept 8, 16, 22.05, 24, 32, 44.1 and 48 kHz. 
 
 To supply SSML, set `speechOptions.inputFormat` to `'ssml'` and pass the complete document as `positivePrompt`. Quote the full document, including markup. Plain-text callers can disable number and date normalization with `normalizeText: false` or enable Markdown parsing with `parseMarkdown: true` inside `speechOptions`.
 
+Manage your own recordings with `sogni.projects.seedSpeech`. Call `voices()` for your library and the supported recording languages. Call `enroll(id, { name, audio, format, language, rightsConfirmed, transcript })` with a new UUID, base64 audio and explicit consent. Use `voice(id)` for status and a preview, `rename(id, name)` to change its label and `remove(id)` to remove it from your Sogni library.
+
+For a ready voice, quote one take with `activateVoice: true`. Set `speechOptions.privateVoiceId` and `speechOptions.activateVoice` when submitting that take and omit `speaker`. For an active voice omit `activateVoice`. Get `dictionary()`, then call `saveDictionary(['omg/oh my god'], revision)` and pass its returned revision as `speechOptions.dictionaryRevision`. Subscribe to `projects.on('speechAudio', callback)` before creating a project with `speechOptions.streamPlayback: true`. Events contain the project ID, job ID, sequence, sample rate and base64 little-endian signed 16-bit mono PCM. Save the completed result for the selected output format.
+
 For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
 
 ## LLM Text Generation & Tool Calling

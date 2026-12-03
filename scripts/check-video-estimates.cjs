@@ -266,6 +266,9 @@ async function main() {
   };
   await projects.estimateAudioCost({ ...speechQuote, characters: countSeedTtsCharacters(script) });
   assert.equal(query().get('characters'), '23', 'quote one script for each requested take');
+  assert.equal(query().has('activateVoice'), false);
+  await projects.estimateAudioCost({ ...speechQuote, numberOfMedia: 1, characters: 23, activateVoice: true });
+  assert.equal(query().get('activateVoice'), 'true', 'opt in to the first paid synthesis');
   assert.equal(query().get('network'), 'fast');
   await projects.estimateAudioCost({
     ...speechQuote,

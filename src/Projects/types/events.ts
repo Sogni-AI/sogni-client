@@ -197,6 +197,7 @@ export interface ProjectSyncResult {
 }
 
 export interface ProjectApiEvents {
+  speechAudio: import('../SeedSpeech.js').LiveSpeechAudio;
   /** Emitted after current queue details update, including partially running batches. */
   queueChanged: ProjectQueueChanged;
   availableModels: AvailableModel[];

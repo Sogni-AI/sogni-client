@@ -79,6 +79,7 @@ import {
   LoraCatalogEntry,
   LoraConstraints
 } from './types/LoraCatalog.js';
+import SeedSpeech from './SeedSpeech.js';
 import PersonalLoras from './PersonalLoras.js';
 import {
   type CompletedRecoveredProject,
@@ -651,6 +652,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   get personalLoras(): PersonalLoras {
     return (this._personalLoras ??= new PersonalLoras(this.client.rest));
   }
+  private _seedSpeech?: SeedSpeech;
+  get seedSpeech(): SeedSpeech {
+    return (this._seedSpeech ??= new SeedSpeech(this.client.rest));
+  }
   private _assets?: ReusableUploads;
   /** Manage subscriber uploads once and reuse them across projects. */
   get assets(): ReusableUploads {
@@ -887,6 +892,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     this.client.socket.on('jobState', this.handleJobState.bind(this));
     this.client.socket.on('projectQueue', this.handleProjectQueue.bind(this));
     this.client.socket.on('jobProgress', this.handleJobProgress.bind(this));
+    this.client.socket.on('speechAudio', data => this.emit('speechAudio', data));
     this.client.socket.on('jobETA', this.handleJobETA.bind(this));
     this.client.socket.on('jobError', this.handleJobError.bind(this));
     this.client.socket.on('jobRetry', this.handleJobRetry.bind(this));
@@ -4234,6 +4240,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     ];
     const path = pathParams.map((p) => encodeURIComponent(p)).join('/');
     const query = new URLSearchParams();
+    if (params.activateVoice) query.set('activateVoice', 'true');
     const { characters } = params;
     if (characters !== undefined && Number.isSafeInteger(characters) && characters > 0) {
       query.set('characters', String(characters));

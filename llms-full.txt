@@ -2744,6 +2744,8 @@ console.log(cost.spark); // Cost in Spark tokens
 console.log(cost.usd); // Cost in USD
 ```
 
+Manage a private speech library with `projects.seedSpeech.voices(), enroll(id, input), voice(id), rename(id, name), remove(id), dictionary(), saveDictionary(tone, revision)`. Use the returned privateVoiceId (voice.id) or dictionaryRevision in speechOptions. On first use, quote and submit one take with activateVoice set on the estimate and in speechOptions. Set streamPlayback in speechOptions and listen for projects.on('speechAudio') for 24 kHz mono PCM.
+
 ESTIMATE A SEED TTS 3.0 SCRIPT
 
 ```javascript

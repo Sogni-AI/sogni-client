@@ -1194,6 +1194,8 @@ console.log(cost.sogni, cost.usd);
 ```
 
 Use `estimateVideoCost()` for video jobs and `estimateAudioCost()` for audio jobs.
+Manage a private speech library with `projects.seedSpeech.voices(), enroll(id, input), voice(id), rename(id, name), remove(id), dictionary(), saveDictionary(tone, revision)`. Use the returned privateVoiceId (voice.id) or dictionaryRevision in speechOptions. On first use, quote and submit one take with activateVoice set on the estimate and in speechOptions. Set streamPlayback in speechOptions and listen for projects.on('speechAudio') for 24 kHz mono PCM.
+
 For Seed TTS 3.0, pass `characters: countSeedTtsCharacters(script)` to `estimateAudioCost()`.
 Import the helper from `@sogni-ai/sogni-client` and give it the exact `positivePrompt` for one take.
 For reference-to-video estimates, supply `referenceImageCount`, `referenceVideoCount`,

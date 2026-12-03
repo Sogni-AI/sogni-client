@@ -1020,3 +1020,5 @@ export {
   resolveGptImageGifSize
 } from './lib/gptImageGif.js';
 export type { TwoFactorProof, TwoFactorStatus } from './Account/index.js';
+
+export type { LiveSpeechAudio, PrivateSpeechVoice, SeedVoicePage, SpeechDictionary } from './Projects/SeedSpeech.js';
