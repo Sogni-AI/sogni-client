@@ -138,7 +138,7 @@ export interface ImageLayer {
   textRecognition?: ImageLayerTextRecognition;
 }
 export type VideoOutputFormat = 'mp4' | 'mov';
-export type AudioOutputFormat = 'mp3' | 'flac' | 'wav';
+export type AudioOutputFormat = 'mp3' | 'flac' | 'wav' | 'ogg';
 export type BillingMode = 'auto' | 'subscription' | 'tokens';
 
 export interface BaseProjectParams {
@@ -1418,7 +1418,7 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   scheduler?: string;
   /**
-   * Output audio format. Can be 'mp3', 'flac', or 'wav'. Defaults to 'mp3'.
+   * Output audio format. Defaults to mp3. Seed TTS accepts mp3, wav and ogg (Opus).
    */
   outputFormat?: AudioOutputFormat;
   /**
@@ -1431,6 +1431,15 @@ export interface AudioProjectParams extends BaseProjectParams {
   speechDelivery?: { speed?: number; volume?: number; pitch?: number };
   /** Request SRT captions and word-level JSON timing with a Seed TTS 3.0 recording. */
   speechCaptions?: boolean;
+  /** Seed TTS script interpretation and recording settings. A WAV has no compressed bitrate. */
+  speechOptions?: {
+    inputFormat?: 'text' | 'ssml';
+    sampleRate?: number;
+    bitRate?: number;
+    trailingSilenceMs?: number;
+    normalizeText?: boolean;
+    parseMarkdown?: boolean;
+  };
   /**
    * Speech only. A written direction for the delivery. On Qwen3-TTS CustomVoice
    * it restyles the chosen voice ("whispering, close to the mic") without

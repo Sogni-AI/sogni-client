@@ -5,10 +5,11 @@ const Job = require('../dist/Projects/Job.js').default;
 const options = { type: 'audio', steps: { min: 1, max: 1, default: 1 } };
 const params = { type: 'audio', modelId: 'seed-tts-3-0', positivePrompt: '  [whispering] Nine. 🚢  ',
   speaker: 'multi_female_stokie_v3_uranus_bigtts', language: 'en', instruct: 'Reassure the passenger.',
-  outputFormat: 'wav', speechCaptions: true, speechDelivery: { speed: 0.95, volume: 1.1, pitch: -2 } };
+  outputFormat: 'wav', speechOptions: { sampleRate: 44100, trailingSilenceMs: 250 },
+  speechCaptions: true, speechDelivery: { speed: 0.95, volume: 1.1, pitch: -2 } };
 const payload = serialize('speech-wire', params, options);
 const frame = payload.keyFrames[0];
-for (const field of ['positivePrompt', 'speaker', 'language', 'instruct', 'speechDelivery', 'speechCaptions']) {
+for (const field of ['positivePrompt', 'speaker', 'language', 'instruct', 'speechDelivery', 'speechCaptions', 'speechOptions']) {
   assert.deepEqual(frame[field], params[field], field);
 }
 assert.equal(payload.outputFormat, 'wav');

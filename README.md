@@ -1684,14 +1684,25 @@ const project = await client.projects.create({
   language: 'en',
   instruct: 'Ask your friend about the cat. End the scene with a short, decisive call.',
   speechDelivery: { speed: 1, pitch: 0, volume: 1 },
+  speechOptions: { sampleRate: 48000, trailingSilenceMs: 500 },
+  speechCaptions: true,
   numberOfMedia: 1,
   tokenType: 'spark',
   outputFormat: 'wav',
 });
 const [audioUrl] = await project.waitForCompletion();
+const take = project.jobs[0];
+if (take.hasSpeechCaptions) {
+  const subtitleUrl = await take.getSpeechCaptionsUrl('srt');
+  const wordTimingUrl = await take.getSpeechCaptionsUrl('json');
+}
 ```
 
-Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` on the Sogni API for supported voice IDs, available previews and language codes. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Both MP3 and WAV use 24 kHz audio.
+Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` for voice IDs, previews, synthesis languages and `captionLanguages`. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Each caption download method mints a fresh URL for the take. Timing JSON includes each segment’s text and each word’s start and end time in seconds.
+
+MP3 and WAV default to 24 kHz and accept 8, 16, 22.05, 24, 32, 44.1 and 48 kHz. Set `outputFormat: 'ogg'` for 48 kHz Opus. Compressed output accepts `speechOptions.bitRate` of 64000 or 160000 bits per second. An 8 kHz MP3 uses 64000. WAV has no bitrate option. `trailingSilenceMs` adds up to 30,000 milliseconds after the final line.
+
+To supply SSML, set `speechOptions.inputFormat` to `'ssml'` and pass the complete document as `positivePrompt`. Quote the full document, including markup. Plain-text callers can disable number and date normalization with `normalizeText: false` or enable Markdown parsing with `parseMarkdown: true` inside `speechOptions`.
 
 For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
 
