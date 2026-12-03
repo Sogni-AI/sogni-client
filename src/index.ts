@@ -41,6 +41,7 @@ import {
   SAM3_IMAGE_SEGMENT_MODEL_ID,
   SAM3_VIDEO_SEGMENT_MODEL_ID,
   calculateVideoFrames,
+  countSeedTtsCharacters,
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
@@ -599,6 +600,7 @@ export {
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID,
   calculateVideoFrames,
+  countSeedTtsCharacters,
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
@@ -1026,3 +1028,5 @@ export {
   resolveGptImageGifSize
 } from './lib/gptImageGif.js';
 export type { TwoFactorProof, TwoFactorStatus } from './Account/index.js';
+
+export type { LiveSpeechAudio, PrivateSpeechVoice, SeedVoicePage, SpeechDictionary } from './Projects/SeedSpeech.js';

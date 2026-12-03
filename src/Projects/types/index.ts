@@ -167,7 +167,7 @@ export interface MingLayerSet {
 }
 
 export type VideoOutputFormat = 'mp4' | 'mov';
-export type AudioOutputFormat = 'mp3' | 'flac' | 'wav';
+export type AudioOutputFormat = 'mp3' | 'flac' | 'wav' | 'ogg';
 export type BillingMode = 'auto' | 'subscription' | 'tokens';
 
 export interface BaseProjectParams {
@@ -1459,7 +1459,7 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   timesignature?: string;
   /**
-   * Lyrics language code (default: en)
+   * Music lyrics language or speech language. Seed TTS accepts auto or a code from its voice catalog.
    */
   language?: string;
   /**
@@ -1505,7 +1505,7 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   scheduler?: string;
   /**
-   * Output audio format. Can be 'mp3', 'flac', or 'wav'. Defaults to 'mp3'.
+   * Output audio format. Defaults to mp3. Seed TTS accepts mp3, wav and ogg (Opus).
    */
   outputFormat?: AudioOutputFormat | 'ogg_opus' | 'pcm';
   /**
@@ -1514,6 +1514,23 @@ export interface AudioProjectParams extends BaseProjectParams {
    * sohee, eric, dylan). Ignored by music models, which have no voice roster.
    */
   speaker?: string;
+  /** Seed TTS 3.0 preset delivery. Speed and volume are multipliers (0.5–2), pitch is semitones (-12–12). */
+  speechDelivery?: { speed?: number; volume?: number; pitch?: number };
+  /** Request SRT captions and word-level JSON timing with a Seed TTS 3.0 recording. */
+  speechCaptions?: boolean;
+  /** Seed TTS script interpretation and recording settings. A WAV has no compressed bitrate. */
+  speechOptions?: {
+    privateVoiceId?: string;
+    activateVoice?: boolean;
+    dictionaryRevision?: number;
+    streamPlayback?: boolean;
+    inputFormat?: 'text' | 'ssml';
+    sampleRate?: number;
+    bitRate?: number;
+    trailingSilenceMs?: number;
+    normalizeText?: boolean;
+    parseMarkdown?: boolean;
+  };
   /**
    * Speech only. A written direction for the delivery. On Qwen3-TTS CustomVoice
    * it restyles the chosen voice ("whispering, close to the mic") without
@@ -1615,7 +1632,7 @@ export type MediaUrlParams = {
   jobId: string;
   type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo' | 'referenceSubtitle';
   /** Select a separately exported artifact belonging to this completed job. */
-  artifact?: 'lastFrame' | 'seedAudio';
+  artifact?: 'lastFrame' | 'seedAudio' | 'speechCaptionsJson' | 'speechCaptionsSrt';
   seedAudioArtifactId?: string;
   contentType?: string;
 };
@@ -1831,7 +1848,9 @@ export interface VideoEstimateRequest {
 }
 
 export interface AudioEstimateRequest {
-  /** Script length for speech tiers priced per character. */
+  /** Include the first-use private voice fee. Submit one take with the same option. */
+  activateVoice?: boolean;
+  /** Billable character count for one speech take. Use countSeedTtsCharacters for Seed TTS 3.0. */
   characters?: number;
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
