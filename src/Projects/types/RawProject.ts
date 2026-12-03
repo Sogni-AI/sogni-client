@@ -117,6 +117,7 @@ export interface RawJob {
 }
 
 export interface CostActual {
+  costInSpark?: string;
   costInRenderSec: string;
   costInUSD: string;
   costInToken: string;

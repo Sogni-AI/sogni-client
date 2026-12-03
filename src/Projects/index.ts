@@ -4371,6 +4371,25 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
 
   /** Quote a translation against the server's saved copy of the source video. */
   async quoteSeedAudioTranslation(referenceVideoUrl: string, modelId = 'seed-audio-1-5') {
+    return this.quoteSeedAudio(
+      { seedAudioOperation: 'translate', referenceVideoUrls: [referenceVideoUrl] },
+      modelId
+    );
+  }
+
+  /** Quote one project in Spark. A variable operation reserves the maximum billable seconds. */
+  async quoteSeedAudio(
+    inputs:
+      | { seedAudioOperation: 'translate'; referenceVideoUrls: string[] }
+      | {
+          seedAudioOperation: 'generate' | 'separate';
+          maxBilledSeconds: number;
+          referenceAudioUrls?: string[];
+          referenceVideoUrls?: string[];
+          referenceImageUrls?: string[];
+        },
+    modelId = 'seed-audio-1-5'
+  ) {
     return this.client.socket.post<{
       quoteId: string;
       durationMs: number;
@@ -4380,8 +4399,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       '/api/v1/job-audio/quote',
       {
         model: modelId,
-        seedAudioOperation: 'translate',
-        referenceVideoUrls: [referenceVideoUrl],
+        ...inputs,
         tokenType: 'spark',
         numberOfMedia: 1
       },
