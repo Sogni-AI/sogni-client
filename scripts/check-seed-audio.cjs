@@ -11,6 +11,7 @@ async function verify(modelId = 'seed-audio-1-5') {
   const quote = { quoteId: 'quote-1', durationMs: 30000, expiresAt: '2030-01-01T00:00:00Z' };
   const result = await Projects.prototype.quoteSeedAudioTranslation.call(
     {
+      quoteSeedAudio: Projects.prototype.quoteSeedAudio,
       client: {
         socket: {
           post: async (path, body, options) => {
@@ -32,6 +33,32 @@ async function verify(modelId = 'seed-audio-1-5') {
     ...(modelId.endsWith('uncensored') ? [modelId] : [])
   );
   assert.equal(result, quote);
+  for (const [operation, refs] of [
+    ['generate', {}],
+    ['generate', { referenceVideoUrls: [source] }],
+    ['separate', { referenceAudioUrls: ['https://example.com/mix.wav'] }]
+  ]) {
+    const inputs = { seedAudioOperation: operation, maxBilledSeconds: 30, ...refs };
+    await Projects.prototype.quoteSeedAudio.call(
+      {
+        client: {
+          socket: {
+            post: async (_path, body) => {
+              assert.deepEqual(body, {
+                ...inputs,
+                model: modelId,
+                tokenType: 'spark',
+                numberOfMedia: 1
+              });
+              return quote;
+            }
+          }
+        }
+      },
+      inputs,
+      modelId
+    );
+  }
   const input = {
     type: 'audio',
     modelId,
