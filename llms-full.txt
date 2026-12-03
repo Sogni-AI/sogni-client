@@ -2695,6 +2695,8 @@ Returns: [
 
 GET MODEL OPTIONS:
 
+The SDK caches the model list and tier table for 24 hours. Call `sogni.projects.getModelOptions(modelId, { forceRefresh: true })` to expire both caches and read them again on the current instance, just as after normal expiry.
+
 ```javascript
 const options = await sogni.projects.getModelOptions('flux1-schnell-fp8');
 /*

@@ -966,6 +966,8 @@ console.log(modelOptions.sampler);
  */
 ```
 
+The SDK caches the model list and tier table for 24 hours. If a model becomes available or its controls change, call `sogni.projects.getModelOptions(modelId, { forceRefresh: true })`. This expires both caches and reads them again in the usual order, just as after normal expiry.
+
 See [Samplers and Schedulers](https://docs.sogni.ai/sogni-studio/advanced/samplers-and-schedulers) docs for more info.
 
 For video models, the same call returns the server-advertised dimension ranges,
