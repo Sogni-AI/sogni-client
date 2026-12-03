@@ -1,3 +1,11 @@
+## [5.95.1](https://github.com/Sogni-AI/sogni-client/compare/v5.95.0...v5.95.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **projects:** keep layer descriptions out of estimate URLs ([7176213](https://github.com/Sogni-AI/sogni-client/commit/7176213d86834eeeea585f3801c19dcfc560f19b))
+* **projects:** validate encoded layer names before quoting ([40f79ef](https://github.com/Sogni-AI/sogni-client/commit/40f79ef3f20f02fc549b0dc85ad2b6d5f7ef394d))
+
 # [5.95.0](https://github.com/Sogni-AI/sogni-client/compare/v5.94.0...v5.95.0) (2026-12-02)
 
 
