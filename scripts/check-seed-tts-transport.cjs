@@ -24,7 +24,7 @@ async function checkReopenedTake() {
   } };
   const job = Job.fromRaw({ id: 'speech-project', stepCount: 1 }, {
     imgID: 'take', worker: { name: 'Seed TTS' }, result: { hasSpeechCaptions: true }
-  }, { api, project: {}, logger: {} });
+  }, { api, project: { params }, logger: {} });
   assert.equal(job.hasSpeechCaptions, true);
   assert.equal(await job.getSpeechCaptionsUrl('srt'), 'https://storage.example/speechCaptionsSrt');
   assert.equal(await job.getSpeechCaptionsUrl('json'), 'https://storage.example/speechCaptionsJson');
