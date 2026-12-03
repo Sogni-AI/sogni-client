@@ -96,7 +96,19 @@ class CurrentAccount extends DataEntity<AccountData> {
     super(data || getDefaults());
   }
 
+  private fidelityWallet?: string;
+
+  get referenceFidelity(): boolean {
+    return !!this.fidelityWallet && this.walletAddress === this.fidelityWallet;
+  }
+
+  /** @internal */
+  _setReferenceFidelity(wallet: string, enabled: boolean) {
+    this.fidelityWallet = enabled ? wallet : undefined;
+  }
+
   _clear() {
+    this.fidelityWallet = undefined;
     this._update(getDefaults());
   }
 

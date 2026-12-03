@@ -76,6 +76,110 @@ async function changeAccount(auth, identity = 'account-b') {
   await auth.authenticate();
 }
 
+async function checkMixedVersionSubmissions(legacyDist) {
+  const { join } = require('node:path');
+  const legacyBrowser = require(join(legacyDist, 'ApiClient/WebSocketClient/BrowserWebSocketClient')).default;
+  const legacyWire = require(join(legacyDist, 'ApiClient/WebSocketClient')).default;
+  global.fetch = async () => ({ ok: true });
+  for (const cancel of [true, false]) {
+    const { api, auth, client } = await makeApi();
+    const waiting = deferred();
+    const ready = deferred();
+    const writes = [];
+    function wire(Transport, label) {
+      const transport = new Transport('https://socket.example.test', auth, label, 'fast', logger);
+      transport.socket = { readyState: WebSocket.OPEN, send: () => writes.push(label) };
+      transport._authenticatedSocket = transport.socket;
+      transport._connectionSessionVersion = auth.sessionVersion;
+      transport.waitForConnection = async () => { waiting.resolve(); await ready.promise; return transport.socket; };
+      return transport;
+    }
+    const primary = browserStub(auth, true);
+    Object.setPrototypeOf(primary, legacyBrowser.prototype);
+    primary.socketClient = wire(legacyWire, '5.92.0-primary');
+    const sender = browserStub(auth, false);
+    sender.baseUrl = 'https://socket.example.test';
+    primary.socketClient.socket.send = raw => {
+      const {type,data} = JSON.parse(raw);
+      if (type === 'prepareProjectSubmission') {
+        const {jobID,attempt} = JSON.parse(atob(data));
+        sender.emit('projectSubmissionReady', {jobID,attempt,connection:'fixture',clientId:'fixture-primary'});
+      } else if (type === 'jobRequest') writes.push('unexpected primary submit');
+    };
+    global.fetch = async url => {
+      if (String(url).endsWith('/submit-prepared')) writes.push('submitting tab');
+      return { ok: true };
+    };
+    sender.coordinator.sendMessage = message =>
+      primary.handleMessage(structuredClone(typeof message === 'function' ? message() : message));
+    client.socket.send = sender.send.bind(sender);
+    const controller = new AbortController();
+    const pending = api.create(params, { signal: controller.signal, referenceFidelity: true });
+    await waiting.promise;
+    if (cancel) controller.abort();
+    ready.resolve();
+    if (cancel) await assert.rejects(pending, { name: 'AbortError' });
+    else (await pending)._dispose();
+    assert.deepEqual(writes, cancel ? [] : ['submitting tab']);
+    console.log('Checked sender, 5.92.0 primary, cancel=' + cancel, writes);
+  }
+
+  const { auth } = await makeApi();
+  const sender = browserStub(auth, false);
+  Object.setPrototypeOf(sender, legacyBrowser.prototype);
+  const primary = browserStub(auth, true);
+  const writes = [];
+  primary.socketClient.send = async (type, data) => writes.push({ type, data });
+  sender.coordinator.sendMessage = message =>
+    primary.handleMessage(structuredClone(typeof message === 'function' ? message() : message));
+  await sender.send('jobRequest', { jobID: 'legacy' });
+  assert.deepEqual(writes, [{ type: 'jobRequest', data: { jobID: 'legacy' } }]);
+  console.log('5.92.0 sender, 4g primary: one unchanged request');
+}
+
+async function checkArtistCancellation() {
+  const video = { type: 'video', modelId: 'wan3.0-video', positivePrompt: 'A dancer turns.', width: 1280, height: 720, frames: 150, fps: 30, numberOfMedia: 1 };
+  global.fetch = async () => ({ ok: true });
+  const { api, auth, client, sent, urls } = await makeApi();
+  const controller = new AbortController();
+  const model = deferred();
+  api.getModelOptions = () => model.promise;
+  const pending = api.create(video, { signal: controller.signal, referenceFidelity: true, cancelBeforeSubmission: true });
+  controller.abort();
+  model.resolve({ ...options, type: 'video' });
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.deepEqual([sent.length, urls.length, api._preparingSessions.size], [0, 0, 0]);
+
+  for (const forwarded of [false, true]) {
+    const fresh = new AbortController();
+    const waiting = deferred();
+    const ready = deferred();
+    const direct = new WebSocketClient('https://socket.example.test', auth, 'test', 'fast', logger);
+    direct.socket = { readyState: WebSocket.OPEN, send: raw => { if (JSON.parse(raw).type === 'jobRequest') sent.push('wire'); } };
+    direct._authenticatedSocket = direct.socket;
+    direct._connectionSessionVersion = auth.sessionVersion;
+    direct.connect = async () => {};
+    direct.waitForConnection = () => { waiting.resolve(); return ready.promise; };
+    const secondary = browserStub(auth, false);
+    const primary = browserStub(auth, true);
+    primary.socketClient = direct;
+    secondary.coordinator.currentPrimaryId = 'current-primary';
+    secondary.coordinator.sendMessage = async message => {
+      const envelope = typeof message === 'function' ? message() : message;
+      return primary.handleMessage(structuredClone(envelope));
+    };
+    client.socket.send = (type, data) => (forwarded ? secondary : direct).send(type, data);
+    api.getModelOptions = async () => ({ ...options, type: 'video' });
+    const request = api.create(video, { signal: fresh.signal, referenceFidelity: true, cancelBeforeSubmission: true });
+    await waiting.promise;
+    fresh.abort();
+    await Promise.resolve();
+    ready.resolve(direct.socket);
+    await assert.rejects(request, { name: 'AbortError' });
+    assert.equal(sent.length, 0, 'cancellation before socket readiness prevents a wire write');
+  }
+}
+
 async function checkPreparation() {
   for (const identity of ['account-a', 'account-b']) {
     const { api, auth, sent, urls } = await makeApi();
@@ -517,6 +621,7 @@ function browserStub(auth, primary) {
     _sessionVersion: auth.sessionVersion,
     _sessionId: 'shared-session',
     _staleSessionIds: new Set(),
+    listeners: {},
     _lastMediaEncryptionAvailable: null,
     coordinator: { isPrimary: primary, isReady: async () => {}, notify() {} },
     socketClient: { send: async () => {}, isConnected: true }
@@ -775,6 +880,8 @@ async function checkLateSocketEvents() {
 async function main() {
   const originalFetch = global.fetch;
   try {
+    if (process.env.SOGNI_LEGACY_SDK_DIST) await checkMixedVersionSubmissions(process.env.SOGNI_LEGACY_SDK_DIST);
+    await checkArtistCancellation();
     await checkPreparation();
     await checkLateSubmission();
     await checkRecoverySession();

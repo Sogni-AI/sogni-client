@@ -12,6 +12,7 @@ export interface JobErrorMessage {
 
 export interface SocketMessageMap {
   jobRequest: JobRequestRaw;
+  prepareProjectSubmission: { jobID: string; attempt: string; referenceFidelity: true };
   jobError: JobErrorMessage;
   changeNetwork: SupernetType;
   llmJobRequest: ChatRequestMessage;

@@ -15,6 +15,9 @@ import {
   admissionTransports,
   MessageDeliveryUncertainError,
   recoveryRequests,
+  sendPreparedProject,
+  cancellableRequests,
+  submissionSignals,
   REQUEST_ACK_TIMEOUT_MS,
   submissionConnections
 } from '../requestDelivery.js';
@@ -153,7 +156,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     logger: Logger,
     appSource?: string,
     socketEventSubscriptions?: SocketEventSubscriptions,
-    connectionAttribution?: NormalizedConnectionAttribution
+    connectionAttribution?: NormalizedConnectionAttribution,
+    socketClientVersion?: string
   ) {
     const socketClient = new WrappedClient(
       baseUrl,
@@ -163,7 +167,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       logger,
       appSource,
       socketEventSubscriptions,
-      connectionAttribution
+      connectionAttribution,
+      socketClientVersion
     );
     super(socketClient.baseUrl, auth, logger);
     admissionTransports.set(this, this);
@@ -354,6 +359,21 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     if (this._disposed) throw new Error('WebSocket client disposed');
     assertSession();
     this.syncSessionContext();
+    const localSignal = cancellableRequests.get(data as object);
+    localSignal?.throwIfAborted();
+    const signal = messageType === 'jobRequest' && (
+      submissionSignals.get(data as object) || (!this.coordinator.isPrimary && localSignal)
+    );
+    if (signal) {
+      return sendPreparedProject(
+        this,
+        this._logger,
+        data as SocketMessageMap['jobRequest'],
+        signal,
+        assertSession,
+        () => this.coordinator.currentPrimaryId ?? undefined
+      );
+    }
     if (this.coordinator.isPrimary) {
       // send() connects when needed and waits out a reconnect in progress.
       return this.socketClient.send(messageType, data);

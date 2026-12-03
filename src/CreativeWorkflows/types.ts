@@ -180,6 +180,8 @@ export interface StartCreativeWorkflowParams {
    * Resuming or reseeding a run preserves its original preference.
    */
   safeContentFilter?: boolean;
+  /** Independently verify rewritten media prompts before a paid render. */
+  referenceFidelity?: boolean;
   /** @internal Undocumented compatibility alias. Use workflowId. */
   workflow_id?: string;
   /** @internal Undocumented compatibility alias. Use tokenType. */

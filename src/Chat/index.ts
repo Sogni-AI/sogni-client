@@ -671,6 +671,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
       {
         tool: params.tool,
         arguments: params.arguments,
+        ...(params.referenceFidelity === true ? { referenceFidelity: true } : {}),
         app_source: appSource,
         token_type: params.token_type ?? params.tokenType,
         ...(params.safe_content_filter !== undefined || params.safeContentFilter !== undefined
@@ -701,7 +702,8 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
     if (options.signal?.aborted) cancelRequested();
     else options.signal?.addEventListener('abort', cancelRequested, { once: true });
     try {
-      const authenticated = await this.client.auth.authenticateRequest(options);
+      const request = this.client.auth.renderRequest?.(path, options) ?? options;
+      const authenticated = await this.client.auth.authenticateRequest(request);
       assertSession();
       const response = await fetchWithCredentials(url, {
         ...authenticated,
@@ -733,6 +735,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
       } catch {
         payload = { message: text };
       }
+      this.client.auth.handleRenderReset?.(payload?.errorCode);
       const message =
         (payload && typeof payload.message === 'string' && payload.message) ||
         response.statusText ||
@@ -990,6 +993,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
         });
       }
     };
+    const renderSession = params.renderSession;
     const normalizedMessages = await normalizeVisionMessages(params.messages);
     assertSession();
 
@@ -999,6 +1003,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
     const request: ChatRequestMessage = {
       jobID,
       type: 'llm',
+      ...(renderSession ? { renderSession } : {}),
       model: params.model,
       messages: normalizedMessages,
       appSource: params.appSource || this.client.appSource,
@@ -1343,6 +1348,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
   private handleJobError(data: LLMJobErrorData): void {
     const stream = this.activeStreams.get(data.jobID);
     if (!stream) return;
+    if (data.error === 'render_session_reset') this.client.auth.handleRenderReset?.(232);
     this.markJobAlive(data.jobID);
 
     // Capture worker name if available (worker may have been assigned before error)

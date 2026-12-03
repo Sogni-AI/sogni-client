@@ -531,6 +531,7 @@ export type SocketEventSubscriptionsUpdatedData = {
 };
 
 export type SocketEventMap = {
+  projectSubmissionReady: { jobID: string; attempt: string; clientId: string; connection: string };
   projectQueue: {
     jobID: string;
     waitingReason?: import('../../Projects/types/WaitingReason.js').WaitingReason | null;
