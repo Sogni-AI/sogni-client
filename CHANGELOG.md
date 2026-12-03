@@ -1,3 +1,11 @@
+## [5.96.1](https://github.com/Sogni-AI/sogni-client/compare/v5.96.0...v5.96.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **render:** preserve the latest public Socket handshake ([e2759dd](https://github.com/Sogni-AI/sogni-client/commit/e2759dd61b7ef9c176a759ab7f29ac4972b2c213))
+* **render:** retain approval on enrolled video requests ([11ef53b](https://github.com/Sogni-AI/sogni-client/commit/11ef53b72b4e066140ce9a5db9175eeaa8817bf6))
+
 # [5.96.0](https://github.com/Sogni-AI/sogni-client/compare/v5.95.1...v5.96.0) (2026-12-03)
 
 
