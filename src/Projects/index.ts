@@ -3,6 +3,8 @@ import {
   admissionTransports,
   MessageDeliveryUncertainError,
   recoveryRequests,
+  cancellableRequests,
+  submissionSignals,
   submissionConnections
 } from '../ApiClient/WebSocketClient/requestDelivery.js';
 import ReusableUploads, { type SavedUploadBinding } from './ReusableUploads.js';
@@ -1237,6 +1239,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private handleJobError(data: JobErrorData) {
+    if (data.error === 'render_session_reset' && this._unadmittedRequests.has(data.jobID)) {
+      this.client.auth.handleRenderReset?.(232);
+    }
     const errorCode = Number(data.error);
     if (!data.imgID && errorCode === MEDIA_ENCRYPTION_ERROR_CODES.UNSUPPORTED) {
       // The cached model list said this model could encrypt. Read it again on
@@ -2572,8 +2577,28 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * progress and get resulting images or videos.
    * @param data
    */
-  async create(data: ProjectParams): Promise<Project> {
-    const assertSession = captureRequestSession(this.client.auth);
+  async create(
+    data: ProjectParams,
+    options?: {
+      signal?: AbortSignal;
+      referenceFidelity?: boolean;
+      cancelBeforeSubmission?: true;
+      /** Browser receipt captured by the caller when this submission began. */
+      renderSession?: string;
+      /** Approval of this Chat click, independent of the per-project grant. */
+      renderApproval?: string;
+    }
+  ): Promise<Project> {
+    // An explicit click decision survives changes to the account during preparation.
+    const enrolled = data.type === 'video' && options?.referenceFidelity === true;
+    const renderSession = enrolled ? options.renderSession : undefined;
+    const signal = enrolled ? options.signal : undefined;
+    signal?.throwIfAborted();
+    const assertAccount = captureRequestSession(this.client.auth);
+    const assertSession = () => {
+      signal?.throwIfAborted();
+      assertAccount();
+    };
     const assertSubmissionSession = captureRequestSession(
       this.client.auth,
       'Your account changed while this request was being submitted. ' +
@@ -2646,6 +2671,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         attribution: this.resolveWorkloadAttribution(normalizedData.attribution, project.id)
       } as ProjectParams;
       const request = createJobRequestMessage(project.id, requestParams, modelOptions);
+      if (renderSession) Object.assign(request, { renderSession, ...(options?.renderApproval && { renderApproval: options.renderApproval }) });
       // No extra wait at all for a project that is not encrypted.
       const startingEncryption = this._projectEncryptionFor(normalizedData);
       const projectEncryption = startingEncryption && (await startingEncryption);
@@ -2677,6 +2703,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       assertSession();
       this._unadmittedRequests.set(project.id, request);
       this._requestSessions.set(request, assertSubmissionSession);
+      if (signal) {
+        const signals = options?.cancelBeforeSubmission ? cancellableRequests : submissionSignals;
+        signals.set(request, signal);
+      }
       submissionStarted = true;
       if (data.retainFailureMessage === true) this._submittingRefusals.set(project.id, null);
       await this.client.socket.send('jobRequest', request);

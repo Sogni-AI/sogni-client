@@ -876,18 +876,36 @@ class AccountApi extends ApiGroup {
     return res.data;
   }
 
+  private accountRead = 0;
+  private appliedAccountRead = 0;
+
+  /** @internal Order the existing concurrent account reads, including checkAuth. */
+  _beginAccountRead(): number {
+    return ++this.accountRead;
+  }
+
+  /** @internal Only a response for the active auth session reaches this point. */
+  _applyAccountRead(read: number, data: MeData): void {
+    if (read < this.appliedAccountRead) return;
+    this.appliedAccountRead = read;
+    this.client.auth._setRenderSession?.(data.referenceFidelity === true ? data.renderSession : undefined);
+    this.currentAccount._setReferenceFidelity(data.walletAddress, data.referenceFidelity === true);
+    this.currentAccount._update({
+      username: data.username,
+      email: data.currentEmail,
+      walletAddress: data.walletAddress
+    });
+  }
+
   async me() {
+    const read = this._beginAccountRead();
     const assertSession = captureRequestSession(this.client.auth);
     const res = await this.client.rest.get<ApiResponse<MeData>>('/v1/account/me');
     assertSession();
     if (this.client.auth instanceof CookieAuthManager) {
       this.client.auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
     }
-    this.currentAccount._update({
-      username: res.data.username,
-      email: res.data.currentEmail,
-      walletAddress: res.data.walletAddress
-    });
+    this._applyAccountRead(read, res.data);
     return res.data;
   }
 

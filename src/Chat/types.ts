@@ -94,6 +94,8 @@ export interface ChatMessage {
 }
 
 export interface ChatCompletionParams {
+  /** @internal Document receipt captured for a browser render. Null selects ordinary transport. */
+  renderSession?: string | null;
   model: string;
   messages: ChatMessage[];
   /** Optional source label for this request. Defaults to the client appSource when configured. */
@@ -287,6 +289,8 @@ export type HostedSynchronousToolName =
   | 'compose_workflow_template';
 
 export interface HostedToolExecutionParams {
+  /** Verify a rewritten draft against the original before use. Adds an independent LLM comparison. */
+  referenceFidelity?: boolean;
   /** Synchronous hosted composition/planning tool to execute directly. */
   tool: HostedSynchronousToolName | string;
   /** Exact JSON arguments for the selected tool. */
@@ -520,6 +524,8 @@ export interface StartChatRunParams {
    * `generate_image` so cloud runs match client-mode defaults.
    */
   runtimeConfig?: {
+    /** Preserve reference slots and validate opted-in writer output before rendering. */
+    referenceFidelity?: boolean;
     qualityTier?: 'fast' | 'hq' | 'pro';
     safeContentFilter?: boolean;
     /** Registered persona names so the cloud executor can apply the same persona-resolution gate as the client. */

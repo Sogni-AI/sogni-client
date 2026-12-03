@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "5.96.0",
+  "version": "5.96.1",
   "engines": {
     "node": ">=22"
   },
@@ -155,7 +155,8 @@
     "test:world-builds": "npm run build && node scripts/check-world-builds.cjs",
     "test:gpt-image-26": "npm run build && node scripts/check-gpt-image-26.cjs",
     "test:two-factor": "npm run build && node scripts/check-two-factor.cjs",
-    "test:changelog": "npm run build && node scripts/check-changelog-api.cjs"
+    "test:changelog": "npm run build && node scripts/check-changelog-api.cjs",
+    "test:hosted-fidelity": "npm run build && node scripts/check-hosted-reference-fidelity.cjs"
   },
   "repository": {
     "type": "git",
@@ -202,5 +203,6 @@
     "ethers": {
       "ws@8.21.0": "8.23.0"
     }
-  }
+  },
+  "sogniSocketClientVersion": "5.96.0"
 }

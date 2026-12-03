@@ -824,6 +824,12 @@ export interface VideoProjectParams extends BaseProjectParams {
    * the prompt, avoiding a second rewrite.
    */
   promptExtend?: boolean;
+  /** Opt into checked image bindings and incomplete-script review for Wan 3 expansion. */
+  referenceFidelity?: boolean;
+  /** @internal Server-issued render session for an admitted hosted operation. */
+  renderSession?: string;
+  /** Source fields joined by the first-party Wan writer host. */
+  referenceFidelitySource?: { source: string; negative: string };
   /** @deprecated Ignored by Wan 3. */
   watermark?: boolean;
   /**

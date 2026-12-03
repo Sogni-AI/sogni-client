@@ -6,10 +6,13 @@ import WebSocket, { CloseEvent, ErrorEvent, MessageEvent } from 'isomorphic-ws';
 import { base64Decode, base64Encode } from '../../lib/base64.js';
 import isNodejs from '../../lib/isNodejs.js';
 import { isNotRecoverable } from './ErrorCode.js';
-import { LIB_VERSION } from '../../version.js';
+import { SOCKET_CLIENT_VERSION } from '../../version.js';
 import {
   admissionTransports,
   recoveryRequests,
+  sendPreparedProject,
+  cancellableRequests,
+  submissionSignals,
   SEND_READY_TIMEOUT_MS,
   submissionConnections
 } from './requestDelivery.js';
@@ -90,7 +93,8 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     logger: Logger,
     appSource?: string,
     socketEventSubscriptions?: SocketEventSubscriptions,
-    connectionAttribution?: NormalizedConnectionAttribution
+    connectionAttribution?: NormalizedConnectionAttribution,
+    private readonly socketClientVersion = SOCKET_CLIENT_VERSION
   ) {
     const _baseUrl = new URL(baseUrl);
     switch (_baseUrl.protocol) {
@@ -201,7 +205,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     this._reconnectExpected = false;
     this._authenticatedSocket = null;
     this._connectionId = undefined;
-    const userAgent = `Sogni/${PROTOCOL_VERSION} (sogni-client) ${LIB_VERSION}`;
+    const userAgent = `Sogni/${PROTOCOL_VERSION} (sogni-client) ${this.socketClientVersion}`;
     const url = new URL(this.baseUrl);
     const isNotSecure = url.protocol === 'http:' || url.protocol === 'ws:';
     url.protocol = isNotSecure ? 'ws:' : 'wss:';
@@ -496,8 +500,18 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     messageType: T,
     data: SocketMessageMap[T],
     deadline = Date.now() + SEND_READY_TIMEOUT_MS
-  ) {
+  ): Promise<void> {
     const assertSession = captureRequestSession(this.auth);
+    const signal = messageType === 'jobRequest' && submissionSignals.get(data as object);
+    if (signal) {
+      return sendPreparedProject(
+        this,
+        this._logger,
+        data as SocketMessageMap['jobRequest'],
+        signal,
+        assertSession
+      );
+    }
     const remaining = () => {
       const ms = deadline - Date.now();
       if (ms <= 0) throw new Error('WebSocket connection timeout');
@@ -521,6 +535,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       // CLOSING silently discards the frame and acknowledges it to a forwarding tab.
     } while (socket !== this.socket || socket.readyState !== WebSocket.OPEN);
     this._logger.debug('WebSocket send:', messageType, redactMediaKey(data));
+    cancellableRequests.get(data as object)?.throwIfAborted();
     socket.send(frame);
     if (messageType === 'jobRequest' && recoveryRequests.has(data as object))
       lastRecoveryWrite.set(socket, performance.now());

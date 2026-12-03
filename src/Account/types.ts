@@ -49,6 +49,8 @@ export interface LoginOptions {
 }
 
 export interface MeData {
+  referenceFidelity?: true;
+  renderSession?: string;
   currentEmail: string;
   discord2FA: boolean;
   discordLinked: boolean;

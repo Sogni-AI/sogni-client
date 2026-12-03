@@ -975,9 +975,10 @@ function validateSeedanceReferenceAssets(params: VideoProjectParams): void {
  */
 function validateWan3ReferenceAssets(params: VideoProjectParams): void {
   const isEnhanced = isWan3EnhancedModel(params.modelId);
-  validateReferenceUrlArray(params.referenceImageUrls, 'referenceImageUrls');
-  validateReferenceUrlArray(params.referenceVideoUrls, 'referenceVideoUrls');
-  validateReferenceUrlArray(params.referenceAudioUrls, 'referenceAudioUrls');
+  for (const field of ['referenceImageUrls', 'referenceVideoUrls', 'referenceAudioUrls'] as const) {
+    const urls = params[field];
+    validateReferenceUrlArray(urls, field);
+  }
 
   for (const [field, value] of [
     ['referenceFileUrl', params.referenceFileUrl],
@@ -2039,6 +2040,18 @@ function applyVideoParams(
   }
   if (params.referenceLinkUrl !== undefined) {
     keyFrame.referenceLinkURL = params.referenceLinkUrl;
+  }
+  if (params.referenceFidelity === true && isWan3Model(params.modelId)) {
+    keyFrame.referenceFidelity = true;
+    if (params.referenceFidelitySource)
+      keyFrame.referenceFidelitySource = params.referenceFidelitySource;
+    if (
+      [params.referenceImageUrls, params.referenceVideoUrls, params.referenceAudioUrls].some(
+        (urls) => urls && Array.from(urls).some((url) => !url)
+      )
+    ) {
+      keyFrame.referenceFidelityInputIssue = 'missing';
+    }
   }
   if (params.promptExtend !== undefined) {
     keyFrame.promptExtend = params.promptExtend;

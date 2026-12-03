@@ -657,6 +657,8 @@ export interface SogniClientConfig {
    * The socket server uses this as the default source for project and chat requests from this client.
    */
   appSource?: string;
+  /** Retain the host's previously deployed Socket handshake during a coordinated upgrade. */
+  socketClientVersion?: string;
   /**
    * Optional immutable connection and per-workload attribution defaults.
    *
@@ -885,6 +887,7 @@ export class SogniClient {
     for (let attempt = 0; attempt < 2; attempt++) {
       const assertSession = captureRequestSession(auth);
       try {
+        const read = this.account._beginAccountRead();
         const res = await this.apiClient.rest.get<ApiResponse<MeData>>('/v1/account/me');
         assertSession();
         auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
@@ -892,11 +895,7 @@ export class SogniClient {
         const assertAuthenticatedSession = captureRequestSession(auth);
         await authentication;
         assertAuthenticatedSession();
-        this.currentAccount._update({
-          username: res.data.username,
-          email: res.data.currentEmail,
-          walletAddress: res.data.walletAddress
-        });
+        this.account._applyAccountRead(read, res.data);
         return true;
       } catch (e) {
         // A peer can establish the first cookie session while this tab's /me
@@ -963,6 +962,7 @@ export class SogniClient {
       socketUrl: socketEndpoint,
       appId: appId || 'rest-only',
       appSource: config.appSource,
+      socketClientVersion: config.socketClientVersion,
       attribution: config.attribution,
       socketEventSubscriptions: config.socketEventSubscriptions,
       networkType: network,

@@ -189,6 +189,7 @@ class CreativeWorkflowsApi extends ApiGroup {
     }
     if (confirmCost !== undefined) body.confirm_cost = confirmCost;
     if (safeContentFilter !== undefined) body.safe_content_filter = safeContentFilter;
+    if (params.referenceFidelity === true) body.reference_fidelity = true;
     if (mediaReferences !== undefined) body.media_references = mediaReferences;
 
     const headers: Record<string, string> = {
@@ -410,7 +411,7 @@ class CreativeWorkflowsApi extends ApiGroup {
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
     const url = new URL(path, this.client.rest.baseUrl).toString();
-    const authenticated = await this.client.auth.authenticateRequest(options);
+    const authenticated = await this.client.auth.authenticateRequest(this.client.auth.renderRequest?.(path, options) ?? options);
     return fetchWithCredentials(url, authenticated);
   }
 
@@ -421,6 +422,7 @@ class CreativeWorkflowsApi extends ApiGroup {
     const body = parseJsonResponse(await response.text()) as Record<string, unknown>;
     const payload =
       body.status === 'error' ? body : ((body.data as Record<string, unknown>) ?? body);
+    this.client.auth.handleRenderReset?.(payload.errorCode);
     return new ApiError(
       response.status,
       {

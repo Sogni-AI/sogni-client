@@ -71,9 +71,20 @@ function accountFixture(auth, get) {
 }
 
 function checkAuthFixture(auth, get) {
+  // Exercise checkAuth in isolation. The normal AccountApi constructor also
+  // subscribes to auth events and starts independent /me requests.
+  const account = {
+    currentAccount: new CurrentAccount(),
+    client: { auth },
+    accountRead: 0,
+    appliedAccountRead: 0,
+    _beginAccountRead: AccountApi.prototype._beginAccountRead,
+    _applyAccountRead: AccountApi.prototype._applyAccountRead,
+  };
   return {
+    account,
     apiClient: { auth, rest: { get }, logger: LOGGER },
-    currentAccount: new CurrentAccount()
+    currentAccount: account.currentAccount
   };
 }
 
