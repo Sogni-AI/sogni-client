@@ -4540,8 +4540,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * Returns the server-advertised controls for a model. Video options include
    * width and height ranges and the optional total-pixel budget so clients can
    * build selectors from the same constraints enforced by the Supernet.
+   *
+   * The model list and tier table are cached for 24 hours. Pass
+   * `{ forceRefresh: true }` to expire both caches before the lookup.
+   * They are read again in the same order as after normal expiry.
    */
-  async getModelOptions(modelId: string): Promise<ModelOptions> {
+  async getModelOptions(
+    modelId: string,
+    options: { forceRefresh?: boolean } = {}
+  ): Promise<ModelOptions> {
+    if (options?.forceRefresh === true) {
+      this._supportedModels = { ...this._supportedModels, updatedAt: new Date(0) };
+      this._modelTiers = { ...this._modelTiers, updatedAt: new Date(0) };
+    }
     const models = await this.getSupportedModels();
     const tiers = await this._getModelTiers();
     const model = models.find((m) => m.id === modelId);
