@@ -27,6 +27,7 @@ import {
   VideoEstimateRequest,
   AudioEstimateRequest,
   ImageLayer,
+  SeedAudioArtifact,
   MingLayerPart,
   MingLayerPlanRequest,
   MingLayerSet
@@ -1205,6 +1206,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
           userCanceled: Boolean(data.userCanceled),
           ...(provenance ? { provenance } : {}),
+          ...(data.seedAudioArtifacts ? { seedAudioArtifacts: data.seedAudioArtifacts } : {}),
           ...(layers ? { layers } : {}),
           ...(layerSet ? { layerSet } : {})
         });
@@ -1228,6 +1230,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
       userCanceled: Boolean(data.userCanceled),
       ...(provenance ? { provenance } : {}),
+      ...(data.seedAudioArtifacts ? { seedAudioArtifacts: data.seedAudioArtifacts } : {}),
       ...(layers ? { layers } : {}),
       ...(layerSet ? { layerSet } : {})
     });
@@ -1619,6 +1622,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           userCanceled: boolean;
           provenance?: JobProvenance;
           layers?: ImageLayer[];
+          seedAudioArtifacts?: SeedAudioArtifact[];
           layerSet?: MingLayerSet;
           step?: number;
           seed?: number;
@@ -1631,6 +1635,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           userCanceled: event.userCanceled,
           ...(event.provenance ? { provenance: event.provenance } : {}),
           ...(event.layers ? { layers: event.layers } : {}),
+          ...(event.seedAudioArtifacts ? { seedAudioArtifacts: event.seedAudioArtifacts } : {}),
           ...(event.layerSet ? { layerSet: event.layerSet } : {})
         };
         if (typeof event.steps === 'number') {
@@ -2400,6 +2405,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           ...(job.result && typeof job.result === 'object'
             ? {
                 layers: (job.result as Partial<JobResultData>).layers,
+                seedAudioArtifacts: (job.result as Partial<JobResultData>).seedAudioArtifacts,
                 layerSet: job.result.layerSet
               }
             : {})
@@ -4362,6 +4368,26 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   // ============================================
   // MODEL/PRESET HELPERS
   // ============================================
+
+  /** Quote a translation against the server's saved copy of the source video. */
+  async quoteSeedAudioTranslation(referenceVideoUrl: string) {
+    return this.client.socket.post<{
+      quoteId: string;
+      durationMs: number;
+      expiresAt: string;
+      quote: Pick<EstimationResponse['quote'], 'project' | 'job'>;
+    }>(
+      '/api/v1/job-audio/quote',
+      {
+        model: 'seed-audio-1-5',
+        seedAudioOperation: 'translate',
+        referenceVideoUrls: [referenceVideoUrl],
+        tokenType: 'spark',
+        numberOfMedia: 1
+      },
+      { timeoutMs: 190_000 }
+    );
+  }
 
   async getSupportedModels(forceRefresh = false) {
     if (

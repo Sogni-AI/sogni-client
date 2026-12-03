@@ -10,7 +10,7 @@ import {
   type KandinskyImageSr2Variant
 } from '../lib/validation.js';
 import getUUID from '../lib/getUUID.js';
-import { EnhancementStrength, ImageLayer, MingLayerSet } from './types/index.js';
+import { EnhancementStrength, ImageLayer, MingLayerSet, SeedAudioArtifact } from './types/index.js';
 import Project from './Project.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 import { getEnhacementStrength, isSegmentationModel } from './utils/index.js';
@@ -218,6 +218,7 @@ export interface JobData {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  seedAudioArtifacts?: SeedAudioArtifact[];
   layerSet?: MingLayerSet;
   error?: ErrorData;
   positivePrompt?: string;
@@ -295,6 +296,9 @@ class Job extends DataEntity<JobData, JobEventMap> {
         lastFrameKey: rawJob.lastFrameKey ?? (rawJob.result?.lastFrameKey as string | undefined),
         outputFormat: rawJob.outputFormat ?? (rawJob.result?.outputFormat as string | undefined),
         ...seedanceDraftResultFields(rawJob),
+        ...(rawJob.result?.seedAudioArtifacts
+          ? { seedAudioArtifacts: rawJob.result.seedAudioArtifacts }
+          : {}),
         ...(layerSet ? { layerSet } : {}),
         provenance: rawJob.result
       },
@@ -414,6 +418,25 @@ class Job extends DataEntity<JobData, JobEventMap> {
   /** Explicit finalization resolution reported by the server, when available. */
   get seedanceDraftFinalResolution() {
     return this.data.seedanceDraftFinalResolution;
+  }
+
+  /** Files belonging to this take, including individual stems and subtitles. */
+  get seedAudioArtifacts() {
+    return this.data.seedAudioArtifacts;
+  }
+
+  /** Mint a new download for a file in this job's manifest, including after reopening the project. */
+  async getSeedAudioArtifactUrl(artifactId: string): Promise<string> {
+    if (!this.seedAudioArtifacts?.some(({ id }) => id === artifactId)) {
+      throw new Error('This job does not contain the requested Seed Audio file.');
+    }
+    return this._api.mediaDownloadUrl({
+      jobId: this.projectId,
+      id: this.id,
+      type: 'complete',
+      artifact: 'seedAudio',
+      seedAudioArtifactId: artifactId
+    });
   }
 
   /** Refresh the signed URL for an exported final frame. */
@@ -686,6 +709,9 @@ class Job extends DataEntity<JobData, JobEventMap> {
       lastFrameKey: data.lastFrameKey ?? (data.result?.lastFrameKey as string | undefined),
       outputFormat: data.outputFormat ?? (data.result?.outputFormat as string | undefined),
       ...seedanceDraftResultFields(data),
+      ...(data.result?.seedAudioArtifacts
+        ? { seedAudioArtifacts: data.result.seedAudioArtifacts }
+        : {}),
       ...(layers ? { layers } : {}),
       ...(layerSet ? { layerSet } : {})
     };

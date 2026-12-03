@@ -318,6 +318,7 @@ export type JobResultData = {
   result?: Record<string, unknown>;
   /** Seedream layer decomposition: the layers above the base image (`resultUrl`). */
   layers?: unknown[];
+  seedAudioArtifacts?: import('../../Projects/types/index.js').SeedAudioArtifact[];
   /** Ming Design-Layer composite and ordered frame descriptors. */
   layerSet?: unknown;
   /**

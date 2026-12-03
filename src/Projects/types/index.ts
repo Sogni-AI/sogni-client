@@ -1400,8 +1400,44 @@ export interface ImageProjectParams
   seedreamLayerTextRecognition?: boolean;
 }
 
+export interface SeedAudioArtifact {
+  id: string;
+  kind: 'audio' | 'video' | 'subtitle';
+  format: string;
+  trackType?: string;
+  description?: string;
+  languageRole?: 'source' | 'target';
+  sizeBytes: number;
+}
+
+export type SeedAudioInclude =
+  | 'video_url'
+  | 'subtitles.srt'
+  | 'subtitles.jsonl'
+  | 'subtitles_source.srt'
+  | 'subtitles_source.jsonl';
+
+export interface SeedAudioDubbing {
+  targetLanguage: string;
+  glossaries?: Array<{ source: string; target?: string }>;
+  customSubtitleUrl?: string;
+  dialogueEnhancement?: 'off' | 'low' | 'medium' | 'high';
+}
+
 export interface AudioProjectParams extends BaseProjectParams {
   type: 'audio';
+  /** Seed Audio 1.5. Use generate with a video and voice references to recast a scene. */
+  seedAudioOperation?: 'generate' | 'separate' | 'translate';
+  seedAudioInclude?: SeedAudioInclude[];
+  seedAudioQuoteId?: string;
+  seedAudioSampleRate?: 8000 | 16000 | 24000 | 32000 | 44100 | 48000;
+  seedAudioSpeechRate?: number;
+  seedAudioPitchRate?: number;
+  seedAudioLoudnessRate?: number;
+  seedAudioDubbing?: SeedAudioDubbing;
+  referenceAudioUrls?: string[];
+  referenceVideoUrls?: string[];
+  referenceImageUrls?: string[];
   /**
    * Duration of the audio in seconds (10-600, default: 30)
    */
@@ -1463,7 +1499,7 @@ export interface AudioProjectParams extends BaseProjectParams {
   /**
    * Output audio format. Can be 'mp3', 'flac', or 'wav'. Defaults to 'mp3'.
    */
-  outputFormat?: AudioOutputFormat;
+  outputFormat?: AudioOutputFormat | 'ogg_opus' | 'pcm';
   /**
    * Speech only. Preset studio voice to speak in, for models that offer them
    * (Qwen3-TTS CustomVoice: serena, vivian, uncle_fu, ryan, aiden, ono_anna,
@@ -1564,9 +1600,10 @@ export type ImageUrlParams = {
 export type MediaUrlParams = {
   id?: string;
   jobId: string;
-  type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo';
-  /** Select a separately exported final-frame image from a completed video. */
-  artifact?: 'lastFrame';
+  type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo' | 'referenceSubtitle';
+  /** Select a separately exported artifact belonging to this completed job. */
+  artifact?: 'lastFrame' | 'seedAudio';
+  seedAudioArtifactId?: string;
   contentType?: string;
 };
 

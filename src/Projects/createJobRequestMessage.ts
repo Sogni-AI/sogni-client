@@ -2219,6 +2219,29 @@ function applyAudioParams(
 ) {
   const keyFrame: Record<string, any> = { ...inputKeyframe };
 
+  if (params.modelId === 'seed-audio-1-5') {
+    for (const field of [
+      'seedAudioOperation',
+      'seedAudioDubbing',
+      'seedAudioInclude',
+      'seedAudioQuoteId',
+      'seedAudioSampleRate',
+      'seedAudioSpeechRate',
+      'seedAudioPitchRate',
+      'seedAudioLoudnessRate'
+    ] as const) {
+      if (params[field] !== undefined) keyFrame[field] = params[field];
+    }
+    for (const field of [
+      'referenceAudioUrls',
+      'referenceVideoUrls',
+      'referenceImageUrls'
+    ] as const) {
+      validateReferenceUrlArray(params[field], field);
+      if (params[field]?.length) keyFrame[field] = params[field];
+    }
+  }
+
   if (params.duration !== undefined) {
     keyFrame.duration = params.duration;
   }

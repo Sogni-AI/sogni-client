@@ -139,6 +139,7 @@ export interface JobCompleted extends JobEventBase {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  seedAudioArtifacts?: import('./index.js').SeedAudioArtifact[];
   layerSet?: MingLayerSet;
 }
 

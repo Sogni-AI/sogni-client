@@ -2055,6 +2055,29 @@ A hosted world build renders the paths, moments and collectibles a person chose 
 Read `run.waiting.reason` to see what the build needs: `cost_approval_required`, `review_required` or `insufficient_credit`. Each task's `generationId` (a path) or `interactionId` (a moment or collectible) is the World record to publish from the studio once approved.
 
 
+### Dub a video with Seed Audio 1.5
+
+On a deployment that serves `seed-audio-1-5`, request a translation quote against the video you intend to dub. The server measures and saves the source. Show the artist `quote.project.costInSpark` before they confirm the purchase.
+
+```ts
+const offer = await sogni.projects.quoteSeedAudioTranslation(sourceVideoUrl);
+// Continue after the artist accepts the displayed price.
+const dub = await sogni.projects.create({
+  type: 'audio', modelId: 'seed-audio-1-5', positivePrompt: '',
+  tokenType: 'spark', billingMode: 'tokens', numberOfMedia: 1,
+  seedAudioOperation: 'translate', seedAudioQuoteId: offer.quoteId,
+  seedAudioDubbing: { targetLanguage: 'es-MX' },
+  seedAudioInclude: ['video_url', 'subtitles.srt', 'subtitles_source.srt']
+});
+await dub.waitForCompletion();
+const job = dub.jobs[0];
+for (const file of job.seedAudioArtifacts ?? []) {
+  console.log(file.id, file.kind, file.format, await job.getSeedAudioArtifactUrl(file.id));
+}
+```
+
+The same file IDs work when the owner reopens the job. Request a fresh link for each download. For a dub from your own timed translation, pass `customSubtitleUrl` in `seedAudioDubbing` and request `video_url`. Automatic translation also accepts `glossaries` with a source term and an optional target translation.
+
 ### SAM 3 video selection
 
 `sam3_video_segment_fp16` tracks one selected object across an uploaded video.
