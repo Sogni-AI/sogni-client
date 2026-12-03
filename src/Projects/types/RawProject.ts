@@ -99,6 +99,7 @@ export interface RawJob {
   resultUrl?: string | null;
   resultKey?: string | null;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */

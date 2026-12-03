@@ -1429,6 +1429,8 @@ export interface AudioProjectParams extends BaseProjectParams {
   speaker?: string;
   /** Seed TTS 3.0 preset delivery. Speed and volume are multipliers (0.5–2), pitch is semitones (-12–12). */
   speechDelivery?: { speed?: number; volume?: number; pitch?: number };
+  /** Request SRT captions and word-level JSON timing with a Seed TTS 3.0 recording. */
+  speechCaptions?: boolean;
   /**
    * Speech only. A written direction for the delivery. On Qwen3-TTS CustomVoice
    * it restyles the chosen voice ("whispering, close to the mic") without
@@ -1524,8 +1526,8 @@ export type MediaUrlParams = {
   id?: string;
   jobId: string;
   type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo';
-  /** Select a separately exported final-frame image from a completed video. */
-  artifact?: 'lastFrame';
+  /** Select an additional file exported with a completed recording or video. */
+  artifact?: 'lastFrame' | 'speechCaptionsJson' | 'speechCaptionsSrt';
   contentType?: string;
 };
 

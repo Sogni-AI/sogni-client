@@ -1171,6 +1171,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           seed,
           resultUrl: downloadUrl,
           lastFrameUrl: data.lastFrameUrl,
+          hasSpeechCaptions: data.hasSpeechCaptions,
           lastFrameKey: data.lastFrameKey,
           outputFormat: data.outputFormat,
           // Set with the status, so a `completed` listener can already read them.
@@ -1200,6 +1201,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       ...(typeof seed === 'number' && Number.isFinite(seed) ? { seed } : {}),
       resultUrl: downloadUrl,
       lastFrameUrl: data.lastFrameUrl,
+      ...(typeof data.hasSpeechCaptions === 'boolean' ? { hasSpeechCaptions: data.hasSpeechCaptions } : {}),
       outputFormat: data.outputFormat,
       ...seedanceDraftFields,
       ...(data.lastFrameKey ? { lastFrameKey: data.lastFrameKey } : {}),
@@ -2357,6 +2359,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           ...(typeof job.seedUsed === 'number' ? { lastSeed: String(job.seedUsed) } : {}),
           triggeredNSFWFilter: Boolean(job.triggeredNSFWFilter),
           userCanceled: job.reason === 'artistCanceled',
+          hasSpeechCaptions: typeof job.hasSpeechCaptions === 'boolean'
+            ? job.hasSpeechCaptions
+            : ((job.result as Record<string, unknown> | undefined)?.hasSpeechCaptions as boolean | undefined),
           lastFrameUrl: (typeof job.lastFrameUrl === 'string'
             ? job.lastFrameUrl
             : (job.result as Record<string, unknown> | undefined)?.lastFrameUrl) as

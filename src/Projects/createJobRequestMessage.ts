@@ -2182,6 +2182,9 @@ function applyAudioParams(
   if (params.speechDelivery !== undefined) {
     keyFrame.speechDelivery = { ...params.speechDelivery };
   }
+  if (params.speechCaptions !== undefined) {
+    keyFrame.speechCaptions = params.speechCaptions;
+  }
   if (params.speaker !== undefined) {
     keyFrame.speaker = params.speaker;
   }

@@ -300,6 +300,7 @@ export type JobResultData = {
   resultUrl?: string;
   resultKey?: string;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
