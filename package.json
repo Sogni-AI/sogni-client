@@ -77,7 +77,7 @@
     "test:rest-errors": "npm run build && node scripts/check-rest-error-messages.cjs",
     "test:rest-retry-after": "npm run build && node scripts/check-rest-error-retry-after.cjs",
     "test:subscription-api": "npm run build && node scripts/check-subscription-api.cjs",
-    "test:model-options": "npm run build && node scripts/check-video-model-options.cjs",
+    "test:model-options": "npm run build && node scripts/check-video-model-options.cjs && node scripts/check-model-options-refresh.cjs",
     "test:video-estimates": "npm run build && node scripts/check-video-estimates.cjs",
     "test:seedance-task-type": "npm run build && node scripts/check-seedance-task-type.cjs && node scripts/check-seedance-r2v-example.cjs",
     "test:seedance-draft": "npm run build && node scripts/check-seedance-draft.cjs",
