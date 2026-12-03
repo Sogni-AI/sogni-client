@@ -95,6 +95,7 @@ import {
   isSegmentationModel,
   isPixal3dModel,
   isPixal3dMultiViewModel,
+  isSeedAudioModel,
   getPixal3dOrbitViewSlots,
   PIXAL3D_ORBIT_VIEW_SLOTS,
   PIXAL3D_IMAGE_TO_3D_MODEL_ID,
@@ -2219,7 +2220,7 @@ function applyAudioParams(
 ) {
   const keyFrame: Record<string, any> = { ...inputKeyframe };
 
-  if (params.modelId === 'seed-audio-1-5') {
+  if (isSeedAudioModel(params.modelId)) {
     for (const field of [
       'seedAudioOperation',
       'seedAudioDubbing',

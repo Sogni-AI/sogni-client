@@ -5,8 +5,7 @@ const Projects = require('../dist/Projects/index.js').default;
 const Job = require('../dist/Projects/Job.js').default;
 const { isAudioModel } = require('../dist/Projects/utils/index.js');
 
-async function verify() {
-  const modelId = 'seed-audio-1-5';
+async function verify(modelId = 'seed-audio-1-5') {
   const source = 'https://example.com/scene.mp4';
   const options = { type: 'audio', steps: { min: 1, max: 1, default: 1 } };
   const quote = { quoteId: 'quote-1', durationMs: 30000, expiresAt: '2030-01-01T00:00:00Z' };
@@ -29,7 +28,8 @@ async function verify() {
         }
       }
     },
-    source
+    source,
+    ...(modelId.endsWith('uncensored') ? [modelId] : [])
   );
   assert.equal(result, quote);
   const input = {
@@ -95,7 +95,7 @@ async function verify() {
   assert.equal(await job.getSeedAudioArtifactUrl(artifact.id), 'signed-url');
   await assert.rejects(job.getSeedAudioArtifactUrl('source-jsonl'));
 }
-verify()
+Promise.all([verify(), verify('seed-audio-1-5-uncensored')])
   .then(() => console.log('Seed Audio quote, transport and signed job artifact checks passed.'))
   .catch((err) => {
     console.error(err);
