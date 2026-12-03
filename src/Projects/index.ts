@@ -4370,7 +4370,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   // ============================================
 
   /** Quote a translation against the server's saved copy of the source video. */
-  async quoteSeedAudioTranslation(referenceVideoUrl: string) {
+  async quoteSeedAudioTranslation(referenceVideoUrl: string, modelId = 'seed-audio-1-5') {
     return this.client.socket.post<{
       quoteId: string;
       durationMs: number;
@@ -4379,7 +4379,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }>(
       '/api/v1/job-audio/quote',
       {
-        model: 'seed-audio-1-5',
+        model: modelId,
         seedAudioOperation: 'translate',
         referenceVideoUrls: [referenceVideoUrl],
         tokenType: 'spark',
