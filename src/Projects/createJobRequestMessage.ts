@@ -1,4 +1,9 @@
 import {
+  MING_LAYER_MODEL_ID,
+  validateMingLayerOptions,
+  validateMingLayerRecipe
+} from './utils/mingLayers.js';
+import {
   AudioProjectParams,
   ImageProjectParams,
   Sam3ImagePrompt,
@@ -15,6 +20,7 @@ import {
   VideoControlNetParams,
   VideoControlNetParamsRaw
 } from './types/ControlNetParams.js';
+import { isMinimaxH3ControlModel, validateMinimaxH3Control } from './minimaxH3Control.js';
 import {
   validateNumber,
   validateCustomImageSize,
@@ -746,7 +752,15 @@ function validateMinimaxH3Params(params: VideoProjectParams): void {
   const isPrism = isMinimaxH3PrismModel(params.modelId);
   const isTurbo = isMinimaxH3TurboModel(params.modelId);
   const isBalanced = isMinimaxH3BalancedModel(params.modelId);
-  const expectedSteps = isFastH3Reference || isPrism ? 8 : isTurbo ? 4 : isBalanced ? 8 : 20;
+  const expectedSteps = isMinimaxH3ControlModel(params.modelId)
+    ? 40
+    : isFastH3Reference || isPrism
+      ? 8
+      : isTurbo
+        ? 4
+        : isBalanced
+          ? 8
+          : 20;
   if (params.steps !== undefined && params.steps !== expectedSteps) {
     const tier = isFastH3Reference
       ? ' FastH3 Reference'
@@ -1252,7 +1266,16 @@ function getControlNet(params: ControlNetParams): ControlNetParamsRaw[] {
   return [cn];
 }
 
-function getVideoControlNet(params: VideoControlNetParams): VideoControlNetParamsRaw[] {
+/**
+ * LTX 2.5/2.3 sends the name and a 0-1 strength. MiniMax H3 Control also takes a 0-1
+ * strength (the model author's documented range; higher values break the video), plus
+ * preprocess and the guidance window, which only it reads, so they are sent only for
+ * that model.
+ */
+function getVideoControlNet(
+  params: VideoControlNetParams,
+  isMinimaxH3Control: boolean
+): VideoControlNetParamsRaw[] {
   const cn: VideoControlNetParamsRaw = {
     name: params.name
   };
@@ -1262,6 +1285,17 @@ function getVideoControlNet(params: VideoControlNetParams): VideoControlNetParam
       max: 1,
       propertyName: 'strength'
     });
+  }
+  if (isMinimaxH3Control) {
+    if (params.preprocess !== undefined) cn.preprocess = params.preprocess;
+    if (params.guidanceStart !== undefined) cn.controlGuidanceStart = params.guidanceStart;
+    if (params.guidanceEnd !== undefined) cn.controlGuidanceEnd = params.guidanceEnd;
+    if (params.preserveUnmasked !== undefined) {
+      if (typeof params.preserveUnmasked !== 'boolean') {
+        throw new Error('controlNet.preserveUnmasked must be a boolean');
+      }
+      if (params.preserveUnmasked) cn.preserveUnmasked = true;
+    }
   }
   return [cn];
 }
@@ -1449,7 +1483,37 @@ function applyImageParams(
   // sogni-socket normalizes values for both ComfyUI and Forge workers.
   if (isComfyModel(params.modelId)) {
     // ComfyUI models use comfySampler/comfyScheduler fields
-    if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+    if (params.modelId === MING_LAYER_MODEL_ID) {
+      validateMingLayerRecipe(params);
+      const source = params.startingImage;
+      if (
+        !(
+          source === true ||
+          (source instanceof Blob && source.size > 0) ||
+          (source instanceof Uint8Array && source.byteLength > 0)
+        ) ||
+        params.contextImages?.length ||
+        params.controlNet ||
+        params.gptImageMask ||
+        params.gptImageMaskUrl
+      ) {
+        throw new Error('Ming Image 0.2 Design-Layer requires exactly one starting image');
+      }
+      if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
+        throw new Error('Ming Image 0.2 Design-Layer does not support negative prompts or LoRAs');
+      }
+      keyFrame.steps = 12;
+      keyFrame.guidanceScale = 2;
+      keyFrame.comfySampler = 'euler';
+      keyFrame.comfyScheduler = 'simple';
+      keyFrame.seed = params.seed ?? 42;
+      if (params.transparentBackground === true)
+        throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+      keyFrame.hasStartingImage = true;
+      delete keyFrame.negativePrompt;
+      delete keyFrame.strength;
+      keyFrame.strengthIsEnabled = false;
+    } else if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
       validateMingImageOptions(params);
       keyFrame.steps = MING_IMAGE_DESIGN_RECIPE.steps;
       keyFrame.guidanceScale = MING_IMAGE_DESIGN_RECIPE.guidance;
@@ -1467,7 +1531,7 @@ function applyImageParams(
     keyFrame.timeStepSpacing = validateScheduler(params.scheduler, options);
   }
 
-  if (params.startingImage) {
+  if (params.startingImage && params.modelId !== MING_LAYER_MODEL_ID) {
     keyFrame.hasStartingImage = true;
     keyFrame.strengthIsEnabled = true;
     keyFrame.strength =
@@ -1882,6 +1946,7 @@ function applyVideoParams(
     if (params.numberOfMedia !== 1) throw new Error('Upscale one source video per project.');
   }
   rejectRetiredOutputScale(params);
+  validateMinimaxH3Control(params);
   validateMinimaxH3Params(params);
   const keyFrame: Record<string, any> = { ...inputKeyframe };
   if (params.referenceVideoCompression !== undefined) {
@@ -1940,6 +2005,10 @@ function applyVideoParams(
   }
   if (params.referenceMask && usesReferenceMask(params)) {
     keyFrame.hasReferenceMask = true;
+  }
+  if (isMinimaxH3ControlModel(params.modelId)) {
+    if (params.referenceMaskVideo) keyFrame.hasReferenceVideo2 = true;
+    if (params.controlVideo) keyFrame.hasReferenceVideo3 = true;
   }
   const referenceVideoUrls = asReferenceUrlArray(params.referenceVideoUrls);
   if (referenceVideoUrls.length) {
@@ -2092,9 +2161,13 @@ function applyVideoParams(
     keyFrame.lastFrameStrength = params.lastFrameStrength;
   }
 
-  // Control parameters for LTX 2.5/2.3 v2v workflows
+  // Control parameters for LTX 2.5/2.3 v2v and MiniMax H3 Control. Without a
+  // controlNet, the server runs MiniMax H3 Control with depth.
   if (params.controlNet) {
-    keyFrame.currentControlNetsJob = getVideoControlNet(params.controlNet);
+    keyFrame.currentControlNetsJob = getVideoControlNet(
+      params.controlNet,
+      isMinimaxH3ControlModel(params.modelId)
+    );
   }
 
   // Detailer LoRA strength for LTX 2.5/2.3 v2v IC-Control workflows
@@ -2214,6 +2287,13 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   ) {
     throw new Error('sam3VideoPrompt requires the SAM 3 video selection model.');
   }
+  const mingLayers =
+    params.modelId === MING_LAYER_MODEL_ID ? (params as ImageProjectParams).mingLayers : undefined;
+  validateMingLayerOptions(
+    params.modelId,
+    mingLayers,
+    options.type === 'image' ? options.mingLayerCounts : undefined
+  );
   const template = getTemplate();
   const worldGenerationReceipt = normalizeWorldGenerationReceipt(params.worldGenerationReceipt);
   const negativePrompt =
@@ -2300,7 +2380,9 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     // No utility workflow has intermediate images to preview: segmentation
     // returns one mask and Pixal3D a 3D reconstruction.
     previews:
-      isSegmentationModel(params.modelId) || isPixal3dModel(params.modelId)
+      isSegmentationModel(params.modelId) ||
+      isPixal3dModel(params.modelId) ||
+      params.modelId === MING_LAYER_MODEL_ID
         ? 0
         : isImageParams(params)
           ? params.numberOfPreviews || 0
@@ -2321,6 +2403,7 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     ...workloadAttributionToWireFields(params.attribution)
   };
 
+  if (mingLayers !== undefined) jobRequest.mingLayers = mingLayers;
   if (params.network) {
     jobRequest.network = params.network;
   }

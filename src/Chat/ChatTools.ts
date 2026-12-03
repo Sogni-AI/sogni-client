@@ -1,3 +1,4 @@
+import { MING_LAYER_MODEL_ID } from '../Projects/utils/mingLayers.js';
 import type ProjectsApi from '../Projects/index.js';
 import type { AuthManager } from '../lib/AuthManager/index.js';
 import { captureRequestSession } from '../lib/requestSession.js';
@@ -156,6 +157,7 @@ function imageModelFilter(
 ): (modelId: string) => boolean {
   return (modelId) =>
     (!filter || filter(modelId)) &&
+    modelId !== MING_LAYER_MODEL_ID &&
     modelId !== KANDINSKY_IMAGESR2_MODEL_ID &&
     (modelId === requestedModel ||
       (modelId !== MING_IMAGE_DESIGN_MODEL_ID &&
@@ -526,6 +528,9 @@ class ChatToolsApi {
     options?: ToolExecutionOptions
   ): Promise<ToolExecutionResult> {
     const requestedModel = resolveHostedToolModelSelector('generate_image', args);
+    if (requestedModel === MING_LAYER_MODEL_ID) {
+      throw new Error('Use decompose_image with a source image for Ming Image 0.2 Design-Layer');
+    }
     const modelId = await this.selectModel({
       mediaType: 'image',
       requestedModel,

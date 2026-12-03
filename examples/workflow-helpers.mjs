@@ -1028,6 +1028,15 @@ export const MODELS = {
     }
   },
 
+  imageLayers: {
+    'ming-image-design-layer': {
+      id: 'ming_image_02_design_layer_int8_convrot',
+      name: 'Ming Image 0.2 Design-Layer',
+      defaultSteps: 12,
+      defaultGuidance: 2
+    }
+  },
+
   // Image Edit Models (ComfyUI worker)
   // Note: Optional LoRAs (like Multiple Angles) should be supported through regular workflows
   // by allowing CFG to be specified per-job. Regular editing uses CFG 4.0, LoRA uses CFG 1.0.

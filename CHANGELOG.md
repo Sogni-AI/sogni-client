@@ -1,3 +1,39 @@
+# [5.96.0](https://github.com/Sogni-AI/sogni-client/compare/v5.95.1...v5.96.0) (2026-12-03)
+
+
+### Features
+
+* **projects:** add an opt-in refresh for cached model options ([05541ab](https://github.com/Sogni-AI/sogni-client/commit/05541abe9f165f2ac83f398e1fca76320faf12b9))
+
+## [5.95.1](https://github.com/Sogni-AI/sogni-client/compare/v5.95.0...v5.95.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **projects:** keep layer descriptions out of estimate URLs ([7176213](https://github.com/Sogni-AI/sogni-client/commit/7176213d86834eeeea585f3801c19dcfc560f19b))
+* **projects:** validate encoded layer names before quoting ([40f79ef](https://github.com/Sogni-AI/sogni-client/commit/40f79ef3f20f02fc549b0dc85ad2b6d5f7ef394d))
+
+# [5.95.0](https://github.com/Sogni-AI/sogni-client/compare/v5.94.0...v5.95.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** pin protocol alpha.68 for Ming image layer decomposition ([231731b](https://github.com/Sogni-AI/sogni-client/commit/231731b333ddf72ab9efbe818be9e9837e5fbed4))
+* **projects:** read qualified layer counts from the model tier ([1ed77f1](https://github.com/Sogni-AI/sogni-client/commit/1ed77f104ba485f298cc943362b6f97495464180))
+
+
+### Features
+
+* **projects:** expose available Ming layer controls ([ef7a8a5](https://github.com/Sogni-AI/sogni-client/commit/ef7a8a5ce5f8e245f06ebb3243dc99f766880a49))
+* **projects:** support image layer decomposition ([60dafd2](https://github.com/Sogni-AI/sogni-client/commit/60dafd2c4d11679082e148d137d2952de19432ea))
+
+# [5.94.0](https://github.com/Sogni-AI/sogni-client/compare/v5.93.0...v5.94.0) (2026-12-02)
+
+
+### Features
+
+* **video:** support opt-in MiniMax H3 Control requests ([58e8d83](https://github.com/Sogni-AI/sogni-client/commit/58e8d83723ae10c2eadfe4522f532a1863e61fc9))
+
 # [5.93.0](https://github.com/Sogni-AI/sogni-client/compare/v5.92.0...v5.93.0) (2026-12-02)
 
 

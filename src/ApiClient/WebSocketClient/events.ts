@@ -319,6 +319,8 @@ export type JobResultData = {
   result?: Record<string, unknown>;
   /** Seedream layer decomposition: the layers above the base image (`resultUrl`). */
   layers?: unknown[];
+  /** Ming Design-Layer composite and ordered frame descriptors. */
+  layerSet?: unknown;
   /**
    * @deprecated Use `resultUrl`. Kept for older video worker/socket payload compatibility.
    */
@@ -682,6 +684,7 @@ export type RecoveredWorkerJobStatus =
  * for legacy native clients and must not be used to distinguish jobs.
  */
 export interface RecoveredWorkerJob {
+  result?: Record<string, unknown>;
   waitingReason?: import('../../Projects/types/WaitingReason.js').WaitingReason | null;
   id: string;
   SID?: number | string;

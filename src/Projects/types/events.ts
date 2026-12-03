@@ -1,4 +1,4 @@
-import { AvailableModel, ImageLayer } from './index.js';
+import { AvailableModel, ImageLayer, MingLayerSet } from './index.js';
 import ErrorData from '../../types/ErrorData.js';
 import type {
   JobPreparation,
@@ -140,6 +140,7 @@ export interface JobCompleted extends JobEventBase {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  layerSet?: MingLayerSet;
 }
 
 export interface JobError extends JobEventBase {

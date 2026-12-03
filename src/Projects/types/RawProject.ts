@@ -1,3 +1,4 @@
+import type { MingLayerSet } from './index.js';
 import { SupernetType } from '../../ApiClient/WebSocketClient/types.js';
 import type { ProjectFailure } from '../index.js';
 import type { JobProvenance } from './JobProvenance.js';
@@ -109,7 +110,7 @@ export interface RawJob {
   /** Seedance 2.5 final: the Sogni job id of the draft it finalized. */
   seedanceDraftJobId?: string;
   seedanceDraftFinalResolution?: '1080p' | '4k';
-  result?: JobProvenance & Record<string, unknown>;
+  result?: JobProvenance & Record<string, unknown> & { layerSet?: MingLayerSet };
 }
 
 export interface CostActual {

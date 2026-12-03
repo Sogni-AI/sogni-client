@@ -17,6 +17,7 @@ export type SogniHostedToolName =
   | 'image_to_3d'
   | 'remove_background'
   | 'segment_image'
+  | 'decompose_image'
   | 'generate_image'
   | 'generate_video'
   | 'generate_music'
@@ -111,6 +112,10 @@ export const SogniTools = {
   imageTo3d: imageTo3dTool,
   removeBackground: removeBackgroundTool,
   segmentImage: segmentImageTool,
+  /** Include explicitly when offering image layer decomposition through hosted chat. */
+  get decomposeImage(): ToolDefinition {
+    return getHostedTool('decompose_image');
+  },
   generateImage: generateImageTool,
   editImage: editImageTool,
   generateVideo: generateVideoTool,
@@ -139,7 +144,7 @@ export const SogniTools = {
   composeWorkflow: composeWorkflowTool,
   composeWorkflowTemplate: composeWorkflowTemplateTool,
   /**
-   * Full canonical hosted creative-tools surface — generation
+   * Default hosted creative-tools surface — generation
    * tools, image adapters, video composition / post-production, and
    * synchronous composition tools. Sourced from
    * `@sogni-ai/sogni-protocol/manifests/openai-tools.json` plus SDK-local
@@ -149,7 +154,7 @@ export const SogniTools = {
    * advisory hints to the LLM, not access control.
    */
   get all(): ToolDefinition[] {
-    return [...hostedTools];
+    return hostedTools.filter((tool) => tool.function.name !== 'decompose_image');
   }
 };
 

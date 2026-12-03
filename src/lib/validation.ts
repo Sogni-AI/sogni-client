@@ -2,6 +2,7 @@ import { resolveGptImageGifSize } from './gptImageGif.js';
 export { resolveGptImageGifSize } from './gptImageGif.js';
 import { ApiError } from '../ApiClient/index.js';
 import { ModelOptions } from '../Projects/types/ModelOptions.js';
+import { MING_LAYER_MODEL_ID } from '../Projects/utils/mingLayers.js';
 import type { ImageProjectParams } from '../Projects/types/index.js';
 
 const GPT_IMAGE_MODEL_IDS = new Set([
@@ -601,7 +602,7 @@ export function validateTeacacheThreshold(value?: number): number | undefined {
 }
 
 export function isComfyModel(modelId: string): boolean {
-  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return true;
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID || modelId === MING_LAYER_MODEL_ID) return true;
   const COMFY_PREFIXES = [
     'z_image_',
     'dark_beast_z_image_',
@@ -632,7 +633,7 @@ export function isComfyModel(modelId: string): boolean {
  * - Default: 3 images
  */
 export function getMaxContextImages(modelId: string): number {
-  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return 0;
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID || modelId === MING_LAYER_MODEL_ID) return 0;
   if (isMossImageModel(modelId)) return 0;
   if (isGptImageModel(modelId)) {
     return 16;

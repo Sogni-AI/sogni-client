@@ -10,6 +10,7 @@ import type {
   RecoveredWorkerJobStatus
 } from '../ApiClient/WebSocketClient/events.js';
 import type { ProjectParams } from './types/index.js';
+import { MING_LAYER_MODEL_ID } from './utils/mingLayers.js';
 import type ErrorData from '../types/ErrorData.js';
 import { KANDINSKY_IMAGESR2_MODEL_ID, KANDINSKY_IMAGESR2_VARIANTS } from '../lib/validation.js';
 
@@ -101,6 +102,9 @@ export function projectParamsFromRecoveredProject(project: RecoveredProject): Pr
     numberOfMedia,
     positivePrompt: typeof keyFrame.positivePrompt === 'string' ? keyFrame.positivePrompt : ''
   };
+  if (base.modelId === MING_LAYER_MODEL_ID && request.mingLayers !== undefined) {
+    base.mingLayers = request.mingLayers;
+  }
   if (typeof keyFrame.negativePrompt === 'string' && keyFrame.negativePrompt) {
     base.negativePrompt = keyFrame.negativePrompt;
   }

@@ -26,7 +26,10 @@ import {
   AudioProjectParams,
   VideoEstimateRequest,
   AudioEstimateRequest,
-  ImageLayer
+  ImageLayer,
+  MingLayerPart,
+  MingLayerPlanRequest,
+  MingLayerSet
 } from './types/index.js';
 import {
   type ArtistCancelConfirmation,
@@ -115,7 +118,13 @@ import {
 } from './utils/index.js';
 import { getFileContentType } from './utils/fileContentType.js';
 import { assertImageUploadBody } from './utils/imageUploadBody.js';
-import { imageLayersFromResult } from './utils/imageLayers.js';
+import {
+  MING_LAYER_MODEL_ID,
+  validateMingLayerOptions,
+  validateMingLayerRecipe
+} from './utils/mingLayers.js';
+import { imageLayersFromResult, mingLayerSetFromResult } from './utils/imageLayers.js';
+import { getMinimaxH3ControlUploads, isMinimaxH3ControlModel } from './minimaxH3Control.js';
 import { TokenType } from '../types/token.js';
 import type { JobProvenance } from './types/JobProvenance.js';
 import {
@@ -522,6 +531,8 @@ export interface ProjectFailure {
  * One render of a project returned by {@link ProjectsApi.getResult}.
  */
 export interface ProjectResultJob {
+  /** Editable PNGs from a completed Ming Design-Layer project. */
+  layerSet?: MingLayerSet;
   /** The render's result id (the `imgID` of its events). */
   id: string;
   /**
@@ -795,6 +806,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const { modelId } = evidence;
     if (modelId) {
       if (isModelArtifactModel(modelId)) return 'model';
+      if (modelId === MING_LAYER_MODEL_ID) return 'image';
       const catalog = this._catalogMediaKind(modelId);
       if (catalog) return catalog;
       if (isVideoModel(modelId)) return 'video';
@@ -1113,17 +1125,24 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // A frame claiming both is contradictory; resolve it to withheld so a
     // client never chases media that may not exist.
     const withheld = data.triggeredNSFWFilter === true && data.nsfwDetected !== true;
+    const isMingLayer = project?.params.modelId === MING_LAYER_MODEL_ID;
+    const layerSet =
+      (!project || isMingLayer) && !withheld && !data.userCanceled
+        ? mingLayerSetFromResult(data.layerSet ?? data.result?.layerSet)
+        : undefined;
     const passNSFWCheck = !withheld || !project || project.params.disableNSFWFilter;
     let downloadUrl = data.resultUrl || data.videoUrl || data.videoFile || null; // Use result URL from event if provided
 
     // If no resultUrl provided and NSFW check passes, generate download URL
     if (!downloadUrl && passNSFWCheck && !data.userCanceled) {
       const result = resultMediaEvidence(data);
-      const kind = this._resultMediaKind({
-        modelId: project?.params.modelId,
-        projectType: project?.params.type,
-        result
-      });
+      const kind = layerSet
+        ? 'image'
+        : this._resultMediaKind({
+            modelId: project?.params.modelId,
+            projectType: project?.params.type,
+            result
+          });
       if (!kind) {
         // A result for a project this client does not track (another tab's, or
         // one recovery has not rebuilt yet) whose frame names no kind. Reading
@@ -1154,7 +1173,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     let seed = data.lastSeed !== undefined ? Number(data.lastSeed) : undefined;
     const provenance = jobProvenanceFromResult(data);
     const seedanceDraftFields = seedanceDraftResultFields(data);
-    const layers = imageLayersFromResult(data.layers);
+    const layers = isMingLayer || layerSet ? undefined : imageLayersFromResult(data.layers);
     if (project) {
       const job = project.job(data.imgID);
       if (job) {
@@ -1187,7 +1206,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
           userCanceled: Boolean(data.userCanceled),
           ...(provenance ? { provenance } : {}),
-          ...(layers ? { layers } : {})
+          ...(layers ? { layers } : {}),
+          ...(layerSet ? { layerSet } : {})
         });
       }
     }
@@ -1210,7 +1230,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
       userCanceled: Boolean(data.userCanceled),
       ...(provenance ? { provenance } : {}),
-      ...(layers ? { layers } : {})
+      ...(layers ? { layers } : {}),
+      ...(layerSet ? { layerSet } : {})
     });
   }
 
@@ -1600,6 +1621,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           userCanceled: boolean;
           provenance?: JobProvenance;
           layers?: ImageLayer[];
+          layerSet?: MingLayerSet;
           step?: number;
           seed?: number;
         } = {
@@ -1610,7 +1632,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           nsfwSources: Array.isArray(event.nsfwSources) ? [...event.nsfwSources] : [],
           userCanceled: event.userCanceled,
           ...(event.provenance ? { provenance: event.provenance } : {}),
-          ...(event.layers ? { layers: event.layers } : {})
+          ...(event.layers ? { layers: event.layers } : {}),
+          ...(event.layerSet ? { layerSet: event.layerSet } : {})
         };
         if (typeof event.steps === 'number') {
           delta.step = event.steps;
@@ -2380,7 +2403,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             ? jobProvenanceFromResult(job.result as Partial<JobResultData>)
             : {}),
           ...(job.result && typeof job.result === 'object'
-            ? { layers: (job.result as Partial<JobResultData>).layers }
+            ? {
+                layers: (job.result as Partial<JobResultData>).layers,
+                layerSet: job.result.layerSet
+              }
             : {})
         });
         replayRevision = project._queueRevision;
@@ -2566,9 +2592,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             outputFormat: 'png'
           } as ProjectParams)
         : data;
-    // Pixal3D reconstructs a 3D artifact, so there are no intermediate images
-    // to preview. Normalize here as well as on the wire so the Project's own
-    // params agree with the request that was actually sent.
+    // Keep the project metadata aligned with the fixed recipe and preview count on the wire.
+    if (normalizedData.type === 'image' && normalizedData.modelId === MING_LAYER_MODEL_ID) {
+      normalizedData = {
+        ...normalizedData,
+        numberOfPreviews: 0,
+        steps: normalizedData.steps ?? 12
+      };
+    }
     if (normalizedData.type === 'image' && isModelArtifactModel(normalizedData.modelId)) {
       normalizedData = { ...normalizedData, numberOfPreviews: 0 } as ProjectParams;
     }
@@ -2927,6 +2958,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (data?.referenceMask && data.referenceMask !== true && usesReferenceMask(data)) {
       await this.uploadReferenceMask(project.id, data.referenceMask);
     }
+    if (isMinimaxH3ControlModel(data.modelId)) {
+      await Promise.all(
+        getMinimaxH3ControlUploads(data).map(({ id, media }) =>
+          typeof media === 'boolean' ? undefined : this.uploadReferenceVideo(project.id, media, id)
+        )
+      );
+    }
   }
 
   private _annotateVideoAssetContentTypes(request: Record<string, any>, data: VideoProjectParams) {
@@ -3095,6 +3133,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             assertSession();
           }
         }
+      }
+      if (
+        modelId === MING_LAYER_MODEL_ID &&
+        status === 'completed' &&
+        entry.urlUnavailable !== 'sensitiveContent'
+      ) {
+        const layerSet = mingLayerSetFromResult(job.result?.layerSet);
+        if (layerSet) entry.layerSet = layerSet;
       }
       jobs.push(entry);
     }
@@ -3839,6 +3885,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
   }
 
+  /** Plan editable parts from an image. Review the returned list before quoting the image project. */
+  async planLayers(params: MingLayerPlanRequest): Promise<{ layers: MingLayerPart[] }> {
+    return this.client.rest.post<{ layers: MingLayerPart[] }>('/v1/image/planLayers', {
+      ...params
+    });
+  }
+
   // ============================================
   // COST ESTIMATION
   // ============================================
@@ -3872,8 +3925,23 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     billingMode,
     priorityMode,
     includeMonthlyFairUse,
-    templateVariant
+    templateVariant,
+    mingLayers
   }: EstimateRequest): Promise<CostEstimation> {
+    if (model === MING_LAYER_MODEL_ID) {
+      validateMingLayerRecipe({
+        steps: stepCount,
+        guidance,
+        sampler,
+        outputFormat,
+        numberOfMedia: imageCount,
+        startingImageStrength
+      });
+      if (contextImages || cnEnabled)
+        throw new Error('Ming Image 0.2 Design-Layer requires exactly one startingImage');
+      stepCount = 12;
+      previewCount = 0;
+    }
     let apiVersion = 2;
     // Ming Image 0.2 Design always runs its fixed recipe, so quote that recipe whatever was
     // passed, and refuse a canvas creation would refuse before anything is requested.
@@ -3893,6 +3961,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         validateKandinskyImageSr2Source(variant as KandinskyImageSr2Variant, width, height);
     }
     const modelOptions = await this.getModelOptions(model);
+    if (model === MING_LAYER_MODEL_ID) {
+      validateMingLayerOptions(
+        model,
+        mingLayers,
+        modelOptions.type === 'image' ? modelOptions.mingLayerCounts : undefined
+      );
+    }
     if (outputFormat === 'gif' && (!sizePreset || sizePreset === 'custom' || width || height)) {
       const size = resolveGptImageGifSize(width, height, gptImageFrameCount);
       width = size.width;
@@ -3928,6 +4003,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         MING_IMAGE_DESIGN_RECIPE.sampler,
         contextImages || 0
       );
+    } else if (model === MING_LAYER_MODEL_ID) {
+      apiVersion = 3;
+      pathParams.push(2, 'euler', 0);
     } else if (sampler || contextImages !== undefined) {
       apiVersion = 3;
       pathParams.push(guidance || 0);
@@ -3935,6 +4013,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       pathParams.push(contextImages || 0);
     }
     const queryParams = new URLSearchParams();
+    if (model === MING_LAYER_MODEL_ID && mingLayers !== undefined) {
+      const { bucket, layerCount, mode, layers } = mingLayers;
+      queryParams.set(
+        'mingLayers',
+        JSON.stringify({
+          bucket,
+          mode,
+          layerCount: layerCount ?? layers?.length,
+          hasOrderedList: layers !== undefined,
+          hasBoxes: layers?.some((part) => part.box !== undefined) ?? false
+        })
+      );
+    }
     if (gptImageQuality) queryParams.set('gptImageQuality', gptImageQuality);
     if (gptImageFrameCount !== undefined)
       queryParams.set('gptImageFrameCount', String(gptImageFrameCount));
@@ -4429,8 +4520,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * Returns the server-advertised controls for a model. Video options include
    * width and height ranges and the optional total-pixel budget so clients can
    * build selectors from the same constraints enforced by the Supernet.
+   *
+   * The model list and tier table are cached for 24 hours. Pass
+   * `{ forceRefresh: true }` to expire both caches before the lookup.
+   * They are read again in the same order as after normal expiry.
    */
-  async getModelOptions(modelId: string): Promise<ModelOptions> {
+  async getModelOptions(
+    modelId: string,
+    options: { forceRefresh?: boolean } = {}
+  ): Promise<ModelOptions> {
+    if (options?.forceRefresh === true) {
+      this._supportedModels = { ...this._supportedModels, updatedAt: new Date(0) };
+      this._modelTiers = { ...this._modelTiers, updatedAt: new Date(0) };
+    }
     const models = await this.getSupportedModels();
     const tiers = await this._getModelTiers();
     const model = models.find((m) => m.id === modelId);
@@ -4448,7 +4550,25 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       return mapVideoTier(tier);
     }
     if (isComfyImageTier(tier)) {
-      return mapComfyImageTier(tier);
+      const options = mapComfyImageTier(tier);
+      if (modelId === MING_LAYER_MODEL_ID) {
+        options.mingLayerModes = tier.mingLayerModes ?? [];
+        options.mingLayerPlan = tier.mingLayerPlan === true;
+      }
+      if (
+        modelId === MING_LAYER_MODEL_ID &&
+        tier.mingLayerPricing?.warmSecondsByBucketAndLayerCount
+      ) {
+        options.mingLayerCounts = {};
+        for (const bucket of [512, 1024] as const) {
+          const cells = tier.mingLayerPricing.warmSecondsByBucketAndLayerCount[bucket];
+          if (cells)
+            options.mingLayerCounts[bucket] = Object.entries(cells)
+              .filter(([, seconds]) => Number.isFinite(seconds) && seconds > 0)
+              .map(([count]) => Number(count));
+        }
+      }
+      return options;
     }
     if (isAudioTier(tier)) {
       return mapAudioTier(tier);
