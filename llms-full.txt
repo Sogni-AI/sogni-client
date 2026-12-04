@@ -526,6 +526,10 @@ On supported servers, `projects.create()` checks for an account-owned saved copy
 of each image, video or audio file before uploading it again. Other accounts
 cannot reuse or list that private file. Older servers and ineligible accounts
 continue using ordinary uploads. Transfer and verification errors stop submission.
+Pass `savedUploads: false` in `SogniClient.createInstance()` (or on an individual
+`projects.create()` call) to skip automatic saved uploads and upload directly via
+one-off presigned URLs (useful for multi-user server setups). Explicit
+`sogni.projects.assets` calls remain available either way.
 
 ```javascript
 const saved = await sogni.projects.assets.upload(file, 'image/png', 'Reference');

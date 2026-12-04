@@ -195,7 +195,145 @@ async function main() {
     projects.getModelOptions = async () => ({ type: 'image', steps: { min: 1, max: 1, step: 1, default: 1 }, guidance: { min: 0, max: 1, step: 0.1, default: 0 }, sampler: { allowed: [], default: null }, scheduler: { allowed: [], default: null } });
     await assert.rejects(() => projects.create({ type: 'image', modelId: 'birefnet_image_background_removal_fp16', positivePrompt: '', numberOfMedia: 1, startingImage: file }), /Checksum/);
     assert.equal(sent.some(message => message.type === 'jobRequest'), false, 'verification failure must precede socket submission');
-    process.stdout.write('Reusable upload checks passed: single upload, cross-project binding, owner-scoped management, fallback, and pre-submission errors.\n');
+
+    // savedUploads: false (client-level and per-project) skips /v1/assets/* and uploads via direct presigned URLs.
+    const { SogniClient } = require('../dist/index.js');
+    const optOutCalls = [];
+    const directPuts = [];
+    const directSent = [];
+    global.fetch = async (url, init) => {
+      directPuts.push({
+        url,
+        method: init.method,
+        redirect: init.redirect,
+        credentials: init.credentials,
+        hasSignal: Boolean(init.signal)
+      });
+      return { ok: true, status: 200 };
+    };
+    const directRest = {
+      async get(path, params) {
+        optOutCalls.push({ method: 'GET', path, params });
+        if (path === '/v1/assets') return { data: { assets: [record], limits: {} } };
+        if (path.startsWith('/v1/assets')) throw new Error(`Unexpected saved-uploads GET: ${path}`);
+        if (path === '/v1/image/uploadUrl') return { data: { uploadUrl: `https://direct.example.test/image/${params.type}` } };
+        if (path === '/v1/media/uploadUrl') return { data: { uploadUrl: `https://direct.example.test/media/${params.type}` } };
+        throw new Error(`Unexpected GET: ${path}`);
+      },
+      async post(path) {
+        optOutCalls.push({ method: 'POST', path });
+        throw new Error(`Unexpected saved-uploads POST: ${path}`);
+      }
+    };
+    const directClient = Object.assign(new EventEmitter(), {
+      rest: directRest,
+      socket: Object.assign(new EventEmitter(), { send: async (type, data) => directSent.push({ type, data }) }),
+      logger: { debug() {}, info() {}, warn() {}, error() {} }
+    });
+    const directProjects = new ProjectsApi({ client: directClient, eip712: {}, savedUploads: false });
+    directProjects.getModelOptions = projects.getModelOptions;
+    const directProject = await directProjects.create({
+      type: 'image',
+      modelId: 'birefnet_image_background_removal_fp16',
+      positivePrompt: '',
+      numberOfMedia: 1,
+      startingImage: file
+    });
+    directProject._dispose();
+    await directProjects.uploadReferenceImage('direct-video-project', file);
+    await directProjects.uploadReferenceAudio('direct-audio-project', new Blob(['audio'], { type: 'audio/wav' }));
+    assert.equal(optOutCalls.some(c => c.path.startsWith('/v1/assets')), false, 'savedUploads: false must never call /v1/assets/* during uploads');
+    assert.deepEqual(directPuts, [
+      { url: 'https://direct.example.test/image/startingImage', method: 'PUT', redirect: 'error', credentials: 'omit', hasSignal: true },
+      { url: 'https://direct.example.test/image/referenceImage', method: 'PUT', redirect: 'error', credentials: 'omit', hasSignal: true },
+      { url: 'https://direct.example.test/media/referenceAudio', method: 'PUT', redirect: 'error', credentials: 'omit', hasSignal: true }
+    ]);
+    assert.equal('savedUploads' in directSent[0].data, false, 'savedUploads must never leak onto jobRequest wire payload');
+    assert.equal('savedUploads' in directSent[0].data.keyFrames[0], false, 'savedUploads must never leak onto keyFrames wire payload');
+    // Explicit projects.assets.* calls still work on a savedUploads: false client.
+    assert.deepEqual((await directProjects.assets.list()).assets, [record]);
+
+    // Concurrent per-project savedUploads: false and savedUploads: true on one shared ProjectsApi stay isolated.
+    let assetCallsOnOverride = 0;
+    let directCallsOnOverride = 0;
+    const mixedSent = [];
+    const mixedRest = {
+      async get(path, params) {
+        if (path.startsWith('/v1/assets')) {
+          assetCallsOnOverride += 1;
+          return { data: { enabled: true } };
+        }
+        if (path === '/v1/image/uploadUrl') {
+          directCallsOnOverride += 1;
+          return { data: { uploadUrl: `https://direct.example.test/override/${params.type}` } };
+        }
+        throw new Error(`Unexpected GET: ${path}`);
+      },
+      async post(path, data) {
+        assetCallsOnOverride += 1;
+        return rest.post(path, data);
+      }
+    };
+    const mixedClient = Object.assign(new EventEmitter(), {
+      rest: mixedRest,
+      socket: Object.assign(new EventEmitter(), { send: async (type, data) => mixedSent.push({ type, data }) }),
+      logger: { debug() {}, info() {}, warn() {}, error() {} }
+    });
+    const sharedProjects = new ProjectsApi({ client: mixedClient, eip712: {} });
+    sharedProjects.getModelOptions = projects.getModelOptions;
+    const [overrideOffProject, overrideOnProject] = await Promise.all([
+      sharedProjects.create({
+        type: 'image',
+        modelId: 'birefnet_image_background_removal_fp16',
+        positivePrompt: '',
+        numberOfMedia: 1,
+        startingImage: file,
+        savedUploads: false
+      }),
+      sharedProjects.create({
+        type: 'image',
+        modelId: 'birefnet_image_background_removal_fp16',
+        positivePrompt: '',
+        numberOfMedia: 1,
+        startingImage: file,
+        savedUploads: true
+      })
+    ]);
+    overrideOffProject._dispose();
+    overrideOnProject._dispose();
+    assert.equal(directCallsOnOverride, 1, 'concurrent per-project savedUploads: false must use direct upload');
+    assert.ok(assetCallsOnOverride > 0, 'concurrent per-project savedUploads: true must still use /v1/assets/*');
+    for (const msg of mixedSent) {
+      assert.equal('savedUploads' in msg.data, false, 'per-project savedUploads must never leak onto wire payload');
+    }
+
+    // Per-project savedUploads: true overrides client savedUploads: false.
+    const assetCallsBefore = assetCallsOnOverride;
+    const defaultOffProjects = new ProjectsApi({ client: mixedClient, eip712: {}, savedUploads: false });
+    defaultOffProjects.getModelOptions = projects.getModelOptions;
+    const reenabledProject = await defaultOffProjects.create({
+      type: 'image',
+      modelId: 'birefnet_image_background_removal_fp16',
+      positivePrompt: '',
+      numberOfMedia: 1,
+      startingImage: file,
+      savedUploads: true
+    });
+    reenabledProject._dispose();
+    assert.ok(assetCallsOnOverride > assetCallsBefore, 'per-project savedUploads: true must re-enable /v1/assets/* when client default is false');
+
+    // SogniClient.createInstance wires savedUploads: false through to projects (REST-only and WebSocket).
+    const restOnlyOptOut = await SogniClient.createInstance({ disableSocket: true, savedUploads: false });
+    assert.equal(restOnlyOptOut.projects._savedUploads, false, 'SogniClient.createInstance (REST-only) must forward savedUploads: false');
+    restOnlyOptOut.dispose();
+    const wsOptOut = await SogniClient.createInstance({ appId: 'server-worker-test', savedUploads: false });
+    assert.equal(wsOptOut.projects._savedUploads, false, 'SogniClient.createInstance (WebSocket) must forward savedUploads: false');
+    wsOptOut.dispose();
+    const restOnlyDefault = await SogniClient.createInstance({ disableSocket: true });
+    assert.equal(restOnlyDefault.projects._savedUploads, true, 'SogniClient.createInstance must default savedUploads to true');
+    restOnlyDefault.dispose();
+
+    process.stdout.write('Reusable upload checks passed: single upload, cross-project binding, owner-scoped management, fallback, opt-out, and pre-submission errors.\n');
   } finally { global.fetch = originalFetch; }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

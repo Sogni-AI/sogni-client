@@ -259,6 +259,13 @@ export interface BaseProjectParams {
    */
   mediaEncryption?: boolean;
   /**
+   * Override the client's `savedUploads` setting for this project. Set to
+   * `false` to skip the saved-uploads library and upload this project's inputs
+   * directly via one-off presigned URLs, or `true` to re-enable saved uploads
+   * when the client default is `false`.
+   */
+  savedUploads?: boolean;
+  /**
    * Optional client app/source label to attach to the project request for server-side attribution.
    */
   appSource?: string;

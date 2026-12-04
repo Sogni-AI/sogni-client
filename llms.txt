@@ -247,6 +247,9 @@ private to the account. `sogni.projects.assets.upload(file, contentType, name)`,
 `.list()` and `.remove(id)` manage it; use returned limits and `expiresAt` in UI.
 Continue passing files to `projects.create()`, not saved-upload IDs. Verification
 errors stop project submission. Older servers retain ordinary project uploads.
+Multi-user server workers that do not need a shared upload library can pass
+`savedUploads: false` to `SogniClient.createInstance()` (or per `projects.create()`
+call) to skip `/v1/assets/*` and upload directly via one-off presigned URLs.
 
 ### With ControlNet
 

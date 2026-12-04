@@ -876,6 +876,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
 
   /** Encryption of projects still being prepared, by project id. */
   private _projectEncryption = new Map<string, ProjectMediaEncryption>();
+  /** Whether `projects.create()` automatically uses the saved-uploads library by default. */
+  private readonly _savedUploads: boolean;
+  /** Per-project `savedUploads` overrides while inputs are being uploaded. */
+  private _projectSavedUploads = new Map<string, boolean>();
 
   constructor(
     config: ApiConfig,
@@ -883,6 +887,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     readonly _mediaEncryption?: MediaEncryptionApi
   ) {
     super(config);
+    this._savedUploads = config.savedUploads !== false;
     // Listen to server events and emit them as project and job events
     this.client.socket.on('changeNetwork', this.handleChangeNetwork.bind(this));
     this.client.socket.on('swarmModels', this.handleSwarmModels.bind(this));
@@ -2656,6 +2661,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     const project = new Project({ ...normalizedData }, { api: this, logger: this.client.logger });
     this._preparingSessions.set(project.id, assertSession);
+    if (normalizedData.savedUploads !== undefined) {
+      this._projectSavedUploads.set(project.id, normalizedData.savedUploads);
+    }
     try {
       const modelOptions = await this.getModelOptions(normalizedData.modelId);
       assertSession();
@@ -2728,6 +2736,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       this._submittingRefusals.delete(project.id);
       this._preparingSessions.delete(project.id);
       this._projectEncryption.delete(project.id);
+      this._projectSavedUploads.delete(project.id);
     }
   }
 
@@ -2849,6 +2858,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     contentType: string | undefined,
     target: SavedUploadBinding
   ): Promise<boolean> {
+    if (!(this._projectSavedUploads.get(target.projectId) ?? this._savedUploads)) {
+      return false;
+    }
     const encryption = this._projectEncryption.get(target.projectId);
     if (!encryption) return this.assets.tryBindFile(file, contentType, target);
     return this.assets.tryBindFile(
@@ -2865,6 +2877,21 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   ): Promise<BodyInit> {
     const encryption = this._projectEncryption.get(projectId);
     return encryption ? encryption.encrypt(file, contentType) : toFetchBody(file);
+  }
+
+  private _putPresignedUpload(
+    presignedUrl: string,
+    body: BodyInit,
+    headers: Record<string, string>
+  ) {
+    return fetch(presignedUrl, {
+      method: 'PUT',
+      body,
+      headers,
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(300000)
+    });
   }
 
   private async _processImageAssets(project: Project, data: ImageProjectParams) {
@@ -3558,11 +3585,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3593,11 +3620,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3655,11 +3682,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body,
-      headers
-    });
+    const res = await this._putPresignedUpload(presignedUrl, body, headers);
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3694,11 +3717,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3737,11 +3760,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3776,11 +3799,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3815,11 +3838,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3856,11 +3879,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       headers['Content-Type'] = contentType;
     }
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3895,11 +3918,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       headers['Content-Type'] = contentType;
     }
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
