@@ -88,6 +88,76 @@ async function main() {
     assert.deepEqual(concurrentResults.map(result => result.status), ['fulfilled', 'fulfilled'], 'same-file submissions survive a copy longer than the 423 retry window');
     assert.equal(prepares, 1, 'preparation remains coalesced until the outstanding bindings finish');
     assert.equal(collisions, 0, 'the SDK never sends a second same-file request into its own active copy');
+
+    // Repeated submissions of one stalled file must not occupy both upload lanes
+    // or head-of-line block unrelated files on a shared client.
+    let stalledPutStarted;
+    let releaseStalledPut;
+    let stalledPutReleased = false;
+    let stalledPuts = 0;
+    const stalledPutReady = new Promise(resolve => { stalledPutStarted = resolve; });
+    const stalledPutGate = new Promise(resolve => { releaseStalledPut = resolve; });
+    const holBindings = [];
+    let stalledSha;
+    const prevFetch = global.fetch;
+    global.fetch = async (url) => {
+      if (url === 'https://uploads.example.test/stalled') {
+        stalledPuts += 1;
+        stalledPutStarted();
+        await stalledPutGate;
+      }
+      return { ok: true, status: 200 };
+    };
+    try {
+      const holAssets = new ReusableUploads({
+        get: rest.get,
+        async post(path, data) {
+          if (path.endsWith('/prepare')) {
+            if (!stalledSha) stalledSha = data.sha256;
+            const isStalled = data.sha256 === stalledSha;
+            return {
+              data: {
+                ...record,
+                id: isStalled ? 'stalled-asset' : `other-${data.sha256.slice(0, 8)}`,
+                state: 'uploading',
+                reused: false,
+                uploadUrl: isStalled ? 'https://uploads.example.test/stalled' : 'https://uploads.example.test/fast',
+                uploadHeaders: { 'Content-Type': 'image/png', 'If-None-Match': '*' }
+              }
+            };
+          }
+          if (path.endsWith('/finalize')) {
+            const id = path.split('/')[3];
+            return { data: { ...record, id, state: 'ready' } };
+          }
+          if (path.endsWith('/bind')) {
+            holBindings.push({ path, data });
+            return { data: {} };
+          }
+          throw new Error(`Unexpected request: ${path}`);
+        }
+      });
+      const stalledFile = new Blob(['stalled-frame'], { type: 'image/png' });
+      const firstStalled = holAssets.tryBindFile(stalledFile, 'image/png', { projectId: 'stalled-1', type: 'referenceImage' });
+      await stalledPutReady;
+      const duplicateStalled = Array.from({ length: 5 }, (_, index) =>
+        holAssets.tryBindFile(stalledFile, 'image/png', { projectId: `stalled-${index + 2}`, type: 'referenceImage' })
+      );
+      // Multiple unrelated files must all finish while the stalled file and its 5 duplicates are still in flight.
+      for (let i = 0; i < 4; i += 1) {
+        await holAssets.tryBindFile(new Blob([`unrelated-${i}`], { type: 'image/png' }), 'image/png', { projectId: `unrelated-${i}`, type: 'referenceImage' });
+      }
+      assert.equal(stalledPutReleased, false, 'unrelated uploads must not block behind a stalled file and its duplicates');
+      stalledPutReleased = true;
+      releaseStalledPut();
+      const stalledResults = await Promise.all([firstStalled, ...duplicateStalled]);
+      assert.deepEqual(stalledResults, [true, true, true, true, true, true], 'all deduplicated stalled callers resolve once the single upload finishes');
+      assert.equal(stalledPuts, 1, 'duplicate callers share the single in-flight upload PUT');
+      assert.equal(holBindings.length, 10, 'all 6 stalled callers and 4 unrelated callers bind cleanly');
+    } finally {
+      global.fetch = prevFetch;
+    }
+
     let directCalls = 0;
     const direct = new ReusableUploads({
       async post() {

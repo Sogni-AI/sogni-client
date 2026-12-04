@@ -34,6 +34,7 @@ const SUPPORTED_TYPES = new Set([
   'audio/x-wav',
   'audio/wave'
 ]);
+const MAX_UPLOAD_LANES = 2;
 const QUOTA_RETRY_DELAY_MS = 15 * 60 * 1000;
 const QUOTA_MESSAGE = 'Your saved upload library is full.';
 class AutomaticSaveBlockedError extends Error {}
@@ -42,9 +43,9 @@ class AutomaticSaveBlockedError extends Error {}
 export default class ReusableUploads {
   private pending = new Map<string, { upload: Promise<SavedUpload>; users: number }>();
   private bindings = new Map<string, Promise<void>>();
-  // Bound hashing/upload memory even when a project has many reference files.
-  private lanes: Promise<unknown>[] = [Promise.resolve(), Promise.resolve()];
-  private nextLane = 0;
+  // Bound concurrent hashing and transfer memory even when a project has many reference files.
+  private activeLanes = 0;
+  private laneWaiters: Array<() => void> = [];
   private fallbackSession = 0;
   private lastSession = -1;
   private availability?: { expiresAt: number; result: Promise<boolean> };
@@ -150,7 +151,26 @@ export default class ReusableUploads {
     return this.uploadInternal(file, contentType, name, false);
   }
 
-  private uploadInternal(
+  private acquireLane(): Promise<void> {
+    if (this.activeLanes < MAX_UPLOAD_LANES) {
+      this.activeLanes += 1;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.laneWaiters.push(resolve);
+    });
+  }
+
+  private releaseLane(): void {
+    const next = this.laneWaiters.shift();
+    if (next) {
+      next();
+      return;
+    }
+    if (this.activeLanes > 0) this.activeLanes -= 1;
+  }
+
+  private async uploadInternal(
     file: Blob | Buffer,
     contentType: string,
     name: string,
@@ -160,15 +180,16 @@ export default class ReusableUploads {
     const session = this.session;
     const size = file instanceof Blob ? file.size : file.byteLength;
     if (!size || size > 100 * 1024 * 1024)
-      return Promise.reject(
-        new ApiError(400, {
-          status: 'error',
-          errorCode: 0,
-          message: 'Choose a saved upload no larger than 100 MiB.'
-        })
-      );
-    const lane = this.nextLane++ % this.lanes.length;
-    const prepared = this.lanes[lane].then(async () => {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'Choose a saved upload no larger than 100 MiB.'
+      });
+    await this.acquireLane();
+    let pending: { upload: Promise<SavedUpload>; users: number };
+    let key: string;
+    let ownsLaneForTransfer = false;
+    try {
       this.assertSession(session);
       // Concurrent project helpers can all pass the capability check before
       // the first quota response arrives. Recheck once this lane reaches the
@@ -181,31 +202,57 @@ export default class ReusableUploads {
       const sha256 = Array.from(new Uint8Array(digest), (value) =>
         value.toString(16).padStart(2, '0')
       ).join('');
-      const key = `${sha256}:${contentType}`;
-      let pending = this.pending.get(key);
-      if (!pending) {
-        pending = {
-          upload: this.performUpload(file, bytes.byteLength, sha256, contentType, name, session),
-          users: 0
-        };
+      key = `${sha256}:${contentType}`;
+      const existing = this.pending.get(key);
+      if (existing) {
+        pending = existing;
+      } else {
+        // Only the caller that initiates the transfer holds a lane until the
+        // upload settles. Duplicate callers joining an in-flight upload release
+        // their lane after hashing so repeated submissions of one stalled file
+        // never wedge both global lanes against unrelated uploads.
+        ownsLaneForTransfer = true;
+        const upload = this.performUpload(
+          file,
+          bytes.byteLength,
+          sha256,
+          contentType,
+          name,
+          session
+        );
+        void upload.then(
+          () => this.releaseLane(),
+          (error) => {
+            // Record a full-library 409 before waking the next queued automatic
+            // save so waiters observe the block without hashing or probing.
+            if (
+              automatic &&
+              error instanceof ApiError &&
+              this.preparationFailures.has(error) &&
+              error.status === 409 &&
+              error.message.startsWith(QUOTA_MESSAGE)
+            ) {
+              this.automaticSaveBlockedUntil = Date.now() + QUOTA_RETRY_DELAY_MS;
+            }
+            this.releaseLane();
+          }
+        );
+        pending = { upload, users: 0 };
         this.pending.set(key, pending);
       }
       pending.users += 1;
-      return { pending, key };
-    });
-    // The lane bounds hashing and transfer, not the per-file server copy.
-    this.lanes[lane] = prepared.then(({ pending }) => pending.upload).catch(() => undefined);
-    return prepared.then(async ({ pending, key }) => {
-      try {
-        const saved = await pending.upload;
-        this.assertSession(session);
-        if (binding) await this.bind(saved.id, binding);
-        return saved;
-      } finally {
-        pending.users -= 1;
-        if (pending.users === 0 && this.pending.get(key) === pending) this.pending.delete(key);
-      }
-    });
+    } finally {
+      if (!ownsLaneForTransfer) this.releaseLane();
+    }
+    try {
+      const saved = await pending.upload;
+      this.assertSession(session);
+      if (binding) await this.bind(saved.id, binding);
+      return saved;
+    } finally {
+      pending.users -= 1;
+      if (pending.users === 0 && this.pending.get(key) === pending) this.pending.delete(key);
+    }
   }
 
   private async performUpload(
