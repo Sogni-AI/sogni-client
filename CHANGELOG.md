@@ -1,3 +1,10 @@
+## [5.97.1](https://github.com/Sogni-AI/sogni-client/compare/v5.97.0...v5.97.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **uploads:** keep duplicate saved uploads from wedging both upload lanes ([2cbaff6](https://github.com/Sogni-AI/sogni-client/commit/2cbaff6f7e273d96f49e7bde2ef3c5dd0dc18ea1))
+
 # [5.97.0](https://github.com/Sogni-AI/sogni-client/compare/v5.96.1...v5.97.0) (2026-12-04)
 
 
