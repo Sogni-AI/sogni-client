@@ -95,7 +95,7 @@ import {
 import getUUID from '../lib/getUUID.js';
 import { RawProject } from './types/RawProject.js';
 import type { WaitingReason } from './types/WaitingReason.js';
-import ErrorData, { MEDIA_ENCRYPTION_ERROR_CODES } from '../types/ErrorData.js';
+import ErrorData, { MEDIA_ENCRYPTION_ERROR_CODES, MODEL_CONSENT_REQUIRED_ERROR_CODE } from '../types/ErrorData.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 import Cache from '../lib/Cache.js';
 import Job, { enhancementDefaults, seedanceDraftResultFields } from './Job.js';
@@ -1274,6 +1274,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       !data.imgID &&
       errorCode === SERVER_RESTARTING_ERROR_CODE &&
       this._submittingRefusals.has(data.jobID);
+    const earlyConsentError = errorCode === MODEL_CONSENT_REQUIRED_ERROR_CODE ||
+      (errorCode === 4007 && data.consentVerificationUnavailable === true);
+    if (!data.imgID && earlyConsentError && this._unadmittedRequests.has(data.jobID)
+      && !this.projects.some((project) => project.id === data.jobID)) {
+      // create() registers the project after the transport resolves its write.
+      this._submittingRefusals.set(data.jobID, null);
+    }
     if (!restartWhileSubmitting) this._unadmittedRequests.delete(data.jobID);
     let error: ErrorData;
     if (!isNaN(errorCode)) {

@@ -59,6 +59,7 @@ const maximumReferenceSet = request({
   referenceAudioUrls: urls('audio', 10, 'mp3'),
   seedanceTaskType: 'reference'
 });
+assert.equal(maximumReferenceSet.supportsSeedanceImageConsent, true);
 assert.equal(maximumReferenceSet.keyFrames[0].referenceImageURLs.length, 30);
 assert.equal(maximumReferenceSet.keyFrames[0].referenceVideoURLs.length, 10);
 assert.equal(maximumReferenceSet.keyFrames[0].referenceAudioURLs.length, 10);

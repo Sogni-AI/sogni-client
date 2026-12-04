@@ -2444,6 +2444,7 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   if (params.network) {
     jobRequest.network = params.network;
   }
+  if (isVideoParams(params) && isSeedanceModel(params.modelId)) jobRequest.supportsSeedanceImageConsent = true;
   if (params.retainFailureMessage === true) jobRequest.retainFailureMessage = true;
   if (isImageParams(params) && params.transparentBackground === true) {
     jobRequest.transparentBackground = true;
