@@ -1,3 +1,10 @@
+# [5.97.0](https://github.com/Sogni-AI/sogni-client/compare/v5.96.1...v5.97.0) (2026-12-04)
+
+
+### Features
+
+* **projects:** allow opting out of automatic saved uploads ([6730e0d](https://github.com/Sogni-AI/sogni-client/commit/6730e0d466897ed15ef3504756255bfb93f61005))
+
 ## [5.96.1](https://github.com/Sogni-AI/sogni-client/compare/v5.96.0...v5.96.1) (2026-12-03)
 
 
