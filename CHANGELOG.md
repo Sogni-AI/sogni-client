@@ -1,3 +1,15 @@
+# [5.99.0](https://github.com/Sogni-AI/sogni-client/compare/v5.98.0...v5.99.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** bump @sogni-ai/sogni-protocol to 1.0.0-alpha.70 and sync parity ([838be09](https://github.com/Sogni-AI/sogni-client/commit/838be09f96bd514376df220080945dbbd7874043))
+
+
+### Features
+
+* **chat:** expose SogniTools.segmentVideo and opt-in SogniTools.generateAudio ([f8d2b6f](https://github.com/Sogni-AI/sogni-client/commit/f8d2b6f826febbe15772409551fdf0451f1dda11))
+
 # [5.98.0](https://github.com/Sogni-AI/sogni-client/compare/v5.97.1...v5.98.0) (2026-12-04)
 
 
