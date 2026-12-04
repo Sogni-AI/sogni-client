@@ -110,10 +110,15 @@ export interface RawJob {
   /** Seedance 2.5 final: the Sogni job id of the draft it finalized. */
   seedanceDraftJobId?: string;
   seedanceDraftFinalResolution?: '1080p' | '4k';
-  result?: JobProvenance & Record<string, unknown> & { layerSet?: MingLayerSet };
+  result?: JobProvenance &
+    Record<string, unknown> & {
+      layerSet?: MingLayerSet;
+      seedAudioArtifacts?: import('./index.js').SeedAudioArtifact[];
+    };
 }
 
 export interface CostActual {
+  costInSpark?: string;
   costInRenderSec: string;
   costInUSD: string;
   costInToken: string;

@@ -133,6 +133,10 @@ export function isVideoUpscaleModel(modelId: string): boolean {
   return modelId === FLASHVSR_VIDEO_UPSCALE_MODEL_ID || isRelayVsrModel(modelId);
 }
 
+export function isSeedAudioModel(modelId: string): boolean {
+  return modelId === 'seed-audio-1-5' || modelId === 'seed-audio-1-5-uncensored';
+}
+
 /** Count billable characters in a literal Seed TTS 3.0 script, including tags and whitespace. */
 export function countSeedTtsCharacters(script: string): number {
   const han = new RegExp('\\p{Script=Han}', 'u');
@@ -151,6 +155,7 @@ export function isAudioModel(modelId: string): boolean {
   return (
     modelId.startsWith('ace_step') ||
     modelId.startsWith('qwen3_tts_') ||
+    isSeedAudioModel(modelId) ||
     modelId === 'seed-tts-3-0' ||
     modelId === 'minimax_music3'
   );
