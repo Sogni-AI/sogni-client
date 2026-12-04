@@ -62,7 +62,14 @@ assert.deepEqual(
   sdk.SogniTools.upscaleVideo.function.parameters.properties.targetResolution.enum,
   [1080, 1440, 2160]
 );
-assert.equal(sdk.SogniTools.all.length, 30);
+assert.equal(sdk.SogniTools.segmentVideo.function.name, 'segment_video');
+assert.equal(sdk.SogniTools.generateAudio.function.name, 'generate_audio');
+assert.equal(
+  sdk.SogniTools.all.some((tool) => tool.function.name === 'generate_audio'),
+  false,
+  'generate_audio stays opt-in like decompose_image'
+);
+assert.equal(sdk.SogniTools.all.length, 31);
 
 assert.equal(sdk.isModelArtifactModel(sdk.PIXAL3D_IMAGE_TO_3D_MODEL_ID), true);
 assert.equal(sdk.isModelArtifactModel(sdk.SAM3_IMAGE_SEGMENT_MODEL_ID), false);
