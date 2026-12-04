@@ -51,7 +51,7 @@ export interface ApiErrorResponse {
   errorCode: number;
   /** Seconds to wait before sending the request again, when the server gave one. */
   retryAfter?: number;
-  /** Structured context for the error, when the server sent any. */
+  /** Structured context for the error, when the server sent any (e.g. `{ provider: 'google' }` on SSO 189/190). */
   details?: Record<string, unknown>;
 }
 
