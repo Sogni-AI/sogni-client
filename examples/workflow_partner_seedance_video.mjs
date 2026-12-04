@@ -1510,7 +1510,7 @@ function buildChatInstruction(options, toolName, toolArguments) {
     'Use the provided tool arguments exactly. Do not ask follow-up questions.',
     'Keep the prompt value as the compact creative brief.',
     promptExpansionInstruction,
-    'For media references, use Seedance role tags such as @Image1, @Video1, and @Audio1 in attachment order. Do not construct BytePlus JSON.',
+    'For media references, use Seedance role tags such as @Image1, @Video1, and @Audio1 in attachment order. Do not construct raw API JSON.',
     'Tool arguments:',
     JSON.stringify(toolArguments, null, 2)
   ].join('\n');
