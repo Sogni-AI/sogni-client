@@ -300,6 +300,7 @@ export type JobResultData = {
   resultUrl?: string;
   resultKey?: string;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -585,6 +586,7 @@ export type SocketEventMap = {
    * @event WebSocketClient#jobProgress - Job progress update
    */
   jobProgress: JobProgressData;
+  speechAudio: import('../../Projects/SeedSpeech.js').LiveSpeechAudio;
   /**
    * @event WebSocketClient#jobETA - Job ETA update (sent every second during inference by ComfyUI workers)
    * Note: Only available for ComfyUI-based workers during video generation

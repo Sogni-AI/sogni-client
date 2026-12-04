@@ -202,6 +202,7 @@ export interface JobData {
   previewUrl?: string;
   resultUrl?: string | null;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -292,6 +293,7 @@ class Job extends DataEntity<JobData, JobEventMap> {
         nsfwSources: rawJob.nsfwSources ? [...rawJob.nsfwSources] : undefined,
         resultUrl: directResultUrlFromRawJob(rawJob),
         lastFrameUrl: rawJob.lastFrameUrl ?? (rawJob.result?.lastFrameUrl as string | undefined),
+        hasSpeechCaptions: rawJob.hasSpeechCaptions ?? (rawJob.result?.hasSpeechCaptions as boolean | undefined),
         lastFrameKey: rawJob.lastFrameKey ?? (rawJob.result?.lastFrameKey as string | undefined),
         outputFormat: rawJob.outputFormat ?? (rawJob.result?.outputFormat as string | undefined),
         ...seedanceDraftResultFields(rawJob),
@@ -391,6 +393,21 @@ class Job extends DataEntity<JobData, JobEventMap> {
   /** Exported final-frame image URL, when requested. */
   get lastFrameUrl() {
     return this.data.lastFrameUrl;
+  }
+
+  /** Undefined for recordings submitted without a caption request. */
+  get hasSpeechCaptions() {
+    return this.data.hasSpeechCaptions;
+  }
+
+  /** Mint a fresh owner-authorized URL for this recording's subtitle file. */
+  getSpeechCaptionsUrl(format: 'srt' | 'json'): Promise<string> {
+    return this._api.mediaDownloadUrl({
+      jobId: this.projectId,
+      id: this.id,
+      type: 'complete',
+      artifact: format === 'json' ? 'speechCaptionsJson' : 'speechCaptionsSrt'
+    });
   }
 
   /**
@@ -683,6 +700,7 @@ class Job extends DataEntity<JobData, JobEventMap> {
       ...(data.nsfwSources ? { nsfwSources: [...data.nsfwSources] } : {}),
       ...(data.result ? { provenance: data.result } : {}),
       lastFrameUrl: data.lastFrameUrl ?? (data.result?.lastFrameUrl as string | undefined),
+      hasSpeechCaptions: data.hasSpeechCaptions ?? (data.result?.hasSpeechCaptions as boolean | undefined) ?? this.hasSpeechCaptions,
       lastFrameKey: data.lastFrameKey ?? (data.result?.lastFrameKey as string | undefined),
       outputFormat: data.outputFormat ?? (data.result?.outputFormat as string | undefined),
       ...seedanceDraftResultFields(data),

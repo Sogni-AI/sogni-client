@@ -133,6 +133,16 @@ export function isVideoUpscaleModel(modelId: string): boolean {
   return modelId === FLASHVSR_VIDEO_UPSCALE_MODEL_ID || isRelayVsrModel(modelId);
 }
 
+/** Count billable characters in a literal Seed TTS 3.0 script, including tags and whitespace. */
+export function countSeedTtsCharacters(script: string): number {
+  const han = new RegExp('\\p{Script=Han}', 'u');
+  let count = 0;
+  for (const character of script) {
+    count += han.test(character) ? 2 : 1;
+  }
+  return count;
+}
+
 /**
  * Check if a model ID is for an audio workflow (e.g., ACE-Step).
  * Audio models produce MP3 output by default.
@@ -141,6 +151,7 @@ export function isAudioModel(modelId: string): boolean {
   return (
     modelId.startsWith('ace_step') ||
     modelId.startsWith('qwen3_tts_') ||
+    modelId === 'seed-tts-3-0' ||
     modelId === 'minimax_music3'
   );
 }

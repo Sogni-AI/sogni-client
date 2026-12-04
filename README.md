@@ -1729,6 +1729,59 @@ const [upscaledUrl] = await project.waitForCompletion(); // MP4 with the origina
 
 `isRelayVsrModel(modelId)` detects both models, and `isVideoUpscaleModel(modelId)` covers them too. The SDK refuses `detailPreference`, `processingSpeed`, and `seed` for RelayVSR. Quote it the same way as FlashVSR, with the output `width`/`height` and `sourceWidth`/`sourceHeight`; the price follows the source's size and length, not the target. In hosted chat and durable workflows, set `model: 'relayvsr'` on `upscale_video`; the server picks X2 when the target is at most twice the source's short edge and X4 otherwise. FlashVSR stays the tool's default.
 
+### Direct a spoken take with Seed TTS 3.0
+
+On the Fast network, use an audio project with a literal script of up to 10,000 Unicode characters. Put acting notes in `instruct`. Inline cues such as `[whispering]` belong at the point in the script where the performance changes.
+
+```javascript
+import { countSeedTtsCharacters } from '@sogni-ai/sogni-client';
+
+const script = 'Wait. Is the cat flying this thing? Look at his little headset. Keep that shot.';
+const quote = await client.projects.estimateAudioCost({
+  model: 'seed-tts-3-0',
+  characters: countSeedTtsCharacters(script),
+  duration: 1,
+  steps: 1,
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  network: 'fast',
+});
+console.log(quote.spark);
+
+const project = await client.projects.create({
+  type: 'audio',
+  modelId: 'seed-tts-3-0',
+  positivePrompt: script,
+  speaker: 'multi_male_michael_v3_uranus_bigtts',
+  language: 'en',
+  instruct: 'Ask your friend about the cat. End the scene with a short, decisive call.',
+  speechDelivery: { speed: 1, pitch: 0, volume: 1 },
+  speechOptions: { sampleRate: 48000, trailingSilenceMs: 500 },
+  speechCaptions: true,
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  outputFormat: 'wav',
+});
+const [audioUrl] = await project.waitForCompletion();
+const take = project.jobs[0];
+if (take.hasSpeechCaptions) {
+  const subtitleUrl = await take.getSpeechCaptionsUrl('srt');
+  const wordTimingUrl = await take.getSpeechCaptionsUrl('json');
+}
+```
+
+Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` for voice IDs, previews, synthesis languages and `captionLanguages`. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Each caption download method mints a fresh URL for the take. Timing JSON includes each segment’s text and each word’s start and end time in seconds.
+
+MP3 and WAV default to 24 kHz and accept 8, 16, 22.05, 24, 32, 44.1 and 48 kHz. Set `outputFormat: 'ogg'` for 48 kHz Opus. Compressed output accepts `speechOptions.bitRate` of 64000 or 160000 bits per second. An 8 kHz MP3 uses 64000. WAV has no bitrate option. `trailingSilenceMs` adds up to 30,000 milliseconds after the final line.
+
+To supply SSML, set `speechOptions.inputFormat` to `'ssml'` and pass the complete document as `positivePrompt`. Quote the full document, including markup. Plain-text callers can disable number and date normalization with `normalizeText: false` or enable Markdown parsing with `parseMarkdown: true` inside `speechOptions`.
+
+Manage your own recordings with `sogni.projects.seedSpeech`. Call `voices()` for your library and the supported recording languages. Call `enroll(id, { name, audio, format, language, rightsConfirmed, transcript })` with a new UUID, base64 audio and explicit consent. Use `voice(id)` for status and a preview, `rename(id, name)` to change its label and `remove(id)` to remove it from your Sogni library.
+
+For a ready voice, quote one take with `activateVoice: true`. Set `speechOptions.privateVoiceId` and `speechOptions.activateVoice` when submitting that take and omit `speaker`. For an active voice omit `activateVoice`. Get `dictionary()`, then call `saveDictionary(['omg/oh my god'], revision)` and pass its returned revision as `speechOptions.dictionaryRevision`. Subscribe to `projects.on('speechAudio', callback)` before creating a project with `speechOptions.streamPlayback: true`. Events contain the project ID, job ID, sequence, sample rate and base64 little-endian signed 16-bit mono PCM. Save the completed result for the selected output format.
+
+For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
+
 ## LLM Text Generation & Tool Calling
 
 The Sogni SDK supports LLM text generation through the Sogni Supernet, providing an OpenAI-compatible chat completions API with streaming, multi-turn conversations, and tool calling (function calling).
