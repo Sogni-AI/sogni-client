@@ -1,4 +1,6 @@
+import type { MingLayerSet } from './index.js';
 import { SupernetType } from '../../ApiClient/WebSocketClient/types.js';
+import type { ProjectFailure } from '../index.js';
 import type { JobProvenance } from './JobProvenance.js';
 import type { WaitingReason, JobWaitingReason } from './WaitingReason.js';
 
@@ -26,6 +28,7 @@ export interface RawProject {
   endTime: number;
   status: RawProjectStatus;
   reason: 'allJobsCompleted' | 'artistCanceled';
+  failure?: ProjectFailure;
   network: SupernetType;
   txId: string;
   workerJobs: RawJob[];
@@ -97,6 +100,7 @@ export interface RawJob {
   resultUrl?: string | null;
   resultKey?: string | null;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -106,10 +110,15 @@ export interface RawJob {
   /** Seedance 2.5 final: the Sogni job id of the draft it finalized. */
   seedanceDraftJobId?: string;
   seedanceDraftFinalResolution?: '1080p' | '4k';
-  result?: JobProvenance & Record<string, unknown>;
+  result?: JobProvenance &
+    Record<string, unknown> & {
+      layerSet?: MingLayerSet;
+      seedAudioArtifacts?: import('./index.js').SeedAudioArtifact[];
+    };
 }
 
 export interface CostActual {
+  costInSpark?: string;
   costInRenderSec: string;
   costInUSD: string;
   costInToken: string;

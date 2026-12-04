@@ -12,6 +12,41 @@ abstract class AuthManagerBase<AuthData = never> extends TypedEventEmitter<AuthM
   private _sessionVersion = 0;
   private _sessionIdentity?: string;
   private _closed = false;
+  private documentSession?: { version: number; receipt: string };
+  private reloading = false;
+
+  /** @internal A browser account response can authorize this document's existing render requests. */
+  _setRenderSession(receipt?: string): void {
+    this.documentSession = receipt ? { version: this.sessionVersion, receipt } : undefined;
+  }
+
+  get renderSession(): string | undefined {
+    if (this.reloading) throw new Error('Reloading the studio. Retry your render after it opens.');
+    return this.documentSession?.version === this.sessionVersion ? this.documentSession.receipt : undefined;
+  }
+
+  /** @internal Mark only first-party render endpoints. Keep the receipt on this origin. */
+  renderRequest(path: string, init: RequestInit, renderSession?: string | null): RequestInit {
+    if (init.method !== 'POST' || !(
+      path === '/v1/render-fidelity/verify' || path === '/v1/chat/completions' ||
+      path === '/v1/creative-agent/tools/execute' || path === '/v1/chat/runs' ||
+      (path.startsWith('/v1/chat/runs/') && path.endsWith('/confirm-cost')) ||
+      path === '/v1/creative-agent/workflows' ||
+      (path.startsWith('/v1/creative-agent/workflows/') && (path.endsWith('/resume') || path.endsWith('/reseed')))
+    )) return init;
+    const receipt = renderSession;
+    if (!receipt) return init;
+    const headers = new Headers(init.headers);
+    headers.set('X-Sogni-Render-Session', receipt);
+    return { ...init, headers, redirect: 'error' };
+  }
+
+  /** @internal Refusal at a paid boundary. Never replay the refused operation. */
+  handleRenderReset(code: unknown): void {
+    if (code !== 232 || !this.documentSession || this.reloading) return;
+    this.reloading = true;
+    if (typeof window !== 'undefined') window.location.reload();
+  }
   constructor(logger: Logger) {
     super();
     this._logger = logger;

@@ -10,7 +10,9 @@ import type {
   RecoveredWorkerJobStatus
 } from '../ApiClient/WebSocketClient/events.js';
 import type { ProjectParams } from './types/index.js';
+import { MING_LAYER_MODEL_ID } from './utils/mingLayers.js';
 import type ErrorData from '../types/ErrorData.js';
+import { KANDINSKY_IMAGESR2_MODEL_ID, KANDINSKY_IMAGESR2_VARIANTS } from '../lib/validation.js';
 
 /**
  * `originalCode` of the error the SDK assigns when a remembered project is
@@ -100,6 +102,9 @@ export function projectParamsFromRecoveredProject(project: RecoveredProject): Pr
     numberOfMedia,
     positivePrompt: typeof keyFrame.positivePrompt === 'string' ? keyFrame.positivePrompt : ''
   };
+  if (base.modelId === MING_LAYER_MODEL_ID && request.mingLayers !== undefined) {
+    base.mingLayers = request.mingLayers;
+  }
   if (typeof keyFrame.negativePrompt === 'string' && keyFrame.negativePrompt) {
     base.negativePrompt = keyFrame.negativePrompt;
   }
@@ -140,6 +145,14 @@ export function projectParamsFromRecoveredProject(project: RecoveredProject): Pr
     if (project.sizePreset && project.sizePreset !== 'custom') base.sizePreset = project.sizePreset;
     if (typeof project.width === 'number') base.width = project.width;
     if (typeof project.height === 'number') base.height = project.height;
+    // Kandinsky ImageSR 2.0 delivers its source size times this scale; job.enhance() needs it.
+    if (
+      base.modelId === KANDINSKY_IMAGESR2_MODEL_ID &&
+      typeof keyFrame.templateVariant === 'string' &&
+      Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, keyFrame.templateVariant)
+    ) {
+      base.templateVariant = keyFrame.templateVariant;
+    }
   } else if (type === 'video') {
     if (typeof project.width === 'number') base.width = project.width;
     if (typeof project.height === 'number') base.height = project.height;

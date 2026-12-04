@@ -73,7 +73,7 @@ export type GptImageQuality =
   | 'hd';
 export type GptImageBackground = 'opaque' | 'auto' | 'transparent';
 /**
- * Seedream 5.5 Uncensored background mode (`seedreamBackground`). `'opaque'`
+ * Seedream 5.5 background mode (`seedreamBackground`). `'opaque'`
  * is the default; `'transparent'` returns an RGBA image and `'auto'` lets the
  * model decide from the prompt.
  */
@@ -111,7 +111,7 @@ export interface ImageLayerTextLine {
   runs: ImageLayerTextRun[];
 }
 /**
- * Rich-text recognition of a regular text layer (Seedream 5.5 Uncensored with
+ * Rich-text recognition of a regular text layer (Seedream 5.5 with
  * `seedreamLayerTextRecognition`). Present only on layers the model classes as
  * regular text; artistic text, handwriting and non-text layers have none.
  */
@@ -134,11 +134,40 @@ export interface ImageLayer {
   boundingBox: ImageLayerBoundingBox;
   name?: string;
   description?: string;
-  /** Seedream 5.5 Uncensored text recognition, when asked for and the layer is regular text. */
+  /** Seedream 5.5 text recognition, when asked for and the layer is regular text. */
   textRecognition?: ImageLayerTextRecognition;
 }
+/** One editable part, in front-to-back order. Boxes use integer xyxy coordinates from 0 to 999. */
+export interface MingLayerPart {
+  description: string;
+  name?: string;
+  box?: [number, number, number, number];
+}
+
+export interface MingLayerOptions {
+  mode?: 'general' | 'rigging' | 'boxes';
+  bucket?: 512 | 1024;
+  layerCount?: number;
+  layers?: MingLayerPart[];
+}
+
+export interface MingLayerPlanRequest {
+  /** An accessible image URL or image data URI. */
+  source_image_url: string;
+  mode: 'rigging' | 'general';
+  layerCount?: number;
+}
+
+export interface MingLayerSet {
+  primaryRole: 'composite';
+  width: number;
+  height: number;
+  /** Frame order is front to back. zIndex 1 is the bottom editable layer. */
+  layers: Array<{ index: number; zIndex: number; name?: string }>;
+}
+
 export type VideoOutputFormat = 'mp4' | 'mov';
-export type AudioOutputFormat = 'mp3' | 'flac' | 'wav';
+export type AudioOutputFormat = 'mp3' | 'flac' | 'wav' | 'ogg';
 export type BillingMode = 'auto' | 'subscription' | 'tokens';
 
 export interface BaseProjectParams {
@@ -207,6 +236,12 @@ export interface BaseProjectParams {
    */
   priorityMode?: boolean;
   /**
+   * Keep the public subscription refusal message with this project's owner-visible terminal status.
+   * Wait for an authenticated socket before submitting. If the server repeatedly confirms the
+   * project is absent, the SDK may reconnect and resend the same request once.
+   */
+  retainFailureMessage?: boolean;
+  /**
    * Encrypt this project's media. Read results with
    * {@link Job.getResultData} or {@link MediaEncryptionApi.fetchDecrypted},
    * which return the media; for seekable video/audio playback,
@@ -223,6 +258,13 @@ export interface BaseProjectParams {
    * - `false`: never encrypt this project.
    */
   mediaEncryption?: boolean;
+  /**
+   * Override the client's `savedUploads` setting for this project. Set to
+   * `false` to skip the saved-uploads library and upload this project's inputs
+   * directly via one-off presigned URLs, or `true` to re-enable saved uploads
+   * when the client default is `false`.
+   */
+  savedUploads?: boolean;
   /**
    * Optional client app/source label to attach to the project request for server-side attribution.
    */
@@ -282,7 +324,7 @@ export interface MinimaxH3Keyframe {
    */
   image: InputMedia;
   /**
-   * 0-based pixel frame at 24 fps where `image` is pinned; convert seconds with
+   * 0-based pixel frame where `image` is pinned; convert seconds with
    * `Math.round(seconds * 24)`. An integer from 1 to `frames - 2` of the job's
    * frame count (pass `frames` so that count is exact). Frame 0 and the last
    * frame are never keyframes: where a workflow can set them, they are
@@ -339,15 +381,12 @@ export interface MinimaxH3Keyframe {
  *   (`minimax-h3-ref2va-fp8_r2v`).
  * - Turbo adds `_turbo` to the FL2VA t2v/i2v/flf2v IDs and to Ref2VA r2v.
  *   Ref2VA Turbo is `minimax-h3-ref2va-fp8_r2v_turbo`; it uses its dedicated
- *   LightX2V v0.1 four-step LoRA with Euler/simple, not the FL2VA Turbo LoRA.
+ *   LightX2V v0.1 LoRA, not the FL2VA Turbo LoRA.
  * - Balanced adds `_balanced` to the same four workflow IDs and uses the
- *   qualified LightX2V FL2VA or Larry v4 Ref2VA 8-step adapter with Euler/simple.
+ *   qualified LightX2V FL2VA or Larry v4 Ref2VA adapter.
  * - Video and 32kHz stereo audio are generated jointly. Audio is included by
  *   default; set `generateAudio: false` to return a video without an audio track.
- * - Generation is fixed at 24fps and guidance 1, with no separate
- *   negative-prompt input. Standard H3 uses 20 steps and
- *   `res_multistep`/`simple`; Balanced uses fixed 8-step Euler/simple; Turbo
- *   uses its fixed 4-step sampling path.
+ * - There is no separate negative-prompt input.
  * - Frames follow `124 + n*17` from 124 through 362. Dimensions use a 32px
  *   grid, with a 1344px per-axis limit and a 1032192-pixel canvas limit.
  * - FastH3 Two-Stage
@@ -389,7 +428,7 @@ export interface MinimaxH3Keyframe {
  *   `a2v`, one- and two-stage) and the eight `r2v` ids. Text-to-video and
  *   every other model reject a non-empty list.
  * - Each entry is `{ image, frameIndex }`. `frameIndex` is the 0-based pixel
- *   frame at 24 fps (`Math.round(seconds * 24)`): an integer from 1 to
+ *   frame (`Math.round(seconds * 24)`): an integer from 1 to
  *   `frames - 2` of the job's frame count, with no frame used twice.
  * - Pass `frames` from the grid (124, 141, 158, ... 362) so that count is
  *   exact. `duration` also works but snaps to the grid (`duration: 6` renders
@@ -442,16 +481,16 @@ export interface MinimaxH3Keyframe {
  * - The output always carries the uploaded audio, so `generateAudio: false` is
  *   rejected. `audioStart` (seconds, 0 or greater) offsets the audio window; the
  *   window length is always the video length, so `audioDuration` is rejected.
- * - Fixed 4-step FastH3 sampling on the same frame and canvas grids as the other
- *   H3 ids. LoRAs are not supported: `loras` / `loraStrengths` are rejected.
+ * - The same frame and canvas grids as the other H3 ids. LoRAs are not
+ *   supported: `loras` / `loraStrengths` are rejected.
  * - Size a request to its audio with `getMinimaxH3FramesForAudioDuration()`.
  * - Every other H3 id rejects `referenceAudio` except `r2v`, where it is a
  *   labelled reference rather than a driving track, and rejects `audioStart`.
  *
  * #### MiniMax H3 `r2v` (Ref2VA) multi-reference video
  * - `minimax-h3-ref2va-fp8_r2v` (standard) and
- *   `minimax-h3-ref2va-fp8_r2v_turbo` (four-step Turbo), and
- *   `minimax-h3-ref2va-fp8_r2v_balanced` (eight-step Larry v4 Balanced) condition on labelled reference material
+ *   `minimax-h3-ref2va-fp8_r2v_turbo` (Turbo), and
+ *   `minimax-h3-ref2va-fp8_r2v_balanced` (Larry v4 Balanced) condition on labelled reference material
  *   rather than on frame anchors, as do FastH3 Reference
  *   (`minimax-h3-fastvideo-omni-int8_r2v_turbo`) and Prism
  *   (`minimax-h3-prism-int8_r2v`). The checkpoint accepts up to 9 reference
@@ -540,7 +579,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * Duration of the video in seconds. Supported range 1 to 10 (WAN), 2 to 20 (LTX 2.5), 4 to 20 (LTX 2.3),
    * 4 to 15 (Seedance 2.0), 4 to 30 (Seedance 2.5), 3 to 15 (HappyHorse),
    * 2 to 30 (Wan 3),
-   * or 124/24 to 362/24 seconds (MiniMax H3).
+   * or 5.17 to 15.08 seconds (MiniMax H3; 124 to 362 frames).
    *
    * The SDK automatically calculates the correct frame count based on the model:
    * - WAN 2.2: `duration * 16 + 1` (always 16fps generation)
@@ -549,7 +588,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * - HappyHorse: `duration * 24 + 1`
    * - Wan 3: `duration * 30 + 1`
    * - MiniMax H3: `duration * 24` snapped to the `124 + n*17` grid and clamped
-   *   to 124-362 frames (always 24fps generation, and no `+1` term), so
+   *   to 124-362 frames (no `+1` term), so
    *   `duration: 6` renders 141 frames. Pass `frames` instead when MiniMax H3
    *   `keyframes` need an exact count.
    */
@@ -578,7 +617,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    *
    * **Wan 3:** Fixed 30fps external API output.
    *
-   * **MiniMax H3 Models:** Fixed 24fps. Omit this field or pass 24.
+   * **MiniMax H3 Models:** Omit this field.
    */
   fps?: number;
   /**
@@ -717,7 +756,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * `flfa2v`, `a2v`) and Reference to Video (`r2v`). Any other model rejects a
    * non-empty list, and an empty list is the same as omitting the field.
    *
-   * `frameIndex` is the 0-based pixel frame at 24 fps (`Math.round(seconds * 24)`),
+   * `frameIndex` is the 0-based pixel frame (`Math.round(seconds * 24)`),
    * an integer from 1 to `frames - 2` of the job's frame count, and every entry
    * needs its own frame and an image. Pass `frames` from the H3 grid (124, 141,
    * 158, ... 362) so that count is exact: `duration` snaps to the grid
@@ -790,7 +829,13 @@ export interface VideoProjectParams extends BaseProjectParams {
    * the prompt, avoiding a second rewrite.
    */
   promptExtend?: boolean;
-  /** Add Alibaba's visible Wan 3 watermark. Defaults to false. */
+  /** Opt into checked image bindings and incomplete-script review for Wan 3 expansion. */
+  referenceFidelity?: boolean;
+  /** @internal Server-issued render session for an admitted hosted operation. */
+  renderSession?: string;
+  /** Source fields joined by the first-party Wan writer host. */
+  referenceFidelitySource?: { source: string; negative: string };
+  /** @deprecated Ignored by Wan 3. */
   watermark?: boolean;
   /**
    * Include the model's generated/native audio track when supported. Audio is
@@ -868,9 +913,24 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * Inpaint mask IMAGE for distilled LTX 2.5 or LTX 2.3 v2v inpaint workflows.
    * White pixels mark the region to regenerate. Maps to jobKey 'referenceMask'.
-   * Used by the 'inpaint' control type.
+   * Used by the 'inpaint' control type. MiniMax H3 Control reads it with any
+   * control type, as a still mask over the source `referenceVideo`.
    */
   referenceMask?: InputMedia;
+  /**
+   * MiniMax H3 Control only; other models ignore it. A moving black-and-white mask
+   * video: paint white over what you want to replace. Use it or `referenceMask`,
+   * not both, together with the source `referenceVideo`. The whole clip is redrawn
+   * with the same layout and motion, so faces and lettering outside the mask can
+   * change; `controlNet.preserveUnmasked` needs a still `referenceMask`.
+   */
+  referenceMaskVideo?: InputMedia;
+  /**
+   * MiniMax H3 Control only; other models ignore it. A prepared control-map video
+   * (depth, pose or edges) for the chosen type. The worker skips map extraction
+   * for it. It can replace `referenceVideo` when no mask is used.
+   */
+  controlVideo?: InputMedia;
   /**
    * Video context references for Seedance. These must be
    * publicly accessible HTTPS URLs, and map to Seedance reference_video assets.
@@ -1117,6 +1177,12 @@ export interface Sam3ImagePrompt {
 export type Pixal3dTemplateVariant = 'i23d-birefnet';
 
 /**
+ * Scale of the opt-in Kandinsky ImageSR 2.0 upscaler (`kandinsky_imagesr2_int8_convrot`):
+ * `x1` (the original size), `x2` (the default when omitted) or `x4`.
+ */
+export type KandinskyImageSr2Variant = 'x1' | 'x2' | 'x4';
+
+/**
  * Pixal3D image-to-3D generation options, accepted by both `pixal3d_int8_i23d`
  * and `pixal3d_multiview_int8_i23d`. `textureSize`, `meshTargetFaces`,
  * `normalMapSize` and `ambientOcclusionSize` may only REDUCE work: each maximum
@@ -1187,8 +1253,18 @@ export interface Sam3Selection {
 }
 
 export interface ImageProjectParams
-  extends BaseProjectParams, Pixal3dGenerationOptions, Pixal3dMultiViewImages {
+  extends
+    BaseProjectParams,
+    Omit<Pixal3dGenerationOptions, 'templateVariant'>,
+    Pixal3dMultiViewImages {
   type: 'image';
+  /**
+   * Worker template selector. `pixal3d_int8_i23d` accepts `i23d-birefnet`;
+   * `kandinsky_imagesr2_int8_convrot` accepts `x1` (enhance at the original size), `x2` (default) or `x4`. Other models refuse it.
+   * For Kandinsky ImageSR 2.0, `width` and `height` are the SOURCE image's pixels
+   * (at least 64 px each side, at most 9 tiles at x1, 25 at x2 or 121 at x4; timed up to 2048x2048 at x1, x2 and x4) and `startingImage` is required.
+   */
+  templateVariant?: Pixal3dTemplateVariant | KandinskyImageSr2Variant;
   /** MOSS only: horizontal spatial scaling, 0–100; 1 is neutral. Changes composition, not output size. */
   mossRopeScaleX?: number;
   /** MOSS only: vertical spatial scaling, 0–100; 1 is neutral. */
@@ -1207,6 +1283,8 @@ export interface ImageProjectParams
    * `true` - indicates that the image is already uploaded to the server
    */
   startingImage?: InputMedia;
+  /** Ming Image 0.2 Design-Layer only. The starting image supplies the canvas aspect. */
+  mingLayers?: MingLayerOptions;
   /**
    * Interactive selection prompt for the SAM3 image segmentation
    * workflow. Coordinates are normalized from 0 to 1 and refer to the original
@@ -1233,7 +1311,7 @@ export interface ImageProjectParams
   /**
    * Context images for multi-reference image generation.
    * GPT Image 2 supports up to 16 context images.
-   * Seedream 5.0 Pro Uncensored and Seedream 5.5 Uncensored support up to 10 context images.
+   * Seedream 5.0 Pro and Seedream 5.5 support up to 10 context images.
    * Qwen Image Edit supports up to 3 context images.
    * Krea 2 Identity Edit supports up to 2 context images.
    * Legacy Flux Kontext matching supports up to 2 context images.
@@ -1275,6 +1353,11 @@ export interface ImageProjectParams
    * Output format: 'png', 'jpg', or 'webp'. Defaults to 'png'.
    */
   outputFormat?: ImageOutputFormat;
+  /**
+   * Ming Image 0.2 Design only. Set to true for a transparent background in PNG (default)
+   * or WebP. The server adds the alpha prompt prefix and keeps your original prompt.
+   */
+  transparentBackground?: boolean;
   /** Embed the generation prompt/settings in worker image metadata. Defaults to true. */
   embedPromptMetadata?: boolean;
   /**
@@ -1301,7 +1384,7 @@ export interface ImageProjectParams
   /** PNG alpha mask, uploaded in the referenceMask asset slot for durable replay. */
   gptImageMask?: InputMedia;
   /**
-   * Seedream 5.5 Uncensored only: `'transparent'` returns an RGBA image,
+   * Seedream 5.5 only: `'transparent'` returns an RGBA image,
    * `'auto'` lets the model decide, `'opaque'` (the default) returns RGB.
    * Transparent and auto need PNG or WebP output and cannot combine with
    * layer decomposition.
@@ -1309,8 +1392,8 @@ export interface ImageProjectParams
   seedreamBackground?: SeedreamBackground;
   /**
    * Split exactly one context image into a base image and RGBA PNG layers:
-   * up to 16 layers on Seedream 5.0 Pro Uncensored, up to 99 on Seedream 5.5
-   * Uncensored. The aspect ratio follows the input, `numberOfMedia` must be 1,
+   * up to 16 layers on Seedream 5.0 Pro, up to 99 on Seedream 5.5.
+   * The aspect ratio follows the input, `numberOfMedia` must be 1,
    * and the completed job carries the layers in `job.layers`; `job.resultUrl`
    * is the base image.
    */
@@ -1318,20 +1401,56 @@ export interface ImageProjectParams
   /** Resolution of the base and extracted layers. Defaults to 1.5K. */
   seedreamLayerSize?: SeedreamLayerSize;
   /**
-   * Seedream 5.5 Uncensored layer decomposition only: the most images to
+   * Seedream 5.5 layer decomposition only: the most images to
    * return, base included, an integer from 2 to 100. Defaults to 17.
    */
   seedreamLayerMaxImages?: number;
   /**
-   * Seedream 5.5 Uncensored layer decomposition only: also return rich-text
+   * Seedream 5.5 layer decomposition only: also return rich-text
    * recognition (`layer.textRecognition`) for layers of regular text.
    * Defaults to false.
    */
   seedreamLayerTextRecognition?: boolean;
 }
 
+export interface SeedAudioArtifact {
+  id: string;
+  kind: 'audio' | 'video' | 'subtitle';
+  format: string;
+  trackType?: string;
+  description?: string;
+  languageRole?: 'source' | 'target';
+  sizeBytes: number;
+}
+
+export type SeedAudioInclude =
+  | 'video_url'
+  | 'subtitles.srt'
+  | 'subtitles.jsonl'
+  | 'subtitles_source.srt'
+  | 'subtitles_source.jsonl';
+
+export interface SeedAudioDubbing {
+  targetLanguage: string;
+  glossaries?: Array<{ source: string; target?: string }>;
+  customSubtitleUrl?: string;
+  dialogueEnhancement?: 'off' | 'low' | 'medium' | 'high';
+}
+
 export interface AudioProjectParams extends BaseProjectParams {
   type: 'audio';
+  /** Seed Audio 1.5. Use generate with a video and voice references to recast a scene. */
+  seedAudioOperation?: 'generate' | 'separate' | 'translate';
+  seedAudioInclude?: SeedAudioInclude[];
+  seedAudioQuoteId?: string;
+  seedAudioSampleRate?: 8000 | 16000 | 24000 | 32000 | 44100 | 48000;
+  seedAudioSpeechRate?: number;
+  seedAudioPitchRate?: number;
+  seedAudioLoudnessRate?: number;
+  seedAudioDubbing?: SeedAudioDubbing;
+  referenceAudioUrls?: string[];
+  referenceVideoUrls?: string[];
+  referenceImageUrls?: string[];
   /**
    * Duration of the audio in seconds (10-600, default: 30)
    */
@@ -1345,7 +1464,7 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   timesignature?: string;
   /**
-   * Lyrics language code (default: en)
+   * Music lyrics language or speech language. Seed TTS accepts auto or a code from its voice catalog.
    */
   language?: string;
   /**
@@ -1391,15 +1510,32 @@ export interface AudioProjectParams extends BaseProjectParams {
    */
   scheduler?: string;
   /**
-   * Output audio format. Can be 'mp3', 'flac', or 'wav'. Defaults to 'mp3'.
+   * Output audio format. Defaults to mp3. Seed TTS accepts mp3, wav and ogg (Opus).
    */
-  outputFormat?: AudioOutputFormat;
+  outputFormat?: AudioOutputFormat | 'ogg_opus' | 'pcm';
   /**
    * Speech only. Preset studio voice to speak in, for models that offer them
    * (Qwen3-TTS CustomVoice: serena, vivian, uncle_fu, ryan, aiden, ono_anna,
    * sohee, eric, dylan). Ignored by music models, which have no voice roster.
    */
   speaker?: string;
+  /** Seed TTS 3.0 preset delivery. Speed and volume are multipliers (0.5–2), pitch is semitones (-12–12). */
+  speechDelivery?: { speed?: number; volume?: number; pitch?: number };
+  /** Request SRT captions and word-level JSON timing with a Seed TTS 3.0 recording. */
+  speechCaptions?: boolean;
+  /** Seed TTS script interpretation and recording settings. A WAV has no compressed bitrate. */
+  speechOptions?: {
+    privateVoiceId?: string;
+    activateVoice?: boolean;
+    dictionaryRevision?: number;
+    streamPlayback?: boolean;
+    inputFormat?: 'text' | 'ssml';
+    sampleRate?: number;
+    bitRate?: number;
+    trailingSilenceMs?: number;
+    normalizeText?: boolean;
+    parseMarkdown?: boolean;
+  };
   /**
    * Speech only. A written direction for the delivery. On Qwen3-TTS CustomVoice
    * it restyles the chosen voice ("whispering, close to the mic") without
@@ -1494,9 +1630,10 @@ export type ImageUrlParams = {
 export type MediaUrlParams = {
   id?: string;
   jobId: string;
-  type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo';
-  /** Select a separately exported final-frame image from a completed video. */
-  artifact?: 'lastFrame';
+  type: 'complete' | 'preview' | 'referenceAudio' | 'referenceVideo' | 'referenceSubtitle';
+  /** Select a separately exported artifact belonging to this completed job. */
+  artifact?: 'lastFrame' | 'seedAudio' | 'speechCaptionsJson' | 'speechCaptionsSrt';
+  seedAudioArtifactId?: string;
   contentType?: string;
 };
 
@@ -1574,6 +1711,16 @@ export interface EstimateRequest {
    * Output format, when estimating models with format-specific request metadata.
    */
   outputFormat?: ImageOutputFormat;
+  /**
+   * Template variant of the job being quoted. Kandinsky ImageSR 2.0
+   * (`kandinsky_imagesr2_int8_convrot`) quotes the source width and height at a scale of
+   * `x1`, `x2` (the default when omitted) or `x4` ({@link KandinskyImageSr2Variant}) and
+   * refuses any other value. Other models ignore it when quoting. Typed as `string` so
+   * option objects whose variant TypeScript infers as `string` keep compiling.
+   */
+  templateVariant?: string;
+  /** Quote the same bucket and ordered part list or count used for creation. */
+  mingLayers?: MingLayerOptions;
   /** GIF frame count used by the quote; default 9. */
   gptImageFrameCount?: number;
   gptImageFrameDurationMs?: number;
@@ -1587,17 +1734,17 @@ export interface EstimateRequest {
   /** Resolution of the base and extracted layers. Defaults to 1.5K. */
   seedreamLayerSize?: SeedreamLayerSize;
   /**
-   * Seedream 5.5 Uncensored layer decomposition: the most images the job may
+   * Seedream 5.5 layer decomposition: the most images the job may
    * return, base included (2-100, default 17). The quote reserves this many.
    */
   seedreamLayerMaxImages?: number;
   /**
-   * Seedream 5.5 Uncensored background mode. Accepted so a project's own
+   * Seedream 5.5 background mode. Accepted so a project's own
    * parameters can be quoted; it does not change the price and is not sent.
    */
   seedreamBackground?: SeedreamBackground;
   /**
-   * Seedream 5.5 Uncensored text recognition. Accepted so a project's own
+   * Seedream 5.5 text recognition. Accepted so a project's own
    * parameters can be quoted; it does not change the price and is not sent.
    */
   seedreamLayerTextRecognition?: boolean;
@@ -1697,6 +1844,10 @@ export interface VideoEstimateRequest {
 }
 
 export interface AudioEstimateRequest {
+  /** Include the first-use private voice fee. Submit one take with the same option. */
+  activateVoice?: boolean;
+  /** Billable character count for one speech take. Use countSeedTtsCharacters for Seed TTS 3.0. */
+  characters?: number;
   /** Request the optional monthly capacity share alongside the daily estimate. */
   includeMonthlyFairUse?: boolean;
   /** Include Priority mode's 1.5× usage in the daily-capacity estimate. */

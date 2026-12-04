@@ -187,6 +187,8 @@ export type JobErrorData = {
    * on model consent refusals (error `'4103'`).
    */
   consentRequired?: ModelConsentRequirement;
+  /** The server could not verify consent and the submission may be retried. */
+  consentVerificationUnavailable?: boolean;
 };
 
 /**
@@ -300,6 +302,7 @@ export type JobResultData = {
   resultUrl?: string;
   resultKey?: string;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -318,6 +321,9 @@ export type JobResultData = {
   result?: Record<string, unknown>;
   /** Seedream layer decomposition: the layers above the base image (`resultUrl`). */
   layers?: unknown[];
+  seedAudioArtifacts?: import('../../Projects/types/index.js').SeedAudioArtifact[];
+  /** Ming Design-Layer composite and ordered frame descriptors. */
+  layerSet?: unknown;
   /**
    * @deprecated Use `resultUrl`. Kept for older video worker/socket payload compatibility.
    */
@@ -529,6 +535,7 @@ export type SocketEventSubscriptionsUpdatedData = {
 };
 
 export type SocketEventMap = {
+  projectSubmissionReady: { jobID: string; attempt: string; clientId: string; connection: string };
   projectQueue: {
     jobID: string;
     waitingReason?: import('../../Projects/types/WaitingReason.js').WaitingReason | null;
@@ -582,6 +589,7 @@ export type SocketEventMap = {
    * @event WebSocketClient#jobProgress - Job progress update
    */
   jobProgress: JobProgressData;
+  speechAudio: import('../../Projects/SeedSpeech.js').LiveSpeechAudio;
   /**
    * @event WebSocketClient#jobETA - Job ETA update (sent every second during inference by ComfyUI workers)
    * Note: Only available for ComfyUI-based workers during video generation
@@ -681,6 +689,7 @@ export type RecoveredWorkerJobStatus =
  * for legacy native clients and must not be used to distinguish jobs.
  */
 export interface RecoveredWorkerJob {
+  result?: Record<string, unknown>;
   waitingReason?: import('../../Projects/types/WaitingReason.js').WaitingReason | null;
   id: string;
   SID?: number | string;

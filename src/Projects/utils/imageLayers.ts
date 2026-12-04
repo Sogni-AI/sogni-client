@@ -1,4 +1,5 @@
 import type {
+  MingLayerSet,
   ImageLayer,
   ImageLayerBoundingBox,
   ImageLayerTextLine,
@@ -128,4 +129,36 @@ export function imageLayersFromResult(value: unknown): ImageLayer[] | undefined 
     });
   }
   return layers.length ? layers.sort((a, b) => a.zIndex - b.zIndex) : undefined;
+}
+
+/** Accept the complete frame sequence or omit the descriptor. URLs are minted per read. */
+export function mingLayerSetFromResult(value: unknown): MingLayerSet | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  const width = positiveInteger(raw.width);
+  const height = positiveInteger(raw.height);
+  if (
+    raw.primaryRole !== 'composite' ||
+    !width ||
+    !height ||
+    !Array.isArray(raw.layers) ||
+    !raw.layers.length
+  )
+    return undefined;
+  const layers: MingLayerSet['layers'] = [];
+  for (const [i, layer] of raw.layers.entries()) {
+    if (
+      !layer ||
+      layer.index !== i + 1 ||
+      layer.zIndex !== raw.layers.length - i ||
+      (layer.name !== undefined && typeof layer.name !== 'string')
+    )
+      return undefined;
+    layers.push({
+      index: layer.index,
+      zIndex: layer.zIndex,
+      ...(layer.name !== undefined ? { name: layer.name } : {})
+    });
+  }
+  return { primaryRole: 'composite', width, height, layers };
 }

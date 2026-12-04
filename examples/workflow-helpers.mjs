@@ -994,6 +994,46 @@ export const MODELS = {
       isComfyModel: true,
       defaultComfySampler: 'euler',
       defaultComfyScheduler: 'simple'
+    },
+    'ming-image-design': {
+      id: 'ming_image_02_design_int8_convrot',
+      name: 'Ming Image 0.2 Design',
+      description: 'English design typography, product shots and transparent cutouts',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 1536,
+      maxHeight: 1536,
+      dimensionStep: 16,
+      maxPixels: 1048576,
+      validateSide(value, min, max) {
+        if (!(value >= min && value <= max && value % this.dimensionStep === 0)) {
+          throw new Error(`${this.name} needs each side between ${min} and ${max} in multiples of ${this.dimensionStep}.`);
+        }
+      },
+      minSteps: 12,
+      maxSteps: 12,
+      defaultSteps: 12,
+      supportsGuidance: true,
+      defaultGuidance: 1,
+      minGuidance: 1,
+      maxGuidance: 1,
+      supportsStartingImage: false,
+      supportsNegativePrompt: false,
+      supportsTransparentBackground: true,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
+    }
+  },
+
+  imageLayers: {
+    'ming-image-design-layer': {
+      id: 'ming_image_02_design_layer_int8_convrot',
+      name: 'Ming Image 0.2 Design-Layer',
+      defaultSteps: 12,
+      defaultGuidance: 2
     }
   },
 
@@ -2887,6 +2927,7 @@ export async function promptCoreOptions(options, modelConfig, config = {}) {
   let userChangedWidth = false;
   if (widthInput.trim()) {
     const w = parseInt(widthInput.trim(), 10);
+    modelConfig.validateSide?.(w, minWidth, maxWidth);
     if (!isNaN(w) && w > 0) {
       // Round to nearest step
       let adjustedWidth = Math.round(w / dimensionStep) * dimensionStep;
@@ -2920,6 +2961,7 @@ export async function promptCoreOptions(options, modelConfig, config = {}) {
   const heightInput = await askQuestion(`Height${heightRange} (default: ${defaultHeight}): `);
   if (heightInput.trim()) {
     const h = parseInt(heightInput.trim(), 10);
+    modelConfig.validateSide?.(h, minHeight, maxHeight);
     if (!isNaN(h) && h > 0) {
       // Round to nearest step
       let adjustedHeight = Math.round(h / dimensionStep) * dimensionStep;
@@ -3202,7 +3244,7 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
     if (options.shift === undefined) options.shift = defaultShift;
   }
 
-  if (!modelConfig.isExternalAPI) {
+  if (!modelConfig.isExternalAPI && modelConfig !== MODELS.image['ming-image-design']) {
     // Steps
     const defaultSteps = modelConfig.defaultSteps || 20;
     const minSteps = modelConfig.minSteps || 1;
@@ -3320,9 +3362,11 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
   }
 
   // Negative prompt
-  const negativeInput = await askMultilinePrompt('\nNegative prompt (optional):', '');
-  if (negativeInput.trim()) {
-    options.negative = negativeInput.trim();
+  if (isVideo || modelConfig.supportsNegativePrompt !== false) {
+    const negativeInput = await askMultilinePrompt('\nNegative prompt (optional):', '');
+    if (negativeInput.trim()) {
+      options.negative = negativeInput.trim();
+    }
   }
 
   // Seed
@@ -3350,7 +3394,7 @@ export async function promptAdvancedOptions(options, modelConfig, config = {}) {
   }
 
   // Output format (image workflows only)
-  if (!isVideo) {
+  if (!isVideo && !options.transparentBackground) {
     console.log('\n  Output Format:');
     console.log('    1. JPG - smaller files, lossy (default)');
     console.log('    2. PNG - larger files, lossless');

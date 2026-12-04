@@ -1,5 +1,12 @@
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
-import { MessageDeliveryUncertainError } from '../ApiClient/WebSocketClient/requestDelivery.js';
+import {
+  admissionTransports,
+  MessageDeliveryUncertainError,
+  recoveryRequests,
+  cancellableRequests,
+  submissionSignals,
+  submissionConnections
+} from '../ApiClient/WebSocketClient/requestDelivery.js';
 import ReusableUploads, { type SavedUploadBinding } from './ReusableUploads.js';
 import { captureRequestSession, RequestSessionError } from '../lib/requestSession.js';
 import type MediaEncryptionApi from '../MediaEncryption/index.js';
@@ -21,7 +28,11 @@ import {
   AudioProjectParams,
   VideoEstimateRequest,
   AudioEstimateRequest,
-  ImageLayer
+  ImageLayer,
+  SeedAudioArtifact,
+  MingLayerPart,
+  MingLayerPlanRequest,
+  MingLayerSet
 } from './types/index.js';
 import {
   type ArtistCancelConfirmation,
@@ -71,6 +82,7 @@ import {
   LoraCatalogEntry,
   LoraConstraints
 } from './types/LoraCatalog.js';
+import SeedSpeech from './SeedSpeech.js';
 import PersonalLoras from './PersonalLoras.js';
 import {
   type CompletedRecoveredProject,
@@ -83,7 +95,7 @@ import {
 import getUUID from '../lib/getUUID.js';
 import { RawProject } from './types/RawProject.js';
 import type { WaitingReason } from './types/WaitingReason.js';
-import ErrorData, { MEDIA_ENCRYPTION_ERROR_CODES } from '../types/ErrorData.js';
+import ErrorData, { MEDIA_ENCRYPTION_ERROR_CODES, MODEL_CONSENT_REQUIRED_ERROR_CODE } from '../types/ErrorData.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 import Cache from '../lib/Cache.js';
 import Job, { enhancementDefaults, seedanceDraftResultFields } from './Job.js';
@@ -110,14 +122,28 @@ import {
 } from './utils/index.js';
 import { getFileContentType } from './utils/fileContentType.js';
 import { assertImageUploadBody } from './utils/imageUploadBody.js';
-import { imageLayersFromResult } from './utils/imageLayers.js';
+import {
+  MING_LAYER_MODEL_ID,
+  validateMingLayerOptions,
+  validateMingLayerRecipe
+} from './utils/mingLayers.js';
+import { imageLayersFromResult, mingLayerSetFromResult } from './utils/imageLayers.js';
+import { getMinimaxH3ControlUploads, isMinimaxH3ControlModel } from './minimaxH3Control.js';
 import { TokenType } from '../types/token.js';
 import type { JobProvenance } from './types/JobProvenance.js';
 import {
   getMaxContextImages,
   validateSampler,
   isGptImageModel,
-  resolveGptImageGifSize
+  resolveGptImageGifSize,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
+  validateMingImageSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  type KandinskyImageSr2Variant,
+  validateKandinskyImageSr2Source
 } from '../lib/validation.js';
 import ModelTiersRaw, {
   isAudioTier,
@@ -406,6 +432,8 @@ const AUTHENTICATED_GRACE_MS = 1500;
  * as missing.
  */
 const RECENTLY_CREATED_GRACE_MS = 5000;
+// A request may still be in admission while every project lookup is empty.
+const ADMISSION_CONFIRMATION_MS = 180_000;
 /**
  * Close code the socket also sends as a project `jobError` when a request
  * reaches it while it is shutting down: the project was never admitted
@@ -507,6 +535,8 @@ export interface ProjectFailure {
  * One render of a project returned by {@link ProjectsApi.getResult}.
  */
 export interface ProjectResultJob {
+  /** Editable PNGs from a completed Ming Design-Layer project. */
+  layerSet?: MingLayerSet;
   /** The render's result id (the `imgID` of its events). */
   id: string;
   /**
@@ -625,6 +655,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   get personalLoras(): PersonalLoras {
     return (this._personalLoras ??= new PersonalLoras(this.client.rest));
   }
+  private _seedSpeech?: SeedSpeech;
+  get seedSpeech(): SeedSpeech {
+    return (this._seedSpeech ??= new SeedSpeech(this.client.rest));
+  }
   private _assets?: ReusableUploads;
   /** Manage subscriber uploads once and reuse them across projects. */
   get assets(): ReusableUploads {
@@ -642,11 +676,18 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private _syncChain: Promise<unknown> = Promise.resolve();
   private _recoveredCompletedIds = new Set<string>();
   private _recheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private _recheckAt = 0;
   /**
    * Requests sent but not yet acknowledged by any server frame. Kept so a
    * request the socket refused while restarting can be sent again unchanged.
    */
   private _unadmittedRequests = new Map<string, JobRequestRaw>();
+  private _admissionChecks = new WeakMap<
+    JobRequestRaw,
+    { confirmAt: number; renewal?: { connection: string; until: number } }
+  >();
+  // Opted-in creates can receive a refusal before their transport acknowledges the send.
+  private _submittingRefusals = new Map<string, ErrorData | null>();
   private _requestSessions = new WeakMap<JobRequestRaw, () => void>();
   /** Projects waiting for a reconnect to be resubmitted on. */
   private _awaitingResubmit = new Set<string>();
@@ -683,6 +724,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   _recoveryTuning = {
     authenticatedGraceMs: AUTHENTICATED_GRACE_MS,
     recentlyCreatedGraceMs: RECENTLY_CREATED_GRACE_MS,
+    admissionConfirmationMs: ADMISSION_CONFIRMATION_MS,
     missingProjectAttempts: MISSING_PROJECT_ATTEMPTS,
     missingProjectRetryMs: MISSING_PROJECT_RETRY_MS
   };
@@ -772,6 +814,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const { modelId } = evidence;
     if (modelId) {
       if (isModelArtifactModel(modelId)) return 'model';
+      if (modelId === MING_LAYER_MODEL_ID) return 'image';
       const catalog = this._catalogMediaKind(modelId);
       if (catalog) return catalog;
       if (isVideoModel(modelId)) return 'video';
@@ -839,6 +882,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
 
   /** Encryption of projects still being prepared, by project id. */
   private _projectEncryption = new Map<string, ProjectMediaEncryption>();
+  /** Whether `projects.create()` automatically uses the saved-uploads library by default. */
+  private readonly _savedUploads: boolean;
+  /** Per-project `savedUploads` overrides while inputs are being uploaded. */
+  private _projectSavedUploads = new Map<string, boolean>();
 
   constructor(
     config: ApiConfig,
@@ -846,12 +893,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     readonly _mediaEncryption?: MediaEncryptionApi
   ) {
     super(config);
+    this._savedUploads = config.savedUploads !== false;
     // Listen to server events and emit them as project and job events
     this.client.socket.on('changeNetwork', this.handleChangeNetwork.bind(this));
     this.client.socket.on('swarmModels', this.handleSwarmModels.bind(this));
     this.client.socket.on('jobState', this.handleJobState.bind(this));
     this.client.socket.on('projectQueue', this.handleProjectQueue.bind(this));
     this.client.socket.on('jobProgress', this.handleJobProgress.bind(this));
+    this.client.socket.on('speechAudio', data => this.emit('speechAudio', data));
     this.client.socket.on('jobETA', this.handleJobETA.bind(this));
     this.client.socket.on('jobError', this.handleJobError.bind(this));
     this.client.socket.on('jobRetry', this.handleJobRetry.bind(this));
@@ -914,8 +963,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * generation failure: the server keeps rendering while the socket is down.
    * @internal
    */
-  _shouldDeferProjectTimeouts() {
-    return this.transportDisconnected;
+  _shouldDeferProjectTimeouts(projectId?: string) {
+    const request = projectId ? this._unadmittedRequests.get(projectId) : undefined;
+    const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+    return this.transportDisconnected || (confirmAt !== undefined && performance.now() < confirmAt);
   }
 
   /**
@@ -1075,6 +1126,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private async handleJobResult(data: JobResultData) {
+    this._unadmittedRequests.delete(data.jobID);
     const assertSession = captureRequestSession(this.client.auth);
     const project = this.projects.find((p) => p.id === data.jobID);
     if (project) this.clearJobQueueState(project, data.imgID);
@@ -1087,17 +1139,24 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // A frame claiming both is contradictory; resolve it to withheld so a
     // client never chases media that may not exist.
     const withheld = data.triggeredNSFWFilter === true && data.nsfwDetected !== true;
+    const isMingLayer = project?.params.modelId === MING_LAYER_MODEL_ID;
+    const layerSet =
+      (!project || isMingLayer) && !withheld && !data.userCanceled
+        ? mingLayerSetFromResult(data.layerSet ?? data.result?.layerSet)
+        : undefined;
     const passNSFWCheck = !withheld || !project || project.params.disableNSFWFilter;
     let downloadUrl = data.resultUrl || data.videoUrl || data.videoFile || null; // Use result URL from event if provided
 
     // If no resultUrl provided and NSFW check passes, generate download URL
     if (!downloadUrl && passNSFWCheck && !data.userCanceled) {
       const result = resultMediaEvidence(data);
-      const kind = this._resultMediaKind({
-        modelId: project?.params.modelId,
-        projectType: project?.params.type,
-        result
-      });
+      const kind = layerSet
+        ? 'image'
+        : this._resultMediaKind({
+            modelId: project?.params.modelId,
+            projectType: project?.params.type,
+            result
+          });
       if (!kind) {
         // A result for a project this client does not track (another tab's, or
         // one recovery has not rebuilt yet) whose frame names no kind. Reading
@@ -1128,7 +1187,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     let seed = data.lastSeed !== undefined ? Number(data.lastSeed) : undefined;
     const provenance = jobProvenanceFromResult(data);
     const seedanceDraftFields = seedanceDraftResultFields(data);
-    const layers = imageLayersFromResult(data.layers);
+    const layers = isMingLayer || layerSet ? undefined : imageLayersFromResult(data.layers);
     if (project) {
       const job = project.job(data.imgID);
       if (job) {
@@ -1145,6 +1204,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           seed,
           resultUrl: downloadUrl,
           lastFrameUrl: data.lastFrameUrl,
+          hasSpeechCaptions: data.hasSpeechCaptions,
           lastFrameKey: data.lastFrameKey,
           outputFormat: data.outputFormat,
           // Set with the status, so a `completed` listener can already read them.
@@ -1160,7 +1220,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
           userCanceled: Boolean(data.userCanceled),
           ...(provenance ? { provenance } : {}),
-          ...(layers ? { layers } : {})
+          ...(data.seedAudioArtifacts ? { seedAudioArtifacts: data.seedAudioArtifacts } : {}),
+          ...(layers ? { layers } : {}),
+          ...(layerSet ? { layerSet } : {})
         });
       }
     }
@@ -1174,6 +1236,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       ...(typeof seed === 'number' && Number.isFinite(seed) ? { seed } : {}),
       resultUrl: downloadUrl,
       lastFrameUrl: data.lastFrameUrl,
+      ...(typeof data.hasSpeechCaptions === 'boolean' ? { hasSpeechCaptions: data.hasSpeechCaptions } : {}),
       outputFormat: data.outputFormat,
       ...seedanceDraftFields,
       ...(data.lastFrameKey ? { lastFrameKey: data.lastFrameKey } : {}),
@@ -1182,11 +1245,16 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       nsfwSources: Array.isArray(data.nsfwSources) ? [...data.nsfwSources] : [],
       userCanceled: Boolean(data.userCanceled),
       ...(provenance ? { provenance } : {}),
-      ...(layers ? { layers } : {})
+      ...(data.seedAudioArtifacts ? { seedAudioArtifacts: data.seedAudioArtifacts } : {}),
+      ...(layers ? { layers } : {}),
+      ...(layerSet ? { layerSet } : {})
     });
   }
 
   private handleJobError(data: JobErrorData) {
+    if (data.error === 'render_session_reset' && this._unadmittedRequests.has(data.jobID)) {
+      this.client.auth.handleRenderReset?.(232);
+    }
     const errorCode = Number(data.error);
     if (!data.imgID && errorCode === MEDIA_ENCRYPTION_ERROR_CODES.UNSUPPORTED) {
       // The cached model list said this model could encrypt. Read it again on
@@ -1200,7 +1268,20 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     ) {
       return;
     }
-    this._unadmittedRequests.delete(data.jobID);
+    // A restart refusal that beats create()'s tracking still means "never
+    // admitted": keep the request so _trackSubmitted can hand it to recovery.
+    const restartWhileSubmitting =
+      !data.imgID &&
+      errorCode === SERVER_RESTARTING_ERROR_CODE &&
+      this._submittingRefusals.has(data.jobID);
+    const earlyConsentError = errorCode === MODEL_CONSENT_REQUIRED_ERROR_CODE ||
+      (errorCode === 4007 && data.consentVerificationUnavailable === true);
+    if (!data.imgID && earlyConsentError && this._unadmittedRequests.has(data.jobID)
+      && !this.projects.some((project) => project.id === data.jobID)) {
+      // create() registers the project after the transport resolves its write.
+      this._submittingRefusals.set(data.jobID, null);
+    }
+    if (!restartWhileSubmitting) this._unadmittedRequests.delete(data.jobID);
     let error: ErrorData;
     if (!isNaN(errorCode)) {
       error = {
@@ -1257,6 +1338,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * `jobIndex` (see {@link ProjectsApi.findReassignedJob}).
    */
   private handleJobRetry(data: JobRetryData) {
+    this._unadmittedRequests.delete(data?.jobID);
     const project = data?.jobID && this.projects.find((p) => p.id === data.jobID);
     if (!project || project.finished) return;
     const jobIndex = typeof data.jobIndex === 'number' ? data.jobIndex : undefined;
@@ -1335,6 +1417,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private handleProjectQueue(data: SocketEventMap['projectQueue']) {
+    this._unadmittedRequests.delete(data?.jobID);
     const project = this.projects.find((item) => item.id === data?.jobID);
     if (!project || project.finished) return;
     project._queueRevision += 1;
@@ -1378,6 +1461,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private handleProjectEvent(event: ProjectEvent) {
     let project = this.projects.find((p) => p.id === event.projectId);
     if (!project) {
+      if (event.type === 'error' && this._submittingRefusals.has(event.projectId)) {
+        this._submittingRefusals.set(event.projectId, event.error);
+      }
       return;
     }
     switch (event.type) {
@@ -1437,6 +1523,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   }
 
   private handleJobEvent(event: JobEvent) {
+    this._unadmittedRequests.delete(event.projectId);
     let project = this.projects.find((p) => p.id === event.projectId);
     if (!project) {
       return;
@@ -1560,6 +1647,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           userCanceled: boolean;
           provenance?: JobProvenance;
           layers?: ImageLayer[];
+          seedAudioArtifacts?: SeedAudioArtifact[];
+          layerSet?: MingLayerSet;
           step?: number;
           seed?: number;
         } = {
@@ -1570,7 +1659,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           nsfwSources: Array.isArray(event.nsfwSources) ? [...event.nsfwSources] : [],
           userCanceled: event.userCanceled,
           ...(event.provenance ? { provenance: event.provenance } : {}),
-          ...(event.layers ? { layers: event.layers } : {})
+          ...(event.layers ? { layers: event.layers } : {}),
+          ...(event.seedAudioArtifacts ? { seedAudioArtifacts: event.seedAudioArtifacts } : {}),
+          ...(event.layerSet ? { layerSet: event.layerSet } : {})
         };
         if (typeof event.steps === 'number') {
           delta.step = event.steps;
@@ -1641,7 +1732,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private _resubmitAfterReconnect(projectId: string, message: string): boolean {
     const request = this._unadmittedRequests.get(projectId);
     const project = this.projects.find((p) => p.id === projectId);
-    if (!request || !project || project.finished) return false;
+    if (!request || !project || project.finished || this._resubmittedAt.has(projectId))
+      return false;
     const assertSession =
       this._requestSessions.get(request) ?? captureRequestSession(this.client.auth);
     try {
@@ -1687,8 +1779,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       }
       const sent = () => {
         this._awaitingResubmit.delete(projectId);
+        if (project.finished) return;
         this._resubmittedAt.set(projectId, Date.now());
-        this._unadmittedRequests.set(projectId, request);
         project._keepAlive();
         this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
       };
@@ -1696,6 +1788,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         try {
           assertSession();
           try {
+            recoveryRequests.add(request);
             await this.client.socket.send('jobRequest', request);
           } catch (error) {
             // A missing browser ACK may still have been sent: let the recheck decide.
@@ -1724,7 +1817,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * watchdog, minutes later.
    */
   private _scheduleRecheck(delayMs: number) {
+    const due = performance.now() + Math.max(0, delayMs) + 250;
+    if (this._recheckTimer && this._recheckAt <= due) return;
     if (this._recheckTimer) clearTimeout(this._recheckTimer);
+    this._recheckAt = due;
     this._recheckTimer = setTimeout(
       () => {
         this._recheckTimer = null;
@@ -1860,10 +1956,16 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     options: { attempts?: number; delayMs?: number } = {}
   ): Promise<Record<string, ProjectResolution>> {
     const assertSession = captureRequestSession(this.client.auth);
+    const lookupStartedAt = Date.now();
+    const lookupStartTick = performance.now();
     const attempts = Math.max(1, options.attempts ?? this._recoveryTuning.missingProjectAttempts);
     const delayMs = options.delayMs ?? this._recoveryTuning.missingProjectRetryMs;
     const result: Record<string, ProjectResolution> = {};
     let pending = Array.from(new Set(projectIds));
+    const unadmitted = new Set(pending.filter((id) => this._unadmittedRequests.has(id)));
+    const connectionAtLookup = unadmitted.size
+      ? admissionTransports.get(this.client.socket)?._admissionConnection
+      : undefined;
     for (let attempt = 0; attempt < attempts && pending.length; attempt++) {
       if (attempt > 0) await sleep(delayMs);
       assertSession();
@@ -1872,6 +1974,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         try {
           const project = await this.get(id);
           assertSession();
+          this._unadmittedRequests.delete(id);
           result[id] = { state: 'finished', project };
         } catch (error: any) {
           assertSession();
@@ -1904,6 +2007,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       assertSession();
       for (const id of pending) {
         if (live?.includes(id)) {
+          this._unadmittedRequests.delete(id);
           result[id] = { state: 'active' };
           continue;
         }
@@ -1921,8 +2025,18 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         }
         // Nothing on the server knows it. A request that died with a dropped
         // connection is sent again; one just (re)sent is still being admitted.
+        if (unadmitted.has(id) && !this._unadmittedRequests.has(id)) {
+          // A live frame or another lookup acknowledged the request during these reads.
+          result[id] = { state: 'active' };
+          continue;
+        }
         result[id] =
-          (await this._resendUndelivered(id)) || this._recentlyResubmitted(id)
+          (await this._resendUndelivered(
+            id,
+            connectionAtLookup,
+            lookupStartedAt,
+            lookupStartTick
+          )) || this._recentlyResubmitted(id)
             ? { state: 'active' }
             : { state: 'lost' };
         assertSession();
@@ -1934,50 +2048,102 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   /**
    * Send a request again, once, when it was written on a connection that then
    * dropped and no server frame, snapshot or lookup has ever mentioned it. A
-   * frame written into a dead socket can never arrive later, so this cannot run
-   * the generation twice. Requests whose delivery is merely uncertain (a
-   * missing cross-tab ACK) never qualify: the primary tab may still send them.
+   * slow admission may stay invisible to lookups. For opted-in requests,
+   * confirm absence again after the admission window before retiring the
+   * writer. Recheck on its replacement before sending the identical request.
    */
-  private async _resendUndelivered(projectId: string): Promise<boolean> {
+  private async _resendUndelivered(
+    projectId: string,
+    connectionAtLookup?: string,
+    lookupStartedAt = Date.now(),
+    lookupStartTick = performance.now()
+  ): Promise<boolean> {
+    if (this._awaitingResubmit.has(projectId)) return true;
     const request = this._unadmittedRequests.get(projectId);
     const sentOn = this._sentOnGeneration.get(projectId);
     const project = this.projects.find((p) => p.id === projectId);
-    if (
-      !request ||
-      sentOn === undefined ||
-      sentOn >= this._transportGeneration ||
-      this.transportDisconnected ||
-      this._resubmittedAt.has(projectId) ||
-      this._awaitingResubmit.has(projectId) ||
-      (project && project.finished)
-    ) {
-      return false;
-    }
+    if (!request || project?.finished) return false;
+    if (this._resubmittedAt.has(projectId))
+      return request.retainFailureMessage === true && this.transportDisconnected;
     const assertSession =
       this._requestSessions.get(request) ?? captureRequestSession(this.client.auth);
     try {
       assertSession();
+      const writtenOn = submissionConnections.get(request);
+      const transport = admissionTransports.get(this.client.socket);
+      const current = transport?._admissionConnection;
+      if (writtenOn !== undefined && (this.transportDisconnected || current !== connectionAtLookup))
+        return true;
+      const check = this._admissionChecks.get(request);
+      // A concurrent check may see the closing socket, or a follower may
+      // never get its renewal through. Give it time to close, then stop.
+      if (check?.renewal && (!current || current === check.renewal.connection))
+        return performance.now() < check.renewal.until;
+      const hasWriter = writtenOn !== undefined && current !== undefined;
+      // A connected 5.91.x primary has no connection id. Use the original
+      // generation rule so an absent project can reach a terminal outcome.
+      if (
+        !hasWriter &&
+        (sentOn === undefined || sentOn >= this._transportGeneration || this.transportDisconnected)
+      ) {
+        return false;
+      }
+      if (request.retainFailureMessage === true && transport) {
+        if (
+          !project ||
+          this._lastSubmittedAt(project) >
+            lookupStartedAt - this._recoveryTuning.recentlyCreatedGraceMs
+        )
+          return true;
+        if (!check || lookupStartTick < check.confirmAt) {
+          const confirmAt =
+            check?.confirmAt ??
+            performance.now() +
+              (this._recoveryTuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+          this._admissionChecks.set(request, { confirmAt });
+          this._scheduleRecheck(confirmAt - performance.now());
+          return true;
+        }
+        if (
+          hasWriter &&
+          (writtenOn === current ||
+            (typeof writtenOn === 'object' &&
+              writtenOn.recipientId === transport._admissionPrimaryId))
+        ) {
+          check.renewal = {
+            connection: current,
+            until: performance.now() + RESUBMIT_RECONNECT_TIMEOUT_MS
+          };
+          submissionConnections.set(request, current);
+          transport._renewAdmissionConnection(current);
+          return true;
+        }
+      }
       // Claimed before the await so a concurrent lookup cannot send it twice.
+      this._awaitingResubmit.add(projectId);
       this._resubmittedAt.set(projectId, Date.now());
       this._sentOnGeneration.delete(projectId);
       this.client.logger.info(
-        `Project ${projectId} was sent on a connection that dropped before the server received it; resubmitting`
+        `Resubmitting project ${projectId} after the server confirmed its absence`
       );
       try {
+        recoveryRequests.add(request);
         await this.client.socket.send('jobRequest', request);
       } catch (error) {
         if (!(error instanceof MessageDeliveryUncertainError)) throw error;
       }
       assertSession();
+      if (project?.finished) return false;
+      this._resubmittedAt.set(projectId, Date.now());
+      project?._keepAlive();
+      this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
+      return true;
     } catch (error) {
       this.client.logger.warn(`Resubmitting project ${projectId} failed`, error);
       return false;
+    } finally {
+      this._awaitingResubmit.delete(projectId);
     }
-    this._resubmittedAt.set(projectId, Date.now());
-    this._sentOnGeneration.set(projectId, this._transportGeneration);
-    project?._keepAlive();
-    this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
-    return true;
   }
 
   /** Resubmitted within the recently-created grace: the server may not list it yet. */
@@ -1994,7 +2160,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private async _lookupUnlistedProject(projectId: string): Promise<ProjectResolution | undefined> {
     try {
       const project = await this.getStatus(projectId);
-      if (project?.id !== projectId) return undefined;
+      if (project?.id !== projectId) {
+        return {
+          state: 'unknown',
+          error: new Error('The status lookup did not identify the project')
+        };
+      }
+      this._unadmittedRequests.delete(projectId);
       if (!project.finished && IN_FLIGHT_LOOKUP_STATUSES.has(project.status)) {
         return { state: 'active' };
       }
@@ -2010,7 +2182,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           error: new Error('The project finished but its full record is not available yet')
         };
       }
-      return undefined;
+      return { state: 'unknown', error: new Error('The project status could not be determined') };
     } catch (error: any) {
       return error?.status === 404 ? undefined : { state: 'unknown', error };
     }
@@ -2078,6 +2250,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     for (const recovered of snapshot.unclaimedCompletedProjects) {
       if (!recovered?.id || isLLMRecoveredProject(recovered) || seen.has(recovered.id)) continue;
       seen.add(recovered.id);
+      this._unadmittedRequests.delete(recovered.id);
       const tracked = this.projects.find((p) => p.id === recovered.id);
       if (tracked) {
         if (tracked.finished) continue;
@@ -2099,19 +2272,26 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // Tracked, unfinished projects the server did not mention: either they
     // finished (and the socket has already posted them to the REST API) or they
     // are gone. Projects created moments ago may simply not be registered yet.
-    const graceMs = this._recoveryTuning.recentlyCreatedGraceMs;
-    const unlisted = this.projects.filter((p) => !p.finished && !seen.has(p.id));
-    const missing = unlisted.filter(
-      (p) => !this._awaitingResubmit.has(p.id) && this._lastSubmittedAt(p) <= requestedAt - graceMs
-    );
-    // Awaiting-resubmit projects schedule their own recheck once re-sent.
-    const deferred = unlisted.filter(
-      (p) => !missing.includes(p) && !this._awaitingResubmit.has(p.id)
-    );
-    if (deferred.length) {
-      const judgeableAt = Math.max(...deferred.map((p) => this._lastSubmittedAt(p) + graceMs));
-      this._scheduleRecheck(judgeableAt - Date.now());
+    const missing: Project[] = [];
+    let nextLookupAt = Infinity;
+    for (const project of this.projects) {
+      if (project.finished || seen.has(project.id) || this._awaitingResubmit.has(project.id))
+        continue;
+      const request = this._unadmittedRequests.get(project.id);
+      const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+      const remaining = (confirmAt ?? 0) - performance.now();
+      let lookupAt = this._lastSubmittedAt(project) + this._recoveryTuning.recentlyCreatedGraceMs;
+      if (remaining > 0) {
+        // The SDK owns the next confirmation. Consumers can skip their own lookup.
+        result.active.push(project.id);
+        lookupAt = Math.max(lookupAt, Date.now() + remaining);
+      } else if (lookupAt <= requestedAt) {
+        missing.push(project);
+        continue;
+      }
+      nextLookupAt = Math.min(nextLookupAt, lookupAt);
     }
+    if (Number.isFinite(nextLookupAt)) this._scheduleRecheck(nextLookupAt - Date.now());
     if (missing.length) {
       const resolved = await this.resolveMissing(missing.map((p) => p.id));
       assertSession();
@@ -2187,9 +2367,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       Partial<
         Pick<
           RawProject,
-          'workerJobs' | 'stepCount' | 'reason' | 'waitingReason' | 'jobWaitingReasons'
+          'workerJobs' | 'stepCount' | 'failure' | 'waitingReason' | 'jobWaitingReasons'
         >
-      >,
+      > & { reason?: string },
     includeInFlightJobs: boolean,
     queueRevision = project._queueRevision
   ) {
@@ -2230,6 +2410,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           ...(typeof job.seedUsed === 'number' ? { lastSeed: String(job.seedUsed) } : {}),
           triggeredNSFWFilter: Boolean(job.triggeredNSFWFilter),
           userCanceled: job.reason === 'artistCanceled',
+          hasSpeechCaptions: typeof job.hasSpeechCaptions === 'boolean'
+            ? job.hasSpeechCaptions
+            : ((job.result as Record<string, unknown> | undefined)?.hasSpeechCaptions as boolean | undefined),
           lastFrameUrl: (typeof job.lastFrameUrl === 'string'
             ? job.lastFrameUrl
             : (job.result as Record<string, unknown> | undefined)?.lastFrameUrl) as
@@ -2248,7 +2431,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             ? jobProvenanceFromResult(job.result as Partial<JobResultData>)
             : {}),
           ...(job.result && typeof job.result === 'object'
-            ? { layers: (job.result as Partial<JobResultData>).layers }
+            ? {
+                layers: (job.result as Partial<JobResultData>).layers,
+                seedAudioArtifacts: (job.result as Partial<JobResultData>).seedAudioArtifacts,
+                layerSet: job.result.layerSet
+              }
             : {})
         });
         replayRevision = project._queueRevision;
@@ -2317,6 +2504,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           typeof raw.reason === 'string' && raw.reason && raw.reason !== 'allJobsCompleted'
             ? raw.reason
             : 'genfailure';
+        const message = reason === '4081' ? raw.failure?.message || reason : reason;
         // Compact status records omit jobs. Finish every attempt this client
         // already knows before the parent settles and stops its watchdogs.
         for (const job of project.jobs) {
@@ -2326,14 +2514,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             imgID: job.id,
             isFromWorker: true,
             error: reason,
-            error_message: reason
+            error_message: message
           });
         }
         this.handleJobError({
           jobID: projectId,
           isFromWorker: true,
           error: reason,
-          error_message: reason
+          error_message: message
         });
         break;
       }
@@ -2412,8 +2600,28 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * progress and get resulting images or videos.
    * @param data
    */
-  async create(data: ProjectParams): Promise<Project> {
-    const assertSession = captureRequestSession(this.client.auth);
+  async create(
+    data: ProjectParams,
+    options?: {
+      signal?: AbortSignal;
+      referenceFidelity?: boolean;
+      cancelBeforeSubmission?: true;
+      /** Browser receipt captured by the caller when this submission began. */
+      renderSession?: string;
+      /** Approval of this Chat click, independent of the per-project grant. */
+      renderApproval?: string;
+    }
+  ): Promise<Project> {
+    // An explicit click decision survives changes to the account during preparation.
+    const enrolled = data.type === 'video' && options?.referenceFidelity === true;
+    const renderSession = enrolled ? options.renderSession : undefined;
+    const signal = enrolled ? options.signal : undefined;
+    signal?.throwIfAborted();
+    const assertAccount = captureRequestSession(this.client.auth);
+    const assertSession = () => {
+      signal?.throwIfAborted();
+      assertAccount();
+    };
     const assertSubmissionSession = captureRequestSession(
       this.client.auth,
       'Your account changed while this request was being submitted. ' +
@@ -2433,9 +2641,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             outputFormat: 'png'
           } as ProjectParams)
         : data;
-    // Pixal3D reconstructs a 3D artifact, so there are no intermediate images
-    // to preview. Normalize here as well as on the wire so the Project's own
-    // params agree with the request that was actually sent.
+    // Keep the project metadata aligned with the fixed recipe and preview count on the wire.
+    if (normalizedData.type === 'image' && normalizedData.modelId === MING_LAYER_MODEL_ID) {
+      normalizedData = {
+        ...normalizedData,
+        numberOfPreviews: 0,
+        steps: normalizedData.steps ?? 12
+      };
+    }
     if (normalizedData.type === 'image' && isModelArtifactModel(normalizedData.modelId)) {
       normalizedData = { ...normalizedData, numberOfPreviews: 0 } as ProjectParams;
     }
@@ -2472,6 +2685,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     const project = new Project({ ...normalizedData }, { api: this, logger: this.client.logger });
     this._preparingSessions.set(project.id, assertSession);
+    if (normalizedData.savedUploads !== undefined) {
+      this._projectSavedUploads.set(project.id, normalizedData.savedUploads);
+    }
     try {
       const modelOptions = await this.getModelOptions(normalizedData.modelId);
       assertSession();
@@ -2481,6 +2697,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         attribution: this.resolveWorkloadAttribution(normalizedData.attribution, project.id)
       } as ProjectParams;
       const request = createJobRequestMessage(project.id, requestParams, modelOptions);
+      if (renderSession) Object.assign(request, { renderSession, ...(options?.renderApproval && { renderApproval: options.renderApproval }) });
       // No extra wait at all for a project that is not encrypted.
       const startingEncryption = this._projectEncryptionFor(normalizedData);
       const projectEncryption = startingEncryption && (await startingEncryption);
@@ -2512,7 +2729,12 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       assertSession();
       this._unadmittedRequests.set(project.id, request);
       this._requestSessions.set(request, assertSubmissionSession);
+      if (signal) {
+        const signals = options?.cancelBeforeSubmission ? cancellableRequests : submissionSignals;
+        signals.set(request, signal);
+      }
       submissionStarted = true;
+      if (data.retainFailureMessage === true) this._submittingRefusals.set(project.id, null);
       await this.client.socket.send('jobRequest', request);
       assertSubmissionSession();
       this._sentOnGeneration.set(project.id, this._transportGeneration);
@@ -2526,8 +2748,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       }
       if (failure instanceof MessageDeliveryUncertainError) {
         // A missing browser ACK does not establish that jobRequest failed.
-        // Preserve the same project for live events and read-only recovery;
-        // neither report a definite creation failure nor submit another job.
+        // Preserve the original request for live events and admission recovery.
         const tracked = this._trackSubmitted(project);
         if (tracked === project) this._scheduleRecheck(0);
         return tracked;
@@ -2536,8 +2757,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       project._dispose();
       throw failure;
     } finally {
+      this._submittingRefusals.delete(project.id);
       this._preparingSessions.delete(project.id);
       this._projectEncryption.delete(project.id);
+      this._projectSavedUploads.delete(project.id);
     }
   }
 
@@ -2552,15 +2775,29 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    */
   private _trackSubmitted(project: Project): Project {
     const tracked = this.projects.find((candidate) => candidate.id === project.id);
-    if (!tracked) {
+    if (tracked) {
+      this._unadmittedRequests.delete(project.id);
+      this._sentOnGeneration.delete(project.id);
+      project._dispose();
+    } else {
       this._submittedAt.set(project.id, Date.now());
       this.projects.push(project);
-      return project;
     }
-    this._unadmittedRequests.delete(project.id);
-    this._sentOnGeneration.delete(project.id);
-    project._dispose();
-    return tracked;
+    const refusal = this._submittingRefusals.get(project.id);
+    if (refusal?.code === SERVER_RESTARTING_ERROR_CODE) {
+      // The server refused it while restarting, so it was never admitted. Mark it
+      // as written on an earlier connection: the next recheck that finds no server
+      // record sends it once more, exactly as for a frame lost with a dropped socket.
+      if (this._unadmittedRequests.has(project.id)) {
+        this._sentOnGeneration.set(project.id, -1);
+        if (!this.transportDisconnected) {
+          this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
+        }
+      }
+    } else if (refusal) {
+      this.handleProjectEvent({ type: 'error', projectId: project.id, error: refusal });
+    }
+    return tracked ?? project;
   }
 
   /** Whether projects for this model can use `mediaEncryption`, from the server's model list. */
@@ -2645,6 +2882,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     contentType: string | undefined,
     target: SavedUploadBinding
   ): Promise<boolean> {
+    if (!(this._projectSavedUploads.get(target.projectId) ?? this._savedUploads)) {
+      return false;
+    }
     const encryption = this._projectEncryption.get(target.projectId);
     if (!encryption) return this.assets.tryBindFile(file, contentType, target);
     return this.assets.tryBindFile(
@@ -2663,6 +2903,21 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     return encryption ? encryption.encrypt(file, contentType) : toFetchBody(file);
   }
 
+  private _putPresignedUpload(
+    presignedUrl: string,
+    body: BodyInit,
+    headers: Record<string, string>
+  ) {
+    return fetch(presignedUrl, {
+      method: 'PUT',
+      body,
+      headers,
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(300000)
+    });
+  }
+
   private async _processImageAssets(project: Project, data: ImageProjectParams) {
     if (data.gptImageMask && data.gptImageMask !== true) {
       await this.uploadReferenceMask(project.id, data.gptImageMask);
@@ -2677,7 +2932,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       await this.uploadCNImage(project.id, data.controlNet.image);
     }
 
-    // Context images (GPT Image 2 supports up to 16; Seedream 5.0 Pro Uncensored and FLUX 3 Image Klein up to 10; Qwen Image Edit supports up to 3; Krea 2 Identity Edit and legacy Flux Kontext support up to 2)
+    // Context images (GPT Image 2 supports up to 16; Seedream and FLUX 3 Image Klein up to 10; Qwen Image Edit supports up to 3; Krea 2 Identity Edit and legacy Flux Kontext support up to 2)
     if (data.contextImages?.length) {
       const maxContextImages = getMaxContextImages(data.modelId);
       if (data.contextImages.length > maxContextImages) {
@@ -2779,6 +3034,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (data?.referenceMask && data.referenceMask !== true && usesReferenceMask(data)) {
       await this.uploadReferenceMask(project.id, data.referenceMask);
     }
+    if (isMinimaxH3ControlModel(data.modelId)) {
+      await Promise.all(
+        getMinimaxH3ControlUploads(data).map(({ id, media }) =>
+          typeof media === 'boolean' ? undefined : this.uploadReferenceVideo(project.id, media, id)
+        )
+      );
+    }
   }
 
   private _annotateVideoAssetContentTypes(request: Record<string, any>, data: VideoProjectParams) {
@@ -2829,7 +3091,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    */
   async get(projectId: string) {
     const { data } = await this.client.rest.get<ApiResponse<{ project: RawProject }>>(
-      `/v1/projects/${projectId}`
+      `/v1/projects/${encodeURIComponent(projectId)}`
     );
     return data.project;
   }
@@ -2947,6 +3209,14 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             assertSession();
           }
         }
+      }
+      if (
+        modelId === MING_LAYER_MODEL_ID &&
+        status === 'completed' &&
+        entry.urlUnavailable !== 'sensitiveContent'
+      ) {
+        const layerSet = mingLayerSetFromResult(job.result?.layerSet);
+        if (layerSet) entry.layerSet = layerSet;
       }
       jobs.push(entry);
     }
@@ -3072,7 +3342,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         '/api/v1/artist/projects/active'
       );
       if (!r || !Array.isArray(r.projects)) return null;
-      return r.projects.map((p) => p?.id).filter((id): id is string => typeof id === 'string');
+      const ids: string[] = [];
+      for (const project of r.projects) {
+        if (!project?.id || typeof project.id !== 'string') return null;
+        this._unadmittedRequests.delete(project.id);
+        ids.push(project.id);
+      }
+      return ids;
     } catch {
       return null;
     }
@@ -3333,11 +3609,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3368,11 +3644,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3430,11 +3706,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body,
-      headers
-    });
+    const res = await this._putPresignedUpload(presignedUrl, body, headers);
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3469,11 +3741,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3512,11 +3784,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3551,11 +3823,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3590,11 +3862,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3631,11 +3903,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       headers['Content-Type'] = contentType;
     }
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3670,11 +3942,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       headers['Content-Type'] = contentType;
     }
     assertSession();
-    const res = await fetch(presignedUrl, {
-      method: 'PUT',
-      body: await this._uploadBody(projectId, file, contentType),
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      await this._uploadBody(projectId, file, contentType),
       headers
-    });
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3683,6 +3955,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         message: 'Failed to upload reference video'
       });
     }
+  }
+
+  /** Plan editable parts from an image. Review the returned list before quoting the image project. */
+  async planLayers(params: MingLayerPlanRequest): Promise<{ layers: MingLayerPart[] }> {
+    return this.client.rest.post<{ layers: MingLayerPart[] }>('/v1/image/planLayers', {
+      ...params
+    });
   }
 
   // ============================================
@@ -3717,10 +3996,50 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     seedreamLayerMaxImages,
     billingMode,
     priorityMode,
-    includeMonthlyFairUse
+    includeMonthlyFairUse,
+    templateVariant,
+    mingLayers
   }: EstimateRequest): Promise<CostEstimation> {
+    if (model === MING_LAYER_MODEL_ID) {
+      validateMingLayerRecipe({
+        steps: stepCount,
+        guidance,
+        sampler,
+        outputFormat,
+        numberOfMedia: imageCount,
+        startingImageStrength
+      });
+      if (contextImages || cnEnabled)
+        throw new Error('Ming Image 0.2 Design-Layer requires exactly one startingImage');
+      stepCount = 12;
+      previewCount = 0;
+    }
     let apiVersion = 2;
+    // Ming Image 0.2 Design always runs its fixed recipe, so quote that recipe whatever was
+    // passed, and refuse a canvas creation would refuse before anything is requested.
+    const isMing = model === MING_IMAGE_DESIGN_MODEL_ID;
+    if (isMing) {
+      validateMingImageSize({ width, height, sizePreset });
+      stepCount = MING_IMAGE_DESIGN_RECIPE.steps;
+    }
+    if (model === KANDINSKY_IMAGESR2_MODEL_ID) {
+      const variant = templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+      if (!Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)) {
+        throw new Error(
+          `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+        );
+      }
+      if (width && height)
+        validateKandinskyImageSr2Source(variant as KandinskyImageSr2Variant, width, height);
+    }
     const modelOptions = await this.getModelOptions(model);
+    if (model === MING_LAYER_MODEL_ID) {
+      validateMingLayerOptions(
+        model,
+        mingLayers,
+        modelOptions.type === 'image' ? modelOptions.mingLayerCounts : undefined
+      );
+    }
     if (outputFormat === 'gif' && (!sizePreset || sizePreset === 'custom' || width || height)) {
       const size = resolveGptImageGifSize(width, height, gptImageFrameCount);
       width = size.width;
@@ -3749,13 +4068,36 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     } else {
       pathParams.push(0, 0);
     }
-    if (sampler || contextImages !== undefined) {
+    if (isMing) {
+      apiVersion = 3;
+      pathParams.push(
+        MING_IMAGE_DESIGN_RECIPE.guidance,
+        MING_IMAGE_DESIGN_RECIPE.sampler,
+        contextImages || 0
+      );
+    } else if (model === MING_LAYER_MODEL_ID) {
+      apiVersion = 3;
+      pathParams.push(2, 'euler', 0);
+    } else if (sampler || contextImages !== undefined) {
       apiVersion = 3;
       pathParams.push(guidance || 0);
       pathParams.push(sampler ? validateSampler(sampler, modelOptions)! : '_');
       pathParams.push(contextImages || 0);
     }
     const queryParams = new URLSearchParams();
+    if (model === MING_LAYER_MODEL_ID && mingLayers !== undefined) {
+      const { bucket, layerCount, mode, layers } = mingLayers;
+      queryParams.set(
+        'mingLayers',
+        JSON.stringify({
+          bucket,
+          mode,
+          layerCount: layerCount ?? layers?.length,
+          hasOrderedList: layers !== undefined,
+          hasBoxes: layers?.some((part) => part.box !== undefined) ?? false
+        })
+      );
+    }
     if (gptImageQuality) queryParams.set('gptImageQuality', gptImageQuality);
     if (gptImageFrameCount !== undefined)
       queryParams.set('gptImageFrameCount', String(gptImageFrameCount));
@@ -3763,6 +4105,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       queryParams.set('gptImageFrameDurationMs', String(gptImageFrameDurationMs));
     if (gptImageComplexity !== undefined) queryParams.set('gptImageComplexity', gptImageComplexity);
     if (outputFormat) queryParams.set('outputFormat', outputFormat);
+    if (model === KANDINSKY_IMAGESR2_MODEL_ID && templateVariant)
+      queryParams.set('templateVariant', templateVariant);
     if (seedreamLayerDecomposition) queryParams.set('seedreamLayerDecomposition', 'true');
     if (seedreamLayerSize) queryParams.set('seedreamLayerSize', seedreamLayerSize);
     if (seedreamLayerMaxImages !== undefined)
@@ -3949,6 +4293,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    *   - duration: Duration of the audio in seconds.
    *   - steps: Number of inference steps.
    *   - numberOfMedia: Number of audio tracks to generate.
+   *   - characters: Billable characters per speech take. Omit to quote the model's default length.
    * @return {Promise<CostEstimation>} Returns an object containing the estimated costs in different units.
    */
   async estimateAudioCost(params: AudioEstimateRequest): Promise<CostEstimation> {
@@ -3961,6 +4306,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     ];
     const path = pathParams.map((p) => encodeURIComponent(p)).join('/');
     const query = new URLSearchParams();
+    if (params.activateVoice) query.set('activateVoice', 'true');
+    const { characters } = params;
+    if (characters !== undefined && Number.isSafeInteger(characters) && characters > 0) {
+      query.set('characters', String(characters));
+    }
     // Unpinned, the job renders on the connection's network, so quote that one.
     const network = params.network ?? this._currentNetworkType;
     if (network) query.set('network', network);
@@ -4095,6 +4445,44 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   // ============================================
   // MODEL/PRESET HELPERS
   // ============================================
+
+  /** Quote a translation against the server's saved copy of the source video. */
+  async quoteSeedAudioTranslation(referenceVideoUrl: string, modelId = 'seed-audio-1-5') {
+    return this.quoteSeedAudio(
+      { seedAudioOperation: 'translate', referenceVideoUrls: [referenceVideoUrl] },
+      modelId
+    );
+  }
+
+  /** Quote one project in Spark. A variable operation reserves the maximum billable seconds. */
+  async quoteSeedAudio(
+    inputs:
+      | { seedAudioOperation: 'translate'; referenceVideoUrls: string[] }
+      | {
+          seedAudioOperation: 'generate' | 'separate';
+          maxBilledSeconds: number;
+          referenceAudioUrls?: string[];
+          referenceVideoUrls?: string[];
+          referenceImageUrls?: string[];
+        },
+    modelId = 'seed-audio-1-5'
+  ) {
+    return this.client.socket.post<{
+      quoteId: string;
+      durationMs: number;
+      expiresAt: string;
+      quote: Pick<EstimationResponse['quote'], 'project' | 'job'>;
+    }>(
+      '/api/v1/job-audio/quote',
+      {
+        model: modelId,
+        ...inputs,
+        tokenType: 'spark',
+        numberOfMedia: 1
+      },
+      { timeoutMs: 190_000 }
+    );
+  }
 
   async getSupportedModels(forceRefresh = false) {
     if (
@@ -4243,8 +4631,19 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
    * Returns the server-advertised controls for a model. Video options include
    * width and height ranges and the optional total-pixel budget so clients can
    * build selectors from the same constraints enforced by the Supernet.
+   *
+   * The model list and tier table are cached for 24 hours. Pass
+   * `{ forceRefresh: true }` to expire both caches before the lookup.
+   * They are read again in the same order as after normal expiry.
    */
-  async getModelOptions(modelId: string): Promise<ModelOptions> {
+  async getModelOptions(
+    modelId: string,
+    options: { forceRefresh?: boolean } = {}
+  ): Promise<ModelOptions> {
+    if (options?.forceRefresh === true) {
+      this._supportedModels = { ...this._supportedModels, updatedAt: new Date(0) };
+      this._modelTiers = { ...this._modelTiers, updatedAt: new Date(0) };
+    }
     const models = await this.getSupportedModels();
     const tiers = await this._getModelTiers();
     const model = models.find((m) => m.id === modelId);
@@ -4262,7 +4661,25 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       return mapVideoTier(tier);
     }
     if (isComfyImageTier(tier)) {
-      return mapComfyImageTier(tier);
+      const options = mapComfyImageTier(tier);
+      if (modelId === MING_LAYER_MODEL_ID) {
+        options.mingLayerModes = tier.mingLayerModes ?? [];
+        options.mingLayerPlan = tier.mingLayerPlan === true;
+      }
+      if (
+        modelId === MING_LAYER_MODEL_ID &&
+        tier.mingLayerPricing?.warmSecondsByBucketAndLayerCount
+      ) {
+        options.mingLayerCounts = {};
+        for (const bucket of [512, 1024] as const) {
+          const cells = tier.mingLayerPricing.warmSecondsByBucketAndLayerCount[bucket];
+          if (cells)
+            options.mingLayerCounts[bucket] = Object.entries(cells)
+              .filter(([, seconds]) => Number.isFinite(seconds) && seconds > 0)
+              .map(([count]) => Number(count));
+        }
+      }
+      return options;
     }
     if (isAudioTier(tier)) {
       return mapAudioTier(tier);

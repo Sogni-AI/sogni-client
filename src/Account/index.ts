@@ -4,7 +4,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON
 } from '@simplewebauthn/browser';
-import TwoFactorRequiredError from './TwoFactorRequiredError.js';
+import TwoFactorRequiredError, { type EmailedSignInCode } from './TwoFactorRequiredError.js';
 import {
   PERMIT_NETWORKS,
   WITHDRAW_DOMAINS,
@@ -51,7 +51,7 @@ import {
 } from './subscription.types.js';
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
 import { captureRequestSession } from '../lib/requestSession.js';
-import { parseEther, pbkdf2, toUtf8Bytes, Wallet } from 'ethers';
+import { MaxUint256, parseEther, pbkdf2, toUtf8Bytes, Wallet } from 'ethers';
 import { base64Decode } from '../lib/base64.js';
 import { decodeToken } from '../lib/utils/index.js';
 import { ApiError, ApiResponse } from '../ApiClient/index.js';
@@ -69,9 +69,28 @@ import {
 } from '../lib/AuthManager/index.js';
 
 const MAX_DEPOSIT_ATTEMPTS = 4;
+const MAX_ETHER_TEXT_LENGTH = 100;
 enum ErrorCode {
   INSUFFICIENT_BALANCE = 123,
   INSUFFICIENT_ALLOWANCE = 149
+}
+
+function parsePositiveTokenAmount(amount: number | string): string {
+  if (typeof amount === 'boolean') {
+    throw new Error('Invalid token amount');
+  }
+  const text = String(amount).trim();
+  if (!text || text.length > MAX_ETHER_TEXT_LENGTH) {
+    throw new Error('Invalid token amount');
+  }
+  const wei = parseEther(text);
+  if (wei <= BigInt(0)) {
+    throw new Error('Token amount must be positive');
+  }
+  if (wei > MaxUint256) {
+    throw new Error('Token amount exceeds uint256 range');
+  }
+  return wei.toString();
 }
 
 /**
@@ -595,7 +614,7 @@ class AccountApi extends ApiGroup {
     });
     const resolvedAppSource = appSource?.trim() || this.client.appSource;
     const res = await this.client.rest.post<
-      ApiResponse<LoginData & { requires2FA?: boolean; tempToken?: string }>
+      ApiResponse<LoginData & { requires2FA?: boolean; tempToken?: string } & EmailedSignInCode>
     >('/v1/account/login', {
       walletAddress: wallet.address,
       signature,
@@ -611,7 +630,11 @@ class AccountApi extends ApiGroup {
     if (res.data.requires2FA) {
       if (!res.data.tempToken)
         throw new Error('Unable to start verification. Please sign in again.');
-      throw new TwoFactorRequiredError(res.data.tempToken, wallet.address, res.data.username);
+      throw new TwoFactorRequiredError(res.data.tempToken, wallet.address, res.data.username, {
+        twoFactorMethod: res.data.twoFactorMethod,
+        emailCodeSentTo: res.data.emailCodeSentTo,
+        emailCodeSent: res.data.emailCodeSent
+      });
     }
     await this.acceptLogin(res.data, wallet.address);
     return res.data;
@@ -651,11 +674,13 @@ class AccountApi extends ApiGroup {
   async getTwoFactorPasskeyOptions(challenge?: TwoFactorRequiredError): Promise<{
     challengeId: string;
     options: PublicKeyCredentialRequestOptionsJSON;
+    originVerified?: boolean;
   }> {
     const res = await this.client.rest.post<
       ApiResponse<{
         challengeId: string;
         options: PublicKeyCredentialRequestOptionsJSON;
+        originVerified?: boolean;
       }>
     >(
       challenge
@@ -675,6 +700,7 @@ class AccountApi extends ApiGroup {
     setupId: string;
     options: PublicKeyCredentialCreationOptionsJSON;
     backupCodes?: string[];
+    originVerified?: boolean;
   }> {
     const signature = await this.twoFactorSignature(username, password);
     const res = await this.client.rest.post<
@@ -682,6 +708,7 @@ class AccountApi extends ApiGroup {
         setupId: string;
         options: PublicKeyCredentialCreationOptionsJSON;
         backupCodes?: string[];
+        originVerified?: boolean;
       }>
     >('/v1/account/2fa/passkeys/registration-options', {
       signature,
@@ -1018,23 +1045,41 @@ class AccountApi extends ApiGroup {
     return res.data;
   }
 
+  private accountRead = 0;
+  private appliedAccountRead = 0;
+
+  /** @internal Order the existing concurrent account reads, including checkAuth. */
+  _beginAccountRead(): number {
+    return ++this.accountRead;
+  }
+
+  /** @internal Only a response for the active auth session reaches this point. */
+  _applyAccountRead(read: number, data: MeData): void {
+    if (read < this.appliedAccountRead) return;
+    this.appliedAccountRead = read;
+    this.client.auth._setRenderSession?.(data.referenceFidelity === true ? data.renderSession : undefined);
+    this.currentAccount._setReferenceFidelity(data.walletAddress, data.referenceFidelity === true);
+    this.currentAccount._update({
+      username: data.username,
+      email: data.currentEmail,
+      walletAddress: data.walletAddress,
+      // Session auth grade + available sign-in methods. Older API servers omit
+      // them — default the grade to 'password' (matches server-side semantics
+      // for legacy tokens) rather than leaving the FE gating blind.
+      auth: data.auth ?? 'password',
+      authMethods: data.authMethods
+    });
+  }
+
   async me() {
+    const read = this._beginAccountRead();
     const assertSession = captureRequestSession(this.client.auth);
     const res = await this.client.rest.get<ApiResponse<MeData>>('/v1/account/me');
     assertSession();
     if (this.client.auth instanceof CookieAuthManager) {
       this.client.auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
     }
-    this.currentAccount._update({
-      username: res.data.username,
-      email: res.data.currentEmail,
-      walletAddress: res.data.walletAddress,
-      // Session auth grade + available sign-in methods. Older API servers omit
-      // them — default the grade to 'password' (matches server-side semantics
-      // for legacy tokens) rather than leaving the FE gating blind.
-      auth: res.data.auth ?? 'password',
-      authMethods: res.data.authMethods
-    });
+    this._applyAccountRead(read, res.data);
     return res.data;
   }
 
@@ -1215,19 +1260,22 @@ class AccountApi extends ApiGroup {
    * @param password - account password
    * @param amount - amount of tokens to withdraw from account to wallet
    * @param provider - blockchain provider, 'base' or 'etherlink' defaults to 'base'
+   * @param proof - optional step-up two-factor proof (`{ code }` or `{ challengeId, assertion }`)
    */
   async withdraw(
     password: string,
     amount: number | string,
-    provider: string = 'base'
+    provider: string = 'base',
+    proof?: TwoFactorProof
   ): Promise<void> {
+    const weiAmount = parsePositiveTokenAmount(amount);
     const expected = this.permitProvider(provider);
     const wallet = this.getWallet(this.currentAccount.username!, password);
     const walletAddress = wallet.address;
     //const nonce = await this.getNonce(walletAddress);
     const payload = {
       walletAddress,
-      amount: parseEther(amount.toString()).toString(),
+      amount: weiAmount,
       provider
     };
     if (walletAddress !== this.currentAccount.walletAddress) {
@@ -1265,7 +1313,8 @@ class AccountApi extends ApiGroup {
     const signature = await wallet.signTypedData(domain, types, message);
     await this.client.rest.post('/v2/account/token/withdraw', {
       ...payload,
-      signature
+      signature,
+      ...(proof ? { proof } : {})
     });
   }
 
@@ -1328,6 +1377,7 @@ class AccountApi extends ApiGroup {
     provider: string = 'base',
     attemptCount: number = 1
   ): Promise<void> {
+    const weiAmount = parsePositiveTokenAmount(amount);
     const wallet = this.getWallet(this.currentAccount.username!, password);
     if (wallet.address !== this.currentAccount.walletAddress) {
       throw new ApiError(400, {
@@ -1339,7 +1389,7 @@ class AccountApi extends ApiGroup {
     try {
       await this.client.rest.post('/v3/account/token/deposit', {
         walletAddress: wallet.address,
-        amount: parseEther(amount.toString()).toString(),
+        amount: weiAmount,
         provider: provider
       });
     } catch (error) {

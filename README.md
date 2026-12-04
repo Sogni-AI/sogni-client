@@ -686,7 +686,7 @@ Here is a full list of project parameters that you can use:
 - `negativePrompt` - text prompt that describes what you don't want to see in the image. Can be an empty string.
 - `stylePrompt` - text prompt that describes the style of the image. Can be an empty string.
 - `numberOfImages` - number of images to generate.
-- `tokenType` - select token type to pay for render. Can be either `sogni` or `spark`. External API-backed models such as GPT Image 2, Seedream 5.0 Pro Uncensored, Seedream 5.5 Uncensored, and Seedance are Spark-only.
+- `tokenType` - select token type to pay for render. Can be either `sogni` or `spark`. External API-backed models such as GPT Image 2, Seedream, and Seedance are Spark-only.
 - `sizePreset` - optionally pass the ID of a size preset to use. If not passed, the default output is a square at
   either 512x512, 768x768 or 1024x1024 (SDXL and Flux) based on the default resolution of the selected model.
   See **Detecting available output presets** section below for available presets for your model. The token cost and
@@ -773,6 +773,12 @@ Planning complexity is `low`, `medium`, or `high`, independent of rendering qual
 GIF quotes reserve an output budget and settle downward to confirmed usage when lower.
 See the [model guide](https://docs.sogni.ai/models/gpt-image-2-6/) for limits and pricing.
 
+### Seedream Standard
+
+Use `seedream-5-5` (`SEEDREAM_5_5_MODEL_ID`) or `seedream-5-0-pro` (`SEEDREAM_5_PRO_MODEL_ID`) for filtered image generation and edits with up to 10 `contextImages`. Both use Premium Spark on the Fast network. Standard models are available with either Sensitive Content Filter setting and require no Uncensored agreement. Hosted chat tools (`generate_image`, `edit_image`) use them only when the call names them: a bare `seedream`, "Seedream 5.5 Standard" or "Seedream 5.5 Filtered" selects `seedream-5-5`, and "Seedream 5.0 Pro", "Seedream 5 Pro" or "Seedream 5.0 Pro Standard" selects `seedream-5-0-pro`. "Seedream 5.5" still selects 5.5 Uncensored.
+
+Both versions support layer extraction. Seedream 5.5 also supports transparency, layer count controls and text recognition. For a 4K landscape image, pass `modelId: 'seedream-5-5'`, `width: 3840` and `height: 2160`. Both 5.5 variants accept the sizes below. Seedream 5.0 Pro supports up to 4,194,304 pixels.
+
 ### Seedream 5.0 Pro Uncensored
 
 Seedream 5.0 Pro Uncensored (`seedream-5-0-pro-uncensored`) is ByteDance's Seedream 5.0 Pro through the normal image project API: text-to-image, or edits from 1-10 `contextImages` in source order. It is Spark-only and takes no negative prompt, seed, or steps; the SDK never sends it a negative prompt. Custom sizes run from 921,600 to 4,194,304 pixels at an aspect ratio from 1:16 to 16:1, for example 1536x1536, 2048x2048, 2560x1440, or 3024x1296.
@@ -790,15 +796,16 @@ const project = await sogni.projects.create({
 });
 ```
 
-It shares the one-time likeness and consent agreement of Seedance 2.5 Uncensored: an account that has accepted it for Seedance can use Seedream, and until it is accepted in a Sogni app every Seedream job fails with `MODEL_CONSENT_REQUIRED_ERROR_CODE` (4103), whose error carries `consentRequired: { key: 'seedance-2-5-uncensored', version, modelId: 'seedream-5-0-pro-uncensored' }` and is detected by `isModelConsentRequiredError()`. `isSeedreamModel()`, `SEEDREAM_5_PRO_UNCENSORED_MODEL_ID` and `SEEDREAM_5_5_UNCENSORED_MODEL_ID` are exported from the package root. Hosted chat tools (`generate_image`, `edit_image`) use it only when the call names it.
+It shares the one-time likeness and consent agreement of Seedance 2.5 Uncensored: an account that has accepted it for Seedance can use Seedream, and until it is accepted in a Sogni app jobs using this model fail with `MODEL_CONSENT_REQUIRED_ERROR_CODE` (4103), whose error carries `consentRequired: { key: 'seedance-2-5-uncensored', version, modelId: 'seedream-5-0-pro-uncensored' }` and is detected by `isModelConsentRequiredError()`. `isSeedreamModel()`, `SEEDREAM_5_PRO_UNCENSORED_MODEL_ID` and `SEEDREAM_5_5_UNCENSORED_MODEL_ID` are exported from the package root. Hosted chat tools (`generate_image`, `edit_image`) use it only when the call names it.
 
 ### Seedream 5.5 Uncensored
 
-Seedream 5.5 Uncensored (`seedream-5-5-uncensored`) takes the same requests as 5.0 Pro: text-to-image or edits from 1-10 `contextImages`, Spark-only, no negative prompt, seed or steps, and the same one-time agreement. It is chosen only by name; `seedream-uncensored` and the other unversioned names still select 5.0 Pro. Custom sizes run from 921,600 to 4,624,220 pixels at an aspect ratio from 1:16 to 16:1. Its native sizes are:
+Seedream 5.5 Uncensored (`seedream-5-5-uncensored`) takes the same requests as 5.0 Pro: text-to-image or edits from 1-10 `contextImages`, Spark-only, no negative prompt, seed or steps, and the same one-time agreement. It is chosen only by name; `seedream-uncensored` still selects 5.0 Pro Uncensored. Custom sizes run from 921,600 to 8,294,400 pixels at an aspect ratio from 1:16 to 16:1. Its native sizes are:
 
 - 1K: 1024x1024, 1152x864, 864x1152, 1424x800, 800x1424, 1248x832, 832x1248, 1568x672
 - 1.5K: 1536x1536, 1792x1344, 1344x1792, 2048x1152, 1152x2048, 1872x1248, 1248x1872, 2352x1008
 - 2K: 2048x2048, 2368x1776, 1776x2368, 2816x1584, 1584x2816, 2496x1664, 1664x2496, 3136x1344
+- 4K: 2880x2880, 3840x2160, 2160x3840, 3264x2448, 2448x3264, 3504x2336, 2336x3504, 4368x1872
 
 `seedreamBackground` sets transparency on 5.5 only: `'opaque'` (the default) returns an RGB image, `'transparent'` an RGBA image, and `'auto'` lets the model decide from the prompt. Transparency works for text-to-image and for edits from up to 10 references, which need no alpha channel of their own. It needs PNG (the default) or WebP output, so `'transparent'` and `'auto'` refuse `outputFormat: 'jpg'`, and it cannot combine with layer extraction.
 
@@ -814,10 +821,10 @@ const sticker = await sogni.projects.create({
 
 ### Seedream layer extraction
 
-Both Seedream models can split one image into a base image and transparent PNG layers. Layer extraction is opt-in with `seedreamLayerDecomposition: true`, exactly one `contextImages` entry and `numberOfMedia: 1`. Choose `seedreamLayerSize: '1K' | '1.5K' | '2K'` (default `'1.5K'`); the source determines the aspect ratio. The prompt can be empty, which splits every major element, or name the parts to extract.
+All four Seedream models can split one image into a base image and transparent PNG layers. Layer extraction is opt-in with `seedreamLayerDecomposition: true`, exactly one `contextImages` entry and `numberOfMedia: 1`. Choose `seedreamLayerSize: '1K' | '1.5K' | '2K'` (default `'1.5K'`); the source determines the aspect ratio. The prompt can be empty, which splits every major element, or name the parts to extract.
 
-- Seedream 5.0 Pro Uncensored returns up to 16 layers. Its estimate reserves the maximum 17 returned images.
-- Seedream 5.5 Uncensored returns up to 99 layers. `seedreamLayerMaxImages` caps the images returned, base included, at an integer from 2 to 100 (default 17), and its estimate reserves that many. `seedreamLayerTextRecognition: true` also reads the text of regular text layers.
+- Seedream 5.0 Pro returns up to 16 layers. Its estimate reserves the maximum 17 returned images.
+- Seedream 5.5 returns up to 99 layers. `seedreamLayerMaxImages` caps the images returned, base included, at an integer from 2 to 100 (default 17), and its estimate reserves that many. `seedreamLayerTextRecognition: true` also reads the text of regular text layers.
 
 The final charge uses the base image and layers actually returned. Pass the same layer options to `sogni.projects.estimateCost()` to quote a request. Both 5.5 options require `seedreamLayerDecomposition`, and 5.0 Pro refuses them.
 
@@ -958,6 +965,8 @@ console.log(modelOptions.sampler);
  }
  */
 ```
+
+The SDK caches the model list and tier table for 24 hours. If a model becomes available or its controls change, call `sogni.projects.getModelOptions(modelId, { forceRefresh: true })`. This expires both caches and reads them again in the usual order, just as after normal expiry.
 
 See [Samplers and Schedulers](https://docs.sogni.ai/sogni-studio/advanced/samplers-and-schedulers) docs for more info.
 
@@ -1105,7 +1114,11 @@ An expired entry can be removed even after the subscription ends. Explicit
 when saved storage cannot be prepared. Transfer or verification failures stop
 project submission. Saved-upload IDs are not accepted in place of files in
 `projects.create()`; `assets.bind(id, { projectId, type, id? })` is available for
-clients that manage project IDs and input slots directly.
+clients that manage project IDs and input slots directly. Multi-user server
+workers that do not need a shared upload library can pass `savedUploads: false`
+to `SogniClient.createInstance()` (or per `projects.create()` call) to skip
+`/v1/assets/*` and upload directly via one-off presigned URLs; explicit
+`sogni.projects.assets` calls still work.
 
 Project history may include `byolUsed`, `personalLoras` public-source snapshots,
 and `reusedAssetCount`. Missing fields on older projects mean unknown, not zero.
@@ -1359,15 +1372,13 @@ Example model IDs:
 - `seedance-2-5` (Seedance 2.5 multimodal video, external API, 480p/720p/1080p/4K, 4-30s, first+last frame)
 - `seedance-2-5-uncensored` (Seedance 2.5 Uncensored: the same model, limits, and options as `seedance-2-5`; requires a one-time agreement in a Sogni app)
 - `seedance-2-0-mini-uncensored` (Seedance 2.0 Mini Uncensored: the same model, limits, and options as `seedance-2-0-mini`; requires the same one-time agreement)
-- `happyhorse-1.1-t2v` (Happy Horse 1.1 Text-to-Video, external API, image-only references)
-- `happyhorse-1.1-i2v` (Happy Horse 1.1 Image-to-Video, external API, one first-frame image)
-- `happyhorse-1.1-r2v` (Happy Horse 1.1 Reference-to-Video, external API, 1-9 reference images)
 - `wan3.0-video` (Wan 3 unified multimodal video, external API, 2-30s, 480P/720P/1080P, fixed 30fps)
+- `minimax-h3-ref2va-fp8_v2v_controlnet` (MiniMax H3 Control: a new video guided by the depth, pose, edges or straight lines of a source video, with optional masked editing; see [MiniMax H3 Control](#minimax-h3-control))
 - `minimax-h3-fastvideo-int8_ia2v_turbo` / `minimax-h3-fastvideo-int8_flfa2v_turbo` / `minimax-h3-fastvideo-int8_a2v_turbo` (MiniMax H3 FastH3 audio guide: an uploaded `referenceAudio` drives the video and is kept in the output, with a first frame, first and last frames, or no image; 124-362 frames, size with `getMinimaxH3FramesForAudioDuration()`; catalog and Personal H3 LoRAs are accepted as on the frame modes; no `generateAudio: false` or `audioDuration`)
 - `minimax-h3-fastvideo-int8_t2v_turbo_2stage` / `minimax-h3-fastvideo-int8_i2v_turbo_2stage` / `minimax-h3-fastvideo-int8_flf2v_turbo_2stage` / `minimax-h3-fastvideo-int8_ia2v_turbo_2stage` / `minimax-h3-fastvideo-int8_flfa2v_turbo_2stage` / `minimax-h3-fastvideo-int8_a2v_turbo_2stage` (MiniMax H3 FastH3 Two-Stage: the FastH3 Turbo request, delivered at twice the canvas with the same length and audio. 720p: the chosen aspect at a 384 px short edge, 672×384 → 1344×768. 1080p: a 544 px short edge, 960×544 → 1920×1088. 2K: the 768p canvas, 1344×768 → 2688×1536)
-- `minimax-h3-ref2va-fp8_r2v_2stage` / `minimax-h3-ref2va-fp8_r2v_balanced_2stage` (MiniMax H3 Two-Stage Reference-to-Video: the Standard 20-step or Balanced 8-step Ref2VA request, delivered at twice the canvas with the same length, audio and references; the same 384/544/768 px canvas choices as the FastH3 Two-Stage ids)
-- `minimax-h3-fastvideo-omni-int8_r2v_turbo` / `minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage` (MiniMax H3 FastH3 Reference: FastVideo's FastH3 Omni, the FastH3 tier's Reference-to-Video on its own distilled checkpoint, with the same references, catalog LoRAs and Personal LoRAs as the other r2v ids; omit `steps`, since it is not a four-step Turbo id despite the suffix. The `_2stage` id takes the same request and delivers twice the canvas)
-- `minimax-h3-prism-int8_r2v` (MiniMax H3 Prism: an optional Reference-to-Video model for mature themes with its recipe fixed at 8 Euler steps; the same references, keyframes and catalog LoRAs as the other r2v ids with optional two-stage output through `minimax-h3-prism-int8_r2v_2stage` (the same canvas choices as the other MiniMax two-stage models); requires `disableNSFWFilter: true` and is subject to server authorization)
+- `minimax-h3-ref2va-fp8_r2v_2stage` / `minimax-h3-ref2va-fp8_r2v_balanced_2stage` (MiniMax H3 Two-Stage Reference-to-Video: the Standard or Balanced Ref2VA request, delivered at twice the canvas with the same length, audio and references; the same 384/544/768 px canvas choices as the FastH3 Two-Stage ids)
+- `minimax-h3-fastvideo-omni-int8_r2v_turbo` / `minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage` (MiniMax H3 FastH3 Reference: FastVideo's FastH3 Omni, the FastH3 tier's Reference-to-Video on its own distilled checkpoint, with the same references, catalog LoRAs and Personal LoRAs as the other r2v ids; omit `steps`, since despite the suffix it is not one of the Turbo ids. The `_2stage` id takes the same request and delivers twice the canvas)
+- `minimax-h3-prism-int8_r2v` (MiniMax H3 Prism: an optional Reference-to-Video model for mature themes; omit `steps`; the same references, keyframes and catalog LoRAs as the other r2v ids with optional two-stage output through `minimax-h3-prism-int8_r2v_2stage` (the same canvas choices as the other MiniMax two-stage models); requires `disableNSFWFilter: true` and is subject to server authorization)
 - `flashvsr_v1.1_tiny_long_bf16` (FlashVSR v1.1 promptless 1080p/1440p video upscaling of one finished video)
 - `relayvsr_x2_lightx2v_int8_convrot`, `relayvsr_x4_int8_convrot` (RelayVSR 2x and 4x promptless video upscaling up to 2160p of one finished video)
 
@@ -1376,6 +1387,69 @@ who choose to use it must provide their own prompt and image to
 `examples/workflow_image_to_video.mjs`. The same applies to MiniMax H3 Prism in
 `examples/workflow_minimax_h3_video.mjs` (`--model minimax-h3-r2v-prism`), which also requires
 `--disable-safe-content-filter`.
+
+### MiniMax H3 Control
+
+MiniMax H3 Control (`minimax-h3-ref2va-fp8_v2v_controlnet`) makes a new video
+that follows the structure of a source video (its depth, pose, edges or straight
+lines), and can regenerate a masked part of the source. It is an opt-in model:
+nothing routes to it unless you name it. It needs a worker GPU with at least
+32 GB of VRAM and runs on both the `fast` and `relaxed` networks. It is for paid
+plans: an Unlimited subscription covers it, Premium Spark or SOGNI also pay for
+it, and free Spark credits can't run it.
+
+- Size: 1344×768 by default. Each side is 480-1344 px on a 32 px grid, up to
+  1,032,192 pixels in total.
+- Length: 124-362 frames in steps of 17 (5.17-15.08 s). Set `frames` or
+  `duration`.
+- The clip has generated audio by default.
+
+`controlNet.name` picks the guide: `canny` (edges), `depth`, `pose`, `hed` (soft
+edges), `mlsd` (straight lines) or `inpaint`. Without `controlNet` the server
+uses `depth`.
+
+- `referenceVideo` is the source video. For canny, depth, pose, hed and mlsd the
+  worker extracts the map from it.
+- `controlVideo` is a map video you prepared for the chosen guide, such as a
+  depth or pose clip. The worker uses it as it is, without extraction. You can
+  also pass prepared maps as `referenceVideo` with `controlNet.preprocess: false`.
+  Without a mask, `controlVideo` can be the only video.
+- `referenceMask` (an image) or `referenceMaskVideo` (a moving mask), not both.
+  Paint white over what you want to replace. With `preserveUnmasked: true`
+  (still masks only) everything outside the mask is kept exactly as it was in
+  the source; without it the whole clip is redrawn with the same layout and
+  motion, so faces and lettering outside the mask can change. A mask needs the
+  source `referenceVideo` and works with every control type; `inpaint` requires
+  one.
+- `referenceImage` is optional and guides how the subject looks. It does not set
+  the first frame.
+- `videoStart` trims every input video from the same point. The worker resamples
+  the inputs to the output frame rate and scales and center-crops them to the
+  output size.
+
+`controlNet.strength` runs from 0 to 1 (default 1). `controlNet.preserveUnmasked`
+is off unless you set it to `true`, and is refused with `referenceMaskVideo` or
+without a mask. `controlNet.guidanceStart` and `controlNet.guidanceEnd` set the
+part of sampling where the guide applies, as fractions from 0 to 1 (defaults 0
+and 1). The model does not take `referenceImageEnd`,
+extra references, uploaded audio, a voice reference or `keyframes`. Other models
+ignore `controlVideo`, `referenceMaskVideo`, `preprocess`, `guidanceStart` and
+`guidanceEnd`.
+
+```javascript
+const project = await sogni.projects.create({
+  type: 'video',
+  network: 'fast',
+  modelId: 'minimax-h3-ref2va-fp8_v2v_controlnet',
+  positivePrompt: 'The dancer turns beneath warm stage lights, now in a red coat.',
+  numberOfMedia: 1,
+  referenceVideo: sourceVideo,
+  controlNet: { name: 'depth', strength: 1 },
+  width: 1344,
+  height: 768,
+  frames: 124
+});
+```
 
 ### Video Parameters
 
@@ -1390,12 +1464,14 @@ When creating video projects, you can specify:
 - `seed` - Random seed for reproducibility
 - `referenceImage` - Reference image for workflows that require it (i2v, s2v, animate-move, animate-replace)
 - `referenceVideo` - Reference video for animate and v2v workflows, and the source video for FlashVSR and RelayVSR upscaling
+- `referenceMask` - Mask image for LTX v2v `inpaint` and MiniMax H3 Control; white marks the area to regenerate
+- `referenceMaskVideo` / `controlVideo` - MiniMax H3 Control only: a moving mask, and a prepared map video (see [MiniMax H3 Control](#minimax-h3-control))
 - `upscaleResolution` - Video upscaling only: output short edge, `1080` or `1440`, or `2160` on RelayVSR
 - `referenceVideoDurations` - Optional MiniMax H3 r2v duration hints in `[referenceVideo, ...referenceVideos]` order for early client-side validation; Socket probes the uploaded files and uses measured durations for pricing and admission
 - `referenceVideoCompression` - Legacy MiniMax H3 reference-video preference (`'none'` or `'vpack'`), retained for compatibility. Current services select compression automatically; this field no longer selects compression. Leave it unset for new requests.
 - `referenceAudio` - Reference audio for sound-to-video workflows (s2v, ia2v, flfa2v, a2v)
 - `referenceImageEnd` - Last frame for i2v, flf2v and the MiniMax H3 FastH3 flfa2v audio-guide workflow
-- `keyframes` - Every MiniMax H3 workflow except t2v (24 ids, `isMinimaxH3KeyframeModel()`: i2v and flf2v on every tier, Sound to Video ia2v/flfa2v/a2v, and r2v): up to `MINIMAX_H3_MAX_KEYFRAMES` (8) `{ image, frameIndex }` stills pinned between the first and last frame. `frameIndex` is the 0-based frame at 24 fps (`Math.round(seconds * 24)`), an integer from 1 to `frames - 2`, each frame used once. Pass `frames` from the H3 grid (124, 141, 158, … 362) so the count is exact: `duration` snaps to the grid (`duration: 6` renders 141 frames, not 144). Frame 0 and the last frame are never keyframes: i2v, flf2v and flfa2v set them with `referenceImage` / `referenceImageEnd`, ia2v sets frame 0 with `referenceImage`, and a2v and r2v cannot pin them. The prompt names each keyframe `<Picture N>` (MiniMax's keyframe format), numbered in time order after the workflow's own pictures: after the first frame on i2v and ia2v (after the last frame on a last-frame-only i2v job), after the first and last frames on flf2v and flfa2v, from `<Picture 1>` on a2v, and after the reference images on r2v; keyframes still never count as references. i2v, flf2v and Sound to Video prompts open with one alignment line listing every picture at its mark (`How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 2) aligns with the 2.88-second mark of the target video.`), the shot where a keyframe lands says "the shot's keyframe corresponds to `<Picture N>`", and r2v adds a `<Picture N> is the keyframe of [Shot M], showing ...` entry, `keyframe completion` in the summary tasks and a `<Picture N> ([Shot M] keyframe): fully_preserved - ...` retention entry. H3's text encoder never sees the keyframe images, so the prompt must still describe what each keyframe shows at its time. On Sound to Video the audio drives the performance and keyframes pin how it looks at their times. When a keyframe changes the framing, camera angle, location or light, start a new shot (a hard cut) in the prompt at its time: two differently framed or lit stills inside one continuous shot cross-fade, and a shot described differently from its still can flash the still for a single frame. Images upload to their own `keyframeImage1..N` slots in array order, so r2v sends its references (`referenceImage`, `contextImages`) and keyframes together. If no worker serving the model can pin keyframes yet, the job is refused with error code `4100` MiniMax H3 keyframe pricing: the first two keyframes are included; each extra keyframe adds output time at the job's per-second rate, 0.75 s on FastH3 and 0.3 s on every other tier, FastH3 Reference included (an 8 s FastH3 clip with 8 keyframes: 32 + 18 = 50 Spark). Pass `keyframeCount` (or the job's `keyframes`) to `estimateVideoCost` to quote it.
+- `keyframes` - Every MiniMax H3 workflow except t2v and MiniMax H3 Control (24 ids, `isMinimaxH3KeyframeModel()`: i2v and flf2v on every tier, Sound to Video ia2v/flfa2v/a2v, and r2v): up to `MINIMAX_H3_MAX_KEYFRAMES` (8) `{ image, frameIndex }` stills pinned between the first and last frame. `frameIndex` is the 0-based frame (`Math.round(seconds * 24)`), an integer from 1 to `frames - 2`, each frame used once. Pass `frames` from the H3 grid (124, 141, 158, … 362) so the count is exact: `duration` snaps to the grid (`duration: 6` renders 141 frames, not 144). Frame 0 and the last frame are never keyframes: i2v, flf2v and flfa2v set them with `referenceImage` / `referenceImageEnd`, ia2v sets frame 0 with `referenceImage`, and a2v and r2v cannot pin them. The prompt names each keyframe `<Picture N>` (MiniMax's keyframe format), numbered in time order after the workflow's own pictures: after the first frame on i2v and ia2v (after the last frame on a last-frame-only i2v job), after the first and last frames on flf2v and flfa2v, from `<Picture 1>` on a2v, and after the reference images on r2v; keyframes still never count as references. i2v, flf2v and Sound to Video prompts open with one alignment line listing every picture at its mark (`How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 2) aligns with the 2.88-second mark of the target video.`), the shot where a keyframe lands says "the shot's keyframe corresponds to `<Picture N>`", and r2v adds a `<Picture N> is the keyframe of [Shot M], showing ...` entry, `keyframe completion` in the summary tasks and a `<Picture N> ([Shot M] keyframe): fully_preserved - ...` retention entry. H3's text encoder never sees the keyframe images, so the prompt must still describe what each keyframe shows at its time. On Sound to Video the audio drives the performance and keyframes pin how it looks at their times. When a keyframe changes the framing, camera angle, location or light, start a new shot (a hard cut) in the prompt at its time: two differently framed or lit stills inside one continuous shot cross-fade, and a shot described differently from its still can flash the still for a single frame. Images upload to their own `keyframeImage1..N` slots in array order, so r2v sends its references (`referenceImage`, `contextImages`) and keyframes together. If no worker serving the model can pin keyframes yet, the job is refused with error code `4100` MiniMax H3 keyframe pricing: the first two keyframes are included; each extra keyframe adds output time at the job's per-second rate, 0.75 s on FastH3 and 0.3 s on every other tier, FastH3 Reference included (an 8 s FastH3 clip with 8 keyframes: 32 + 18 = 50 Spark). Pass `keyframeCount` (or the job's `keyframes`) to `estimateVideoCost` to quote it.
 - `referenceImageUrls` - Loose image context URLs for Seedance, Happy Horse, and Wan 3; Wan 3 accepts up to 10
 - `referenceVideoUrls` - Loose video context URLs for Seedance and Wan 3; Wan 3 accepts up to 5
 - `referenceAudioUrls` - Loose audio context URLs for Seedance and Wan 3; Wan 3 accepts up to 5
@@ -1413,9 +1489,15 @@ Seedance 2.0 can combine image, video, and audio reference assets in one externa
 
 Seedance 2.5 raises the reference limits to 30 images, 10 videos, 10 audios, and 50 total files, and it permits audio-only loose-reference generation. Its frame-conditioned, edit, and extend operations inherit source aspect ratio. Send `seedanceTaskType: 'edit'` for source-video edits and `seedanceTaskType: 'extend'` for continuation; the Sogni vendor adapter applies Seedance 2.5's required adaptive ratio and provider-selected edit duration. Use `reference` when media supplies creative guidance for a newly generated video. Loose-reference requests require an explicit task type.
 
+Seedance 2.5 Flash uses `seedance-2-5-flash` (hosted selector `seedance2-5-flash`). It generates 4–30 seconds at 480p or 720p with native audio and provider moderation.
+
+For image references on regular Seedance, including 2.5 Flash, [accept the likeness agreement in Create](https://app.sogni.ai/account/model-consents/seedance-2-5) while signed in to the account that owns your API key. An existing acceptance carries over. If you receive `4103`, the error identifies the agreement and the model you requested. After accepting, submit the same request again.
+
+Seedance 2.5 Flash Uncensored uses `seedance-2-5-flash-uncensored` (hosted selector `seedance2-5-flash-uncensored`). It supports 4–30 seconds at 480p or 720p and uses the same one-time likeness and consent agreement.
+
 Seedance 2.5 Uncensored (`seedance-2-5-uncensored`, hosted selector `seedance2-5-uncensored`) is the same model with every Seedance 2.5 capability, limit, and option under its own id, and Seedance 2.0 Mini Uncensored (`seedance-2-0-mini-uncensored`, hosted selector `seedance2-mini-uncensored`) is likewise Seedance 2.0 Mini with every Mini capability and limit (480p/720p, 4-15s, 9/3/3/12 references) under its own id. The two share one likeness and consent agreement: each account must accept it in a Sogni app first, and until then their jobs fail with `MODEL_CONSENT_REQUIRED_ERROR_CODE` (4103), whose error carries `consentRequired: { key, version, modelId }` and is detected by `isModelConsentRequiredError()` (both exported from the package root). The SDK never accepts the agreement, and retrying fails the same way until it is accepted. A model that is not yet available on a network is refused with `MODEL_NOT_YET_AVAILABLE_ERROR_CODE` (4104); show the error's message as is (it names models to try instead) and do not retry.
 
-Wan 3 uses the single exact model ID `wan3.0-video` for text, first-frame, first+last-frame, loose-reference, and audio-driven generation. It accepts fixed or smart 2-30 second output at 480P/720P/1080P and fixed 30fps, with `adaptive`, `16:9`, `4:3`, `1:1`, `3:4`, or `9:16` ratio. Native audio defaults on and watermarking is optional. It accepts up to 10 loose images, 5 videos, and 5 audios, plus either one public document or one webpage. Native first/last frames cannot be mixed with loose media or document/web context. In English prompts, identify loose assets as `Image 1`, `Video 1`, and `Audio 1`, numbered independently by type. A video reference conditions a new generation; Wan 3 does not expose source-video edit or extend task modes. Wan 3 has no `negativePrompt`. Sogni prompt expansion and Alibaba `prompt_extend` are coordinated so an expanded prompt is not rewritten twice. Wan 3 is Premium Spark-only.
+Wan 3 uses the single exact model ID `wan3.0-video` for text, first-frame, first+last-frame, loose-reference, and audio-driven generation. It accepts fixed or smart 2-30 second output at 480P/720P/1080P and fixed 30fps, with `adaptive`, `16:9`, `4:3`, `1:1`, `3:4`, or `9:16` ratio. Native audio defaults on. It accepts up to 10 loose images, 5 videos, and 5 audios, plus either one public document or one webpage. Native first/last frames cannot be mixed with loose media or document/web context. In English prompts, identify loose assets as `Image 1`, `Video 1`, and `Audio 1`, numbered independently by type. A video reference conditions a new generation; Wan 3 does not expose source-video edit or extend task modes. Wan 3 has no `negativePrompt`. Sogni prompt expansion and Alibaba `prompt_extend` are coordinated so an expanded prompt is not rewritten twice. Wan 3 is Premium Spark-only.
 
 ### Text-to-Video Example
 
@@ -1649,6 +1731,59 @@ const [upscaledUrl] = await project.waitForCompletion(); // MP4 with the origina
 
 `isRelayVsrModel(modelId)` detects both models, and `isVideoUpscaleModel(modelId)` covers them too. The SDK refuses `detailPreference`, `processingSpeed`, and `seed` for RelayVSR. Quote it the same way as FlashVSR, with the output `width`/`height` and `sourceWidth`/`sourceHeight`; the price follows the source's size and length, not the target. In hosted chat and durable workflows, set `model: 'relayvsr'` on `upscale_video`; the server picks X2 when the target is at most twice the source's short edge and X4 otherwise. FlashVSR stays the tool's default.
 
+### Direct a spoken take with Seed TTS 3.0
+
+On the Fast network, use an audio project with a literal script of up to 10,000 Unicode characters. Put acting notes in `instruct`. Inline cues such as `[whispering]` belong at the point in the script where the performance changes.
+
+```javascript
+import { countSeedTtsCharacters } from '@sogni-ai/sogni-client';
+
+const script = 'Wait. Is the cat flying this thing? Look at his little headset. Keep that shot.';
+const quote = await client.projects.estimateAudioCost({
+  model: 'seed-tts-3-0',
+  characters: countSeedTtsCharacters(script),
+  duration: 1,
+  steps: 1,
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  network: 'fast',
+});
+console.log(quote.spark);
+
+const project = await client.projects.create({
+  type: 'audio',
+  modelId: 'seed-tts-3-0',
+  positivePrompt: script,
+  speaker: 'multi_male_michael_v3_uranus_bigtts',
+  language: 'en',
+  instruct: 'Ask your friend about the cat. End the scene with a short, decisive call.',
+  speechDelivery: { speed: 1, pitch: 0, volume: 1 },
+  speechOptions: { sampleRate: 48000, trailingSilenceMs: 500 },
+  speechCaptions: true,
+  numberOfMedia: 1,
+  tokenType: 'spark',
+  outputFormat: 'wav',
+});
+const [audioUrl] = await project.waitForCompletion();
+const take = project.jobs[0];
+if (take.hasSpeechCaptions) {
+  const subtitleUrl = await take.getSpeechCaptionsUrl('srt');
+  const wordTimingUrl = await take.getSpeechCaptionsUrl('json');
+}
+```
+
+Fetch `GET /v1/model-catalog/seed-tts-3-0/voices` for voice IDs, previews, synthesis languages and `captionLanguages`. Speed and volume accept 0.5–2. Pitch accepts whole semitones from −12 to +12. Each caption download method mints a fresh URL for the take. Timing JSON includes each segment’s text and each word’s start and end time in seconds.
+
+MP3 and WAV default to 24 kHz and accept 8, 16, 22.05, 24, 32, 44.1 and 48 kHz. Set `outputFormat: 'ogg'` for 48 kHz Opus. Compressed output accepts `speechOptions.bitRate` of 64000 or 160000 bits per second. An 8 kHz MP3 uses 64000. WAV has no bitrate option. `trailingSilenceMs` adds up to 30,000 milliseconds after the final line.
+
+To supply SSML, set `speechOptions.inputFormat` to `'ssml'` and pass the complete document as `positivePrompt`. Quote the full document, including markup. Plain-text callers can disable number and date normalization with `normalizeText: false` or enable Markdown parsing with `parseMarkdown: true` inside `speechOptions`.
+
+Manage your own recordings with `sogni.projects.seedSpeech`. Call `voices()` for your library and the supported recording languages. Call `enroll(id, { name, audio, format, language, rightsConfirmed, transcript })` with a new UUID, base64 audio and explicit consent. Use `voice(id)` for status and a preview, `rename(id, name)` to change its label and `remove(id)` to remove it from your Sogni library.
+
+For a ready voice, quote one take with `activateVoice: true`. Set `speechOptions.privateVoiceId` and `speechOptions.activateVoice` when submitting that take and omit `speaker`. For an active voice omit `activateVoice`. Get `dictionary()`, then call `saveDictionary(['omg/oh my god'], revision)` and pass its returned revision as `speechOptions.dictionaryRevision`. Subscribe to `projects.on('speechAudio', callback)` before creating a project with `speechOptions.streamPlayback: true`. Events contain the project ID, job ID, sequence, sample rate and base64 little-endian signed 16-bit mono PCM. Save the completed result for the selected output format.
+
+For a quote, pass the exact `positivePrompt` to `countSeedTtsCharacters`. Each Han character counts as two billable units. Every other Unicode code point counts as one. Spaces, punctuation and inline tags all count. The script `你好!` uses three of the 10,000 input characters and bills five units per take. Set `numberOfMedia` to the number of takes. Supply `duration: 1` to satisfy the audio estimate signature. Seed TTS prices the take by its script length.
+
 ## LLM Text Generation & Tool Calling
 
 The Sogni SDK supports LLM text generation through the Sogni Supernet, providing an OpenAI-compatible chat completions API with streaming, multi-turn conversations, and tool calling (function calling).
@@ -1807,7 +1942,7 @@ node examples/workflow_partner_seedance_video.mjs "turn the clip into a polished
 node examples/workflow_partner_seedance_video.mjs "Use @Video1 as the source clip, @Video2 for edit rhythm, @Image1 for product identity, @Image2 for palette, and @Audio1 as the music guide. Preserve the product silhouette and create one launch spot." --workflow --mode v2v --video examples/test-assets/placeholder.mp4 --video https://cdn.example.com/motion-2.mp4 --context examples/test-assets/placeholder.jpg --context examples/test-assets/placeholder2.jpg --audio examples/test-assets/placeholder.m4a
 ```
 
-Guided mode defaults text-to-video to `/v1/creative-agent/workflows` so the entrypoint exercises the durable workflow API first. Scripted T2V calls without media still default to `/v1/chat/completions` unless `--workflow` is passed. Media modes default to `/v1/creative-agent/workflows` with explicit `input.steps` and upload local media from `examples/test-assets` automatically. Pass `--image`/`--context`, `--audio`, or `--video` repeatedly to use Seedance multimodal context; Seedance 2.5 permits 30 images, 10 videos, 10 audios, and 50 files total, while the 2.0 family retains 9/3/3/12. `--expand-prompt` is enabled by default and sends `expand_prompt: true` so the API runs the shared `@sogni/creative-agent` Seedance LLM prompt shaper before dispatch; pass `--no-expand-prompt` only when you want to submit the compact prompt directly. Keep prompts as compact creative briefs with explicit `@ImageN`/`@VideoN`/`@AudioN` role assignments rather than BytePlus JSON. `--no-execute` prints the workflow request without submitting it; local media is still uploaded first so the printed request contains real HTTPS media URLs. Use `--no-estimate` when you only want to inspect request construction.
+Guided mode defaults text-to-video to `/v1/creative-agent/workflows` so the entrypoint exercises the durable workflow API first. Scripted T2V calls without media still default to `/v1/chat/completions` unless `--workflow` is passed. Media modes default to `/v1/creative-agent/workflows` with explicit `input.steps` and upload local media from `examples/test-assets` automatically. Pass `--image`/`--context`, `--audio`, or `--video` repeatedly to use Seedance multimodal context; Seedance 2.5 permits 30 images, 10 videos, 10 audios, and 50 files total, while the 2.0 family retains 9/3/3/12. `--expand-prompt` is enabled by default and sends `expand_prompt: true` so the API runs the shared `@sogni/creative-agent` Seedance LLM prompt shaper before dispatch; pass `--no-expand-prompt` only when you want to submit the compact prompt directly. Keep prompts as compact creative briefs with explicit `@ImageN`/`@VideoN`/`@AudioN` role assignments rather than raw API JSON. `--no-execute` prints the workflow request without submitting it; local media is still uploaded first so the printed request contains real HTTPS media URLs. Use `--no-estimate` when you only want to inspect request construction.
 
 Use `examples/workflow_seedance_2_5_r2v.mjs` for focused, non-billable Seedance 2.5 reference/edit/extend request construction. The direct layer sends `seedanceTaskType`; `--creative-agent` maps reference/edit/extend to `generate_video`, `video_to_video`, and `extend_video` without passing that routing field:
 
@@ -1886,7 +2021,7 @@ const workflow = await sogni.workflows.start({
       {
         // animate_photo starts the clip from the keyframe. generate_video's
         // referenceImageIndices are loose references, which only Seedance,
-        // HappyHorse, Wan 3 and MiniMax H3 reference-to-video accept.
+        // Wan 3 and MiniMax H3 reference-to-video accept.
         id: 'clip',
         toolName: 'animate_photo',
         arguments: {
@@ -1980,6 +2115,29 @@ A hosted world build renders the paths, moments and collectibles a person chose 
 
 Read `run.waiting.reason` to see what the build needs: `cost_approval_required`, `review_required` or `insufficient_credit`. Each task's `generationId` (a path) or `interactionId` (a moment or collectible) is the World record to publish from the studio once approved.
 
+
+### Dub a video with Seed Audio 1.5
+
+On a deployment that serves `seed-audio-1-5`, request a translation quote against the video you intend to dub. The server measures and saves the source. Show the artist `quote.project.costInSpark` before they confirm the purchase.
+
+```ts
+const offer = await sogni.projects.quoteSeedAudioTranslation(sourceVideoUrl);
+// Continue after the artist accepts the displayed price.
+const dub = await sogni.projects.create({
+  type: 'audio', modelId: 'seed-audio-1-5', positivePrompt: '',
+  tokenType: 'spark', billingMode: 'tokens', numberOfMedia: 1,
+  seedAudioOperation: 'translate', seedAudioQuoteId: offer.quoteId,
+  seedAudioDubbing: { targetLanguage: 'es-MX' },
+  seedAudioInclude: ['video_url', 'subtitles.srt', 'subtitles_source.srt']
+});
+await dub.waitForCompletion();
+const job = dub.jobs[0];
+for (const file of job.seedAudioArtifacts ?? []) {
+  console.log(file.id, file.kind, file.format, await job.getSeedAudioArtifactUrl(file.id));
+}
+```
+
+The same file IDs work when the owner reopens the job. Request a fresh link for each download. For a dub from your own timed translation, pass `customSubtitleUrl` in `seedAudioDubbing` and request `video_url`. Automatic translation also accepts `glossaries` with a source term and an optional target translation.
 
 ### SAM 3 video selection
 
@@ -2139,6 +2297,33 @@ accept at most one box. Do not turn the prompt box into a substitute object mask
 
 The [examples](https://github.com/Sogni-AI/sogni-client/tree/main/examples) directory contains working examples for all workflows:
 
+### Image upscale (Kandinsky ImageSR 2.0)
+
+The opt-in model `kandinsky_imagesr2_int8_convrot` (exported as `KANDINSKY_IMAGESR2_MODEL_ID`) upscales one
+image 2x or 4x, or enhances it at its original size (`x1`). It is selected only by naming the id; no existing model, default or price changes.
+`startingImage` is required and there is no prompt. `width` and `height` are the SOURCE image's pixels
+(not the output), and `templateVariant` is `'x2'` (the default when omitted, for this id only), `'x1'` (enhance at the original size) or `'x4'`.
+The output is the source size times the scale. Accepted sources are at least 64 px on each edge and at most
+9 tiles at x1, 25 at x2 or 121 at x4 (timed up to 2048x2048 at x1, x2 and x4); a source past the
+tile rule is refused, never clamped. The SDK applies the same tile rule when `width` and `height` are given, and the quote is the
+Socket's. Offer it only when the model appears in `sogni.projects.waitForModels()`. It needs a worker
+with 16 GB VRAM and 16 GiB RAM (8.10 GB download).
+
+```javascript
+import { KANDINSKY_IMAGESR2_MODEL_ID } from '@sogni-ai/sogni-client';
+
+const project = await sogni.projects.create({
+  type: 'image',
+  modelId: KANDINSKY_IMAGESR2_MODEL_ID,
+  positivePrompt: '', // no prompt; the field is required on image projects
+  startingImage: sourceImageBuffer,
+  width: 1024, // source width
+  height: 768, // source height
+  templateVariant: 'x4', // omit for x2
+  numberOfMedia: 1
+});
+```
+
 ### Pixal3D image to 3D
 
 Pixal3D reconstructs one object as a textured GLB model (base colour,
@@ -2225,6 +2410,51 @@ work. Lower `meshTargetFaces` for a game-ready asset. `shapeResolution` is
 
 The workflow examples showcase a few powerful open-source frontier models supported by Sogni Supernet:
 
+**Ming Image 0.2 Design** (`ming_image_02_design_int8_convrot`, selector
+`ming-image-design`) is an open-weight text-to-image model for posters, labels,
+UI mock-ups and product shots. It renders clean English typography. Check accented
+Latin and Chinese text for spelling errors. For stickers, logos or cutouts, set
+`transparentBackground: true` to generate real alpha in PNG (default) or WebP.
+Glass can come out opaque, and curly hair can retain a faint fringe.
+
+Ming defaults to 1024×1024 and uses 12 steps, Euler, the simple scheduler and
+fixed guidance of 1. Get the available aspect presets with
+`sogni.projects.getSizePresets('fast', 'ming_image_02_design_int8_convrot')`.
+The launch sizes use multiples of 16 and at most 1,048,576 pixels. Omit starting
+images, context images, negative prompts and LoRAs. Send the artist's original
+prompt. The server adds the alpha prefix when requested. Ordinary jobs support
+PNG, JPG and WebP.
+
+```sh
+node examples/workflow_text_to_image.mjs "An avocado sticker with a white die-cut border" --model ming-image-design --transparent
+```
+
+#### Ming Image 0.2 Design-Layer
+
+Splits a finished design, poster or character illustration into separate, editable transparent layers.
+Use one starting image with `ming_image_02_design_layer_int8_convrot` and `numberOfMedia: 1`.
+The default 1024 bucket preserves more detail. Select 512 for a softer draft.
+The reconstruction and every layer are full-canvas PNGs at the input aspect ratio. The six-layer
+poster example at bucket 512 produced 448 × 544 PNGs from an 896 × 1088 source. Inspect the
+alpha when compositing. Apparently clear foreground areas can retain faint color at alpha 1–2/255.
+
+Supply `mingLayers.layerCount` for a general split, or `mingLayers.layers` for a front-to-back
+list of parts with a `description` and optional `name`. In boxes mode, give each foreground
+part a `box: [x0, y0, x1, y1]` in 0–999 coordinates. The final background may omit its box.
+Read `mingLayerModes` and `mingLayerCounts` from `projects.getModelOptions(modelId)`.
+Use 3–6 layers for a count alone or up to 8 with a list. Pass the same options to
+`projects.estimateCost()` and `projects.create()`. Availability and price depend on bucket and count.
+
+```sh
+node examples/workflow_image_to_layers.mjs poster.png --layers 6 --bucket 512
+node examples/workflow_image_to_layers.mjs poster.png --mode boxes --boxes parts-with-boxes.json
+```
+
+The example saves `composite.png`, `layer-01.png` through the last part, and `manifest.json`.
+One job returns one composite URL from `waitForCompletion()`. Each entry in `job.layerSet.layers`
+has a one-based frame `index` and a `zIndex` for `job.getLayerUrl(zIndex)`. Frame 1 is the
+frontmost layer. Stack the editable PNGs from the background up and display the composite separately.
+
 Both MOSS presets accept optional `mossRopeScaleX` and `mossRopeScaleY`
 (0–100, neutral 1) to adjust spatial composition. These controls preserve the
 requested output dimensions; omitted or neutral values preserve existing behavior.
@@ -2238,6 +2468,14 @@ The 8-step preset is `moss_image_sft_dmd8_int8_convrot` (hosted
 `moss-image-8step`), using exactly 8 steps and guidance 1 with the same sampler,
 scheduler and dimension bounds. Both presets accept compatible Personal LoRAs.
 
+The opt-in model `moss_image_sft_int8_convrot_steppe_2x` (exported as
+`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) generates the MOSS-Image SFT recipe at half the
+requested size and upscales it 2x with Steppe. Its `width` and `height` are the
+delivered size and must be 1024×1024 or 2048×2048; it keeps the 50-step, guidance 3
+recipe, accepts the same LoRAs and does not accept `mossRopeScaleX`/`mossRopeScaleY`.
+Offer it only when the model appears in `sogni.projects.waitForModels()`; existing
+MOSS ids behave exactly as before.
+
 | Model ID                              | Description                                              | Use Case                                                                                                     |
 | ------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `z_image_turbo_bf16`                  | **Z-Image Turbo** - Ultra-fast 8-step generation         | Quick text-to-image prototyping and iteration                                                                |
@@ -2248,13 +2486,17 @@ scheduler and dimension bounds. Both presets accept compatible Personal LoRAs.
 | `chroma1-hd_fp8_scaled`               | **Chroma1-HD** - Final high-res Chroma (uncensored)      | Highest-fidelity Chroma output, LoRA-capable                                                                 |
 | `qwen_image_edit_2511_fp8_lightning`  | **Qwen Image Edit Lightning** - Fast 4-step editing      | Rapid reference-based image generation                                                                       |
 | `qwen_image_edit_2511_fp8`            | **Qwen Image Edit** - High quality 20-step editing       | Professional image editing with context awareness                                                            |
+| `seedream-5-0-pro` | **Seedream 5.0 Pro** | Filtered generation, reference edits and layer extraction up to 2K |
+| `seedream-5-5` | **Seedream 5.5 Standard** | Filtered generation and reference edits up to 4K, transparency and layer extraction |
 | `seedream-5-0-pro-uncensored`         | **Seedream 5.0 Pro Uncensored** - ByteDance, external API | Text-to-image and edits from 1-10 reference images; accept the Seedance 2.5 Uncensored agreement first (error 4103 until then) |
-| `seedream-5-5-uncensored`             | **Seedream 5.5 Uncensored** - ByteDance, external API     | Text-to-image and edits from 1-10 reference images up to 4,624,220 pixels, transparent backgrounds, up to 99 layers; same agreement |
+| `seedream-5-5-uncensored`             | **Seedream 5.5 Uncensored** - ByteDance, external API     | Text-to-image and edits from 1-10 reference images up to 8,294,400 pixels, transparent backgrounds, up to 99 layers; same agreement |
 | `wan_v2.2-14b-fp8_t2v_lightx2v`       | **Wan 2.2 T2V** - Text-to-video                          | Generate videos from text prompts                                                                            |
 | `seedance-2-0`                        | **Seedance 2.0** - 4K external API multimodal video      | Full Seedance 2.0 24fps video generation with optional image, video, and audio context                       |
 | `seedance-2-0-mini`                   | **Seedance 2.0 Mini** - 720p external API video          | Fastest, lower-cost 24fps Seedance video generation                                                          |
 | `seedance-2-5`                        | **Seedance 2.5** - up to 4K external API video         | Newest Seedance: 4-30s single-call clips, first+last frame conditioning, 30 image / 10 video / 10 audio refs |
 | `seedance-2-5-uncensored`             | **Seedance 2.5 Uncensored** - Seedance 2.5, uncensored    | Same as Seedance 2.5; accept the one-time agreement in a Sogni app first (error 4103 until then)             |
+| `seedance-2-5-flash` | **Seedance 2.5 Flash** | Provider-moderated video at 480p or 720p for 4–30 seconds |
+| `seedance-2-5-flash-uncensored` | **Seedance 2.5 Flash Uncensored** | Flash video at 480p or 720p for 4–30 seconds with the shared agreement |
 | `seedance-2-0-mini-uncensored`        | **Seedance 2.0 Mini Uncensored** - Seedance 2.0 Mini, uncensored | Same as Seedance 2.0 Mini; accept the same one-time agreement in a Sogni app first (error 4103 until then) |
 | `dark_beast_z_image_turbo_v9_bf16`    | **Dark Beast Z-Image Turbo v9** - Community (uncensored) | Uncensored, fast Z-Image fine-tune (2K output needs a 24GB+ VRAM worker)                                     |
 | `dark_beast_krea2_fp8`                | **Dark Beast KREA 2** - Community (uncensored)           | Uncensored Krea 2 fine-tune (2K output needs a 24GB+ VRAM worker)                                            |

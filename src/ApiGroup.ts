@@ -8,6 +8,7 @@ export interface ApiConfig {
   client: ApiClient;
   eip712: EIP712Helper;
   testnet?: boolean;
+  savedUploads?: boolean;
 }
 
 abstract class ApiGroup<E extends EventMap = {}> extends TypedEventEmitter<E> {

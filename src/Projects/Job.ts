@@ -3,12 +3,19 @@ import ErrorData from '../types/ErrorData.js';
 import { RawJob, RawProject } from './types/RawProject.js';
 import ProjectsApi from './index.js';
 import { Logger } from '../lib/DefaultLogger.js';
+import {
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  type KandinskyImageSr2Variant
+} from '../lib/validation.js';
 import getUUID from '../lib/getUUID.js';
-import { EnhancementStrength, ImageLayer } from './types/index.js';
+import { EnhancementStrength, ImageLayer, MingLayerSet, SeedAudioArtifact } from './types/index.js';
 import Project from './Project.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 import { getEnhacementStrength, isSegmentationModel } from './utils/index.js';
-import { imageLayersFromResult } from './utils/imageLayers.js';
+import { MING_LAYER_MODEL_ID } from './utils/mingLayers.js';
+import { imageLayersFromResult, mingLayerSetFromResult } from './utils/imageLayers.js';
 import { TokenType } from '../types/token.js';
 import has from 'lodash/has.js';
 import type { JobProvenance } from './types/JobProvenance.js';
@@ -195,6 +202,7 @@ export interface JobData {
   previewUrl?: string;
   resultUrl?: string | null;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -211,6 +219,8 @@ export interface JobData {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  seedAudioArtifacts?: SeedAudioArtifact[];
+  layerSet?: MingLayerSet;
   error?: ErrorData;
   positivePrompt?: string;
   negativePrompt?: string;
@@ -252,12 +262,24 @@ export interface JobOptions {
   project: Project;
 }
 
+function mingLayerSetFromRaw(modelId: string, job: RawJob) {
+  if (
+    modelId !== MING_LAYER_MODEL_ID ||
+    job.status !== 'jobCompleted' ||
+    job.reason === 'artistCanceled' ||
+    (job.triggeredNSFWFilter && !job.nsfwDetected)
+  )
+    return undefined;
+  return mingLayerSetFromResult(job.result?.layerSet);
+}
+
 class Job extends DataEntity<JobData, JobEventMap> {
   static fromRaw(
     rawProject: Pick<RawProject, 'id' | 'stepCount'>,
     rawJob: RawJob,
     options: JobOptions
   ) {
+    const layerSet = mingLayerSetFromRaw(options.project.params.modelId, rawJob);
     return new Job(
       {
         id: rawJob.imgID || getUUID(),
@@ -272,9 +294,14 @@ class Job extends DataEntity<JobData, JobEventMap> {
         nsfwSources: rawJob.nsfwSources ? [...rawJob.nsfwSources] : undefined,
         resultUrl: directResultUrlFromRawJob(rawJob),
         lastFrameUrl: rawJob.lastFrameUrl ?? (rawJob.result?.lastFrameUrl as string | undefined),
+        hasSpeechCaptions: rawJob.hasSpeechCaptions ?? (rawJob.result?.hasSpeechCaptions as boolean | undefined),
         lastFrameKey: rawJob.lastFrameKey ?? (rawJob.result?.lastFrameKey as string | undefined),
         outputFormat: rawJob.outputFormat ?? (rawJob.result?.outputFormat as string | undefined),
         ...seedanceDraftResultFields(rawJob),
+        ...(rawJob.result?.seedAudioArtifacts
+          ? { seedAudioArtifacts: rawJob.result.seedAudioArtifacts }
+          : {}),
+        ...(layerSet ? { layerSet } : {}),
         provenance: rawJob.result
       },
       options
@@ -372,6 +399,21 @@ class Job extends DataEntity<JobData, JobEventMap> {
     return this.data.lastFrameUrl;
   }
 
+  /** Undefined for recordings submitted without a caption request. */
+  get hasSpeechCaptions() {
+    return this.data.hasSpeechCaptions;
+  }
+
+  /** Mint a fresh owner-authorized URL for this recording's subtitle file. */
+  getSpeechCaptionsUrl(format: 'srt' | 'json'): Promise<string> {
+    return this._api.mediaDownloadUrl({
+      jobId: this.projectId,
+      id: this.id,
+      type: 'complete',
+      artifact: format === 'json' ? 'speechCaptionsJson' : 'speechCaptionsSrt'
+    });
+  }
+
   /**
    * Seedance 2.5: `true` on a completed draft, which can be finalized at 1080p by
    * passing this job's `id` as `seedanceDraftJobId`. Reported to the owner only.
@@ -393,6 +435,25 @@ class Job extends DataEntity<JobData, JobEventMap> {
   /** Explicit finalization resolution reported by the server, when available. */
   get seedanceDraftFinalResolution() {
     return this.data.seedanceDraftFinalResolution;
+  }
+
+  /** Files belonging to this take, including individual stems and subtitles. */
+  get seedAudioArtifacts() {
+    return this.data.seedAudioArtifacts;
+  }
+
+  /** Mint a new download for a file in this job's manifest, including after reopening the project. */
+  async getSeedAudioArtifactUrl(artifactId: string): Promise<string> {
+    if (!this.seedAudioArtifacts?.some(({ id }) => id === artifactId)) {
+      throw new Error('This job does not contain the requested Seed Audio file.');
+    }
+    return this._api.mediaDownloadUrl({
+      jobId: this.projectId,
+      id: this.id,
+      type: 'complete',
+      artifact: 'seedAudio',
+      seedAudioArtifactId: artifactId
+    });
   }
 
   /** Refresh the signed URL for an exported final frame. */
@@ -422,6 +483,11 @@ class Job extends DataEntity<JobData, JobEventMap> {
    */
   get layers() {
     return this.data.layers;
+  }
+
+  /** Ming Design-Layer composite canvas and editable PNGs, ordered front to back. */
+  get layerSet(): MingLayerSet | undefined {
+    return this.hasResultMedia ? this.data.layerSet : undefined;
   }
 
   /** Worker-attested input/output hashes for this result, when available. */
@@ -531,10 +597,11 @@ class Job extends DataEntity<JobData, JobEventMap> {
 
   /**
    * Mint a fresh, ownership-checked PNG URL for an extracted layer, by its
-   * `zIndex` (1-99) in `job.layers`.
+   * `zIndex` in `job.layerSet.layers` (Ming) or `job.layers` (Seedream).
    */
   async getLayerUrl(zIndex: number): Promise<string> {
-    if (this.data.status !== 'completed' || !this.layers?.some((layer) => layer.zIndex === zIndex))
+    const layers = this.layerSet?.layers ?? this.layers;
+    if (this.data.status !== 'completed' || !layers?.some((layer) => layer.zIndex === zIndex))
       throw new Error('Layer is not available');
     return this._api.downloadUrl({
       jobId: this.projectId,
@@ -644,7 +711,9 @@ class Job extends DataEntity<JobData, JobEventMap> {
    */
   async _syncWithRestData(data: RawJob) {
     const directResultUrl = directResultUrlFromRawJob(data);
-    const layers = imageLayersFromResult(data.result?.layers);
+    const isMingLayer = this._project.params.modelId === MING_LAYER_MODEL_ID;
+    const layers = isMingLayer ? undefined : imageLayersFromResult(data.result?.layers);
+    const layerSet = mingLayerSetFromRaw(this._project.params.modelId, data);
     const delta: Partial<JobData> = {
       step: data.performedSteps,
       workerName: data.worker?.name,
@@ -654,10 +723,15 @@ class Job extends DataEntity<JobData, JobEventMap> {
       ...(data.nsfwSources ? { nsfwSources: [...data.nsfwSources] } : {}),
       ...(data.result ? { provenance: data.result } : {}),
       lastFrameUrl: data.lastFrameUrl ?? (data.result?.lastFrameUrl as string | undefined),
+      hasSpeechCaptions: data.hasSpeechCaptions ?? (data.result?.hasSpeechCaptions as boolean | undefined) ?? this.hasSpeechCaptions,
       lastFrameKey: data.lastFrameKey ?? (data.result?.lastFrameKey as string | undefined),
       outputFormat: data.outputFormat ?? (data.result?.outputFormat as string | undefined),
       ...seedanceDraftResultFields(data),
-      ...(layers ? { layers } : {})
+      ...(data.result?.seedAudioArtifacts
+        ? { seedAudioArtifacts: data.result.seedAudioArtifacts }
+        : {}),
+      ...(layers ? { layers } : {}),
+      ...(layerSet ? { layerSet } : {})
     };
     if (JOB_STATUS_MAP[data.status]) {
       delta.status = JOB_STATUS_MAP[data.status];
@@ -822,23 +896,33 @@ class Job extends DataEntity<JobData, JobEventMap> {
    * The parent render's canvas as explicit dimensions. The enhancer is a different model
    * from the parent, and models do not share size-preset ids, so a preset is resolved
    * against the parent's own model. Undefined when the parent used its model's default size.
+   * Kandinsky ImageSR 2.0's width and height are its source, so its canvas is the source
+   * times the scale of its `templateVariant` (x2 when omitted).
    */
   private async enhancementSize(): Promise<{ width: number; height: number } | undefined> {
     const params = this._project.params;
     if (params.type !== 'image') return undefined;
+    let size: { width: number; height: number };
     const preset = params.sizePreset;
     if (!preset || preset === 'custom') {
-      return params.width && params.height
-        ? { width: params.width, height: params.height }
-        : undefined;
+      if (!params.width || !params.height) return undefined;
+      size = { width: params.width, height: params.height };
+    } else {
+      const network = params.network || enhancementDefaults.network;
+      const presets = await this._api.getSizePresets(network, params.modelId);
+      const match = presets.find((p) => p.id === preset);
+      if (!match) {
+        throw new Error(`Size preset "${preset}" is not available for ${params.modelId}`);
+      }
+      size = { width: match.width, height: match.height };
     }
-    const network = params.network || enhancementDefaults.network;
-    const presets = await this._api.getSizePresets(network, params.modelId);
-    const match = presets.find((p) => p.id === preset);
-    if (!match) {
-      throw new Error(`Size preset "${preset}" is not available for ${params.modelId}`);
+    if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+      const variant = (params.templateVariant ??
+        KANDINSKY_IMAGESR2_DEFAULT_VARIANT) as KandinskyImageSr2Variant;
+      const scale = KANDINSKY_IMAGESR2_VARIANTS[variant];
+      size = { width: size.width * scale, height: size.height * scale };
     }
-    return { width: match.width, height: match.height };
+    return size;
   }
 
   /**
@@ -887,7 +971,10 @@ class Job extends DataEntity<JobData, JobEventMap> {
       startingImage: imageData,
       startingImageStrength: 1 - getEnhacementStrength(strength),
       ...(size ? { sizePreset: 'custom', width: size.width, height: size.height } : {}),
-      ...(parentProjectParams.mediaEncryption ? { mediaEncryption: true } : {})
+      ...(parentProjectParams.mediaEncryption ? { mediaEncryption: true } : {}),
+      ...(parentProjectParams.savedUploads !== undefined
+        ? { savedUploads: parentProjectParams.savedUploads }
+        : {})
     });
     this._enhancementProject = project;
     this._enhancementProject.on('updated', this.handleEnhancementUpdate);

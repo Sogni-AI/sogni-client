@@ -20,10 +20,19 @@ export type ControlNetName =
   | 'instantid';
 
 /**
- * Video control model names for LTX 2.5/2.3 v2v workflows
+ * Video control model names for LTX 2.5/2.3 and MiniMax H3 Control workflows.
+ * Each workflow accepts its own subset of these names.
  * @inline
  */
-export type VideoControlNetName = 'canny' | 'pose' | 'depth' | 'detailer' | 'outpaint' | 'inpaint';
+export type VideoControlNetName =
+  | 'canny'
+  | 'pose'
+  | 'depth'
+  | 'detailer'
+  | 'outpaint'
+  | 'inpaint'
+  | 'hed'
+  | 'mlsd';
 
 /**
  * Raw ControlNet parameters passed to the API
@@ -114,31 +123,59 @@ export interface ControlNetParams {
 export interface VideoControlNetParamsRaw {
   name: VideoControlNetName;
   controlStrength?: number;
+  preprocess?: boolean;
+  controlGuidanceStart?: number;
+  controlGuidanceEnd?: number;
+  preserveUnmasked?: boolean;
 }
 
 /**
- * Video control parameters for LTX 2.5/2.3 v2v workflows.
- * The control input is provided via `referenceVideo` in VideoProjectParams.
+ * Video control parameters for LTX 2.5/2.3 and MiniMax H3 Control workflows.
+ * MiniMax H3 Control also accepts prepared maps via `controlVideo`.
  */
 export interface VideoControlNetParams {
   /**
    * ControlNet type specifying which control signal to extract from the reference video.
    * - 'canny': Edge detection-based control
-   * - 'pose': Body pose detection. Requires `referenceImage` as well as `referenceVideo`:
+   * - 'pose': Body pose detection. On LTX it requires `referenceImage` as well as `referenceVideo`:
    *   the image supplies the subject's appearance and the video supplies the motion.
    * - 'depth': Depth estimation
    * - 'detailer': Quality enhancement
    * - 'outpaint': Extend the reference video's canvas. Positional, driven by
    *   `outpaintPosition` (plus width/height).
    * - 'inpaint': Regenerate a masked region of the reference video (requires `referenceMask`)
+   *
+   * MiniMax H3 Control accepts canny, depth, pose, hed, mlsd and inpaint, and runs
+   * depth when `controlNet` is omitted. Any of them can take a mask
+   * (`referenceMask` or `referenceMaskVideo`); inpaint requires one. `referenceImage`
+   * is optional for every one of them, pose included.
    */
   name: VideoControlNetName;
   /**
    * Control strength. Higher values follow the control signal more strictly.
-   * Range: 0.0-1.0, default 0.85.
+   * LTX range: 0.0-1.0, default 0.85. MiniMax H3 Control range: 0.0-1.0, default 1.
    * For canny/depth: controls how strongly the preprocessor output (edges/depth maps)
    * is injected into the generation. For pose: controls pose adherence.
    * For detailer: controls appearance preservation.
    */
   strength?: number;
+  /**
+   * MiniMax H3 Control only; other models ignore it. Whether the worker extracts
+   * the map from `referenceVideo` (canny, depth, pose, hed and mlsd). Omitted, it
+   * extracts unless `controlVideo` is set; `false` reads `referenceVideo` as a
+   * prepared map.
+   */
+  preprocess?: boolean;
+  /** MiniMax H3 Control only; other models ignore it. Fraction of sampling where guidance starts, 0-1 (default 0). */
+  guidanceStart?: number;
+  /** MiniMax H3 Control only; other models ignore it. Fraction of sampling where guidance ends, 0-1 (default 1). */
+  guidanceEnd?: number;
+  /**
+   * MiniMax H3 Control only; other models ignore it. Opt-in, for still masks only: with
+   * `true` and a `referenceMask`, everything outside the mask is kept exactly as it was in
+   * the source. Omitted or `false`, the whole clip is redrawn with the same layout and motion,
+   * so faces and lettering outside the mask can change. Refused with `referenceMaskVideo`
+   * or without a mask.
+   */
+  preserveUnmasked?: boolean;
 }

@@ -63,6 +63,33 @@ assert.equal(
   'Wan 3 must not be exposed as a source-video editing model'
 );
 
+for (const appSource of ['sogni-web', 'sogni-android']) {
+  assert.equal(request({ appSource, referenceFidelity: true }).keyFrames[0].referenceFidelity, true);
+  assert.ok(!Object.hasOwn(request({ appSource }).keyFrames[0], 'referenceFidelity'));
+}
+const sparse = urls('image', 3, 'jpg');
+delete sparse[1];
+assert.deepEqual(request({ referenceImageUrls: sparse }).keyFrames[0].referenceImageURLs, [sparse[0], sparse[2]]);
+assert.deepEqual(request({ referenceImageUrls: sparse, referenceFidelity: true }).keyFrames[0].referenceImageURLs, [sparse[0], sparse[2]]);
+
+const nineImages = urls('image', 9, 'jpg');
+assert.deepEqual(request({ referenceImageUrls: nineImages, referenceFidelity: true }).keyFrames[0].referenceImageURLs, nineImages);
+assert.equal(
+  request({ referenceImageUrls: nineImages, referenceFidelity: true, promptExtend: false }).keyFrames[0]
+    .referenceImageURLs.length,
+  9,
+);
+
+// The API owns first-party cohort selection, including rollback after the browser checked it.
+for (const appSource of ['sogni-web', 'sogni-android', 'sogni-chat', 'sogni-chat-durable']) {
+  const stale = { appSource, referenceFidelity: true };
+  const frame = request({ ...stale, referenceImageUrls: nineImages }).keyFrames[0];
+  assert.deepEqual(frame.referenceImageURLs, nineImages);
+  const missing = request({ ...stale, referenceImageUrls: sparse }).keyFrames[0];
+  assert.equal(missing.referenceFidelityInputIssue, 'missing');
+  assert.deepEqual(missing.referenceImageURLs, [sparse[0], sparse[2]]);
+}
+
 const text = request();
 assert.equal(text.keyFrames[0].fps, 30);
 assert.equal(text.keyFrames[0].frames, 151);
@@ -79,7 +106,7 @@ assert.equal(completeOptions.keyFrames[0].frames, 901);
 assert.equal(completeOptions.keyFrames[0].smartDuration, undefined);
 assert.equal(completeOptions.keyFrames[0].ratio, 'adaptive');
 assert.equal(completeOptions.keyFrames[0].promptExtend, false);
-assert.equal(completeOptions.keyFrames[0].watermark, true);
+assert.ok(!Object.hasOwn(completeOptions.keyFrames[0], 'watermark'));
 assert.equal(completeOptions.keyFrames[0].referenceFileURL, 'https://cdn.example.com/brief.pdf');
 
 const firstAndLast = request({

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const Job = require('../dist/Projects/Job.js').default;
 const { enhancementDefaults } = require('../dist/Projects/Job.js');
 const ProjectsApi = require('../dist/Projects/index.js').default;
+const { projectParamsFromRecoveredProject } = require('../dist/Projects/recovery.js');
 
 const PRESETS = [
   { id: 'square_hd', label: 'Square HD', width: 1024, height: 1024, ratio: '1:1', aspect: '1' },
@@ -77,6 +78,27 @@ async function main() {
   assert.ok(Math.abs(influence.light - 0.85) < 1e-9, `light influence ${influence.light}`);
   assert.ok(Math.abs(influence.medium - 0.65) < 1e-9, `medium influence ${influence.medium}`);
   assert.ok(Math.abs(influence.heavy - 0.51) < 1e-9, `heavy influence ${influence.heavy}`);
+
+  // Kandinsky ImageSR 2.0's width and height are its SOURCE; its result is the source times the
+  // scale (x1, x2 default, x4), so a same-size enhancement asks for that canvas. Recovered projects
+  // carry the scale from the original request.
+  const kandinsky = 'kandinsky_imagesr2_int8_convrot';
+  for (const [variant, side] of [[undefined, 1024], ['x1', 512], ['x2', 1024], ['x4', 2048]]) {
+    const recovered = projectParamsFromRecoveredProject({
+      model: { id: kandinsky, type: 'image' },
+      clientRequestData: Buffer.from(JSON.stringify({
+        keyFrames: [{ modelID: kandinsky, width: 512, height: 512, templateVariant: variant ?? 'x2' }]
+      })).toString('base64'),
+      width: 512,
+      height: 512
+    });
+    for (const parent of [{ modelId: kandinsky, width: 512, height: 512, templateVariant: variant }, recovered]) {
+      const { stub, created } = jobStub(parent);
+      await stub.enhance('light');
+      assert.deepEqual([created[0].modelId, created[0].sizePreset, created[0].width, created[0].height],
+        ['krea2_turbo_fp8_scaled', 'custom', side, side], variant ?? 'default');
+    }
+  }
 
   // A preset belongs to the parent's model; it is resolved there and sent as a custom size.
   {

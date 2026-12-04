@@ -39,6 +39,7 @@ class ApiStub {
     this.statusCallCount = 0;
     this.client = {};
     this._recoveryTuning = {};
+    this._unadmittedRequests = new Map();
   }
 
   async _listActiveProjectIds() {

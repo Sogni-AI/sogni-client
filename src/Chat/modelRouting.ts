@@ -1,3 +1,4 @@
+import { MING_LAYER_MODEL_ID } from '../Projects/utils/mingLayers.js';
 import {
   calculateVideoFrames,
   getVideoWorkflowType,
@@ -14,6 +15,10 @@ import {
   isKreaIdentityEditModel,
   isQwenImageEditModel,
   isSeedreamModel,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID,
+  SEEDREAM_5_PRO_MODEL_ID,
+  SEEDREAM_5_5_MODEL_ID,
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID
 } from '../lib/validation.js';
@@ -144,12 +149,16 @@ export const PREFERRED_MODEL_IDS = {
     seedanceV2v: 'seedance-2-0',
     seedance25T2v: 'seedance-2-5',
     seedance25FlashT2v: 'seedance-2-5-flash',
+    seedance25FlashUncensoredT2v: 'seedance-2-5-flash-uncensored',
     seedance25I2v: 'seedance-2-5',
     seedance25FlashI2v: 'seedance-2-5-flash',
+    seedance25FlashUncensoredI2v: 'seedance-2-5-flash-uncensored',
     seedance25Ia2v: 'seedance-2-5',
     seedance25FlashIa2v: 'seedance-2-5-flash',
+    seedance25FlashUncensoredIa2v: 'seedance-2-5-flash-uncensored',
     seedance25V2v: 'seedance-2-5',
     seedance25FlashV2v: 'seedance-2-5-flash',
+    seedance25FlashUncensoredV2v: 'seedance-2-5-flash-uncensored',
     // Seedance 2.5 Uncensored: the same model as Seedance 2.5 under its own id.
     // Never route it to 'seedance-2-5'.
     seedance25UncensoredT2v: 'seedance-2-5-uncensored',
@@ -278,11 +287,16 @@ const GPT_IMAGE_25_SELECTORS: Record<string, string> = {
   flare: PREFERRED_MODEL_IDS.image.gptImage25Flare
 };
 
-// Seedream 5.0 Pro Uncensored is one model for text-to-image and 1-10
-// reference edits, so generate_image and edit_image share its selectors. Every
-// selector names the uncensored model: no standard Seedream ships, and a bare
-// "seedream" is left free for one.
+// Seedream uses the same selectors for generation and reference edits.
 const SEEDREAM_SELECTORS: Record<string, string> = {
+  // A bare "seedream" names the filtered Seedream family's default, 5.5.
+  seedream: SEEDREAM_5_5_MODEL_ID,
+  'seedream-5.5': SEEDREAM_5_5_UNCENSORED_MODEL_ID,
+  'seedream-5.5-standard': SEEDREAM_5_5_MODEL_ID,
+  'seedream-5.5-filtered': SEEDREAM_5_5_MODEL_ID,
+  'seedream-5.0-pro': SEEDREAM_5_PRO_MODEL_ID,
+  'seedream-5-pro': SEEDREAM_5_PRO_MODEL_ID,
+  'seedream-5.0-pro-standard': SEEDREAM_5_PRO_MODEL_ID,
   'seedream-5-pro-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   'seedream-5.0-pro-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   'seedream-uncensored': SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
@@ -303,8 +317,11 @@ const IMAGE_MODEL_SELECTORS: Record<string, string> = {
   'z-turbo': 'z_image_turbo_bf16',
   'krea-2-turbo': 'krea2_turbo_fp8_scaled',
   'krea2-turbo': 'krea2_turbo_fp8_scaled',
+  'ming-image-design': MING_IMAGE_DESIGN_MODEL_ID,
+  'ming-image-design-layer': MING_LAYER_MODEL_ID,
   'moss-image': PREFERRED_MODEL_IDS.image.mossImage,
   'moss-image-sft': PREFERRED_MODEL_IDS.image.mossImage,
+  'moss-steppe-2x': MOSS_IMAGE_STEPPE_2X_MODEL_ID,
   'moss-image-8step': PREFERRED_MODEL_IDS.image.mossImage8Step,
   ...FLUX3_IMAGE_KLEIN_SELECTORS,
   'z-image': 'z_image_bf16',
@@ -368,6 +385,7 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-fast': PREFERRED_MODEL_IDS.video.seedanceMiniT2v,
   'seedance2-5': PREFERRED_MODEL_IDS.video.seedance25T2v,
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashT2v,
+  'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredT2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredT2v,
   'minimax-h3': PREFERRED_MODEL_IDS.video.minimaxH3T2v,
   'minimax-h3-t2v': PREFERRED_MODEL_IDS.video.minimaxH3T2v,
@@ -386,8 +404,6 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'minimax-h3-r2v-balanced-2stage': PREFERRED_MODEL_IDS.video.minimaxH3BalancedTwoStageR2v,
   'minimax-h3-fasth3-r2v-turbo': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TurboR2v,
   'minimax-h3-fasth3-r2v-turbo-2stage': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TwoStageR2v,
-  happyhorse: PREFERRED_MODEL_IDS.video.happyhorseT2v,
-  'happyhorse1.1': PREFERRED_MODEL_IDS.video.happyhorseT2v,
   wan3: PREFERRED_MODEL_IDS.video.wan3,
   'wan3.0': PREFERRED_MODEL_IDS.video.wan3,
   'wan3-video': PREFERRED_MODEL_IDS.video.wan3
@@ -404,6 +420,7 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-fast': PREFERRED_MODEL_IDS.video.seedanceMiniI2v,
   'seedance2-5': PREFERRED_MODEL_IDS.video.seedance25I2v,
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashI2v,
+  'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredI2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredI2v,
   'minimax-h3': PREFERRED_MODEL_IDS.video.minimaxH3I2v,
   'minimax-h3-i2v': PREFERRED_MODEL_IDS.video.minimaxH3I2v,
@@ -427,10 +444,6 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'minimax-h3-r2v-balanced-2stage': PREFERRED_MODEL_IDS.video.minimaxH3BalancedTwoStageR2v,
   'minimax-h3-fasth3-r2v-turbo': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TurboR2v,
   'minimax-h3-fasth3-r2v-turbo-2stage': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TwoStageR2v,
-  happyhorse: PREFERRED_MODEL_IDS.video.happyhorseI2v,
-  'happyhorse1.1': PREFERRED_MODEL_IDS.video.happyhorseI2v,
-  'happyhorse-1.1-i2v': PREFERRED_MODEL_IDS.video.happyhorseI2v,
-  'happyhorse-1.1-r2v': PREFERRED_MODEL_IDS.video.happyhorseR2v,
   wan3: PREFERRED_MODEL_IDS.video.wan3,
   'wan3.0': PREFERRED_MODEL_IDS.video.wan3,
   'wan3-video': PREFERRED_MODEL_IDS.video.wan3
@@ -445,6 +458,7 @@ const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-mini-uncensored': PREFERRED_MODEL_IDS.video.seedanceMiniUncensoredV2v,
   'seedance2-5': PREFERRED_MODEL_IDS.video.seedance25V2v,
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashV2v,
+  'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredV2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredV2v
 };
 
@@ -456,6 +470,7 @@ const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-fast': PREFERRED_MODEL_IDS.video.seedanceIa2v,
   'seedance2-5': PREFERRED_MODEL_IDS.video.seedance25Ia2v,
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashIa2v,
+  'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredIa2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredIa2v,
   seedance2: PREFERRED_MODEL_IDS.video.seedanceIa2v,
   'ltx25-ia2v': PREFERRED_MODEL_IDS.video.ltx25Ia2vDistilled,
@@ -554,8 +569,15 @@ export function resolveHostedToolModelSelector(
   if (!requestedModel) {
     return undefined;
   }
+  if (usesVideoModel && normalizeSelectorKey(requestedModel).startsWith('happyhorse')) {
+    throw new Error('HappyHorse has been retired. Select an available video model.');
+  }
   let selectors: Record<string, string> | null = null;
   switch (toolName) {
+    case 'decompose_image':
+      return normalizeSelectorKey(requestedModel) === 'ming-image-design-layer'
+        ? MING_LAYER_MODEL_ID
+        : requestedModel;
     case 'generate_image':
       selectors = IMAGE_MODEL_SELECTORS;
       break;
@@ -734,6 +756,7 @@ export function getVideoDefaults(modelId: string): { width: number; height: numb
   // default to 1080p.
   if (
     modelId === 'seedance-2-5-flash' ||
+    modelId === 'seedance-2-5-flash-uncensored' ||
     modelId === 'seedance-2-0-mini' ||
     modelId === 'seedance-2-0-mini-uncensored' ||
     modelId === 'seedance-2-0-fast'

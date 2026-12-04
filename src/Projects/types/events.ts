@@ -1,4 +1,4 @@
-import { AvailableModel, ImageLayer } from './index.js';
+import { AvailableModel, ImageLayer, MingLayerSet } from './index.js';
 import ErrorData from '../../types/ErrorData.js';
 import type {
   JobPreparation,
@@ -110,6 +110,7 @@ export interface JobCompleted extends JobEventBase {
    */
   resultUrl: string | null;
   lastFrameUrl?: string;
+  hasSpeechCaptions?: boolean;
   lastFrameKey?: string;
   outputFormat?: string;
   /** Seedance 2.5: this job is a draft that can be finalized at 1080p. */
@@ -139,6 +140,8 @@ export interface JobCompleted extends JobEventBase {
    * `zIndex`. `resultUrl` is the base image.
    */
   layers?: ImageLayer[];
+  seedAudioArtifacts?: import('./index.js').SeedAudioArtifact[];
+  layerSet?: MingLayerSet;
 }
 
 export interface JobError extends JobEventBase {
@@ -195,6 +198,7 @@ export interface ProjectSyncResult {
 }
 
 export interface ProjectApiEvents {
+  speechAudio: import('../SeedSpeech.js').LiveSpeechAudio;
   /** Emitted after current queue details update, including partially running batches. */
   queueChanged: ProjectQueueChanged;
   availableModels: AvailableModel[];

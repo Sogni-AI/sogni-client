@@ -1,3 +1,4 @@
+import { KANDINSKY_IMAGESR2_MODEL_ID } from '../../lib/validation.js';
 import {
   AssetRequirement,
   EnhancementStrength,
@@ -6,6 +7,7 @@ import {
   VideoProjectParams,
   VideoWorkflowType
 } from '../types/index.js';
+import { isMinimaxH3ControlModel, MINIMAX_H3_CONTROL_MODEL_ID } from '../minimaxH3Control.js';
 
 const LTX_WORKFLOWS = ['t2v', 'i2v', 'a2v', 'ia2v', 'v2v'] as const;
 const LTX_VIDEO_MODEL_IDS = new Set([
@@ -36,6 +38,7 @@ const SEEDANCE_VIDEO_MODEL_IDS = new Set([
   'seedance-2-0-fast',
   'seedance-2-5',
   'seedance-2-5-flash',
+  'seedance-2-5-flash-uncensored',
   'seedance-2-5-uncensored'
 ]);
 const HAPPYHORSE_VIDEO_MODEL_IDS = new Set([
@@ -45,6 +48,7 @@ const HAPPYHORSE_VIDEO_MODEL_IDS = new Set([
 ]);
 const WAN3_VIDEO_MODEL_IDS = new Set(['wan3.0-video', 'wan3.0-spicy-video']);
 const MINIMAX_H3_VIDEO_MODEL_IDS = new Set([
+  MINIMAX_H3_CONTROL_MODEL_ID,
   'minimax-h3-fl2va-fp8_t2v',
   'minimax-h3-fl2va-fp8_i2v',
   'minimax-h3-fl2va-fp8_flf2v',
@@ -129,6 +133,20 @@ export function isVideoUpscaleModel(modelId: string): boolean {
   return modelId === FLASHVSR_VIDEO_UPSCALE_MODEL_ID || isRelayVsrModel(modelId);
 }
 
+export function isSeedAudioModel(modelId: string): boolean {
+  return modelId === 'seed-audio-1-5' || modelId === 'seed-audio-1-5-uncensored';
+}
+
+/** Count billable characters in a literal Seed TTS 3.0 script, including tags and whitespace. */
+export function countSeedTtsCharacters(script: string): number {
+  const han = new RegExp('\\p{Script=Han}', 'u');
+  let count = 0;
+  for (const character of script) {
+    count += han.test(character) ? 2 : 1;
+  }
+  return count;
+}
+
 /**
  * Check if a model ID is for an audio workflow (e.g., ACE-Step).
  * Audio models produce MP3 output by default.
@@ -137,6 +155,8 @@ export function isAudioModel(modelId: string): boolean {
   return (
     modelId.startsWith('ace_step') ||
     modelId.startsWith('qwen3_tts_') ||
+    isSeedAudioModel(modelId) ||
+    modelId === 'seed-tts-3-0' ||
     modelId === 'minimax_music3'
   );
 }
@@ -308,7 +328,11 @@ export function isSegmentationModel(modelId: string): boolean {
  * generating from a prompt alone.
  */
 export function requiresStartingImage(modelId: string): boolean {
-  return isSegmentationModel(modelId) || isModelArtifactModel(modelId);
+  return (
+    modelId === KANDINSKY_IMAGESR2_MODEL_ID ||
+    isSegmentationModel(modelId) ||
+    isModelArtifactModel(modelId)
+  );
 }
 
 /**
@@ -374,7 +398,8 @@ export function isSeedance25Model(modelId: string): boolean {
   return (
     modelId === 'seedance-2-5' ||
     modelId === 'seedance-2-5-uncensored' ||
-    modelId === 'seedance-2-5-flash'
+    modelId === 'seedance-2-5-flash' ||
+    modelId === 'seedance-2-5-flash-uncensored'
   );
 }
 
@@ -683,7 +708,7 @@ export function getMinimaxH3FramesForAudioDuration(audioDurationSeconds: number)
  * - LTX 2.x specific: Frame count must follow the pattern: 1 + n*8
  *
  * ## MiniMax H3
- * - Fixed 24fps generation; the fps argument is ignored
+ * - The fps argument is ignored
  * - `duration * 24`, rounded, then snapped to the nearest `124 + n*17` value
  *   and clamped to 124-362 (124, 141, 158, ... 362)
  * - Note there is no `+1` here: 124 frames is exactly 5.167s, not 5.125s
@@ -696,7 +721,7 @@ export function getMinimaxH3FramesForAudioDuration(audioDurationSeconds: number)
  * @param modelId - The video model ID
  * @param duration - Duration in seconds
  * @param fps - Frames per second (ignored for WAN models which always use 16fps
- *   and for MiniMax H3 which always uses 24fps)
+ *   and for MiniMax H3)
  * @param minFrames - Optional lower bound on the returned frame count
  * @param maxFrames - Optional upper bound on the returned frame count (MiniMax H3
  *   keeps its bounds on the frame grid)
@@ -767,6 +792,7 @@ export function calculateVideoFrames(
  */
 export function getVideoWorkflowType(modelId: string): VideoWorkflowType {
   if (!modelId) return null;
+  if (isMinimaxH3ControlModel(modelId)) return 'v2v';
   if (isVideoSegmentationModel(modelId)) return 'v2v';
   if (isVideoUpscaleModel(modelId)) return 'upscale';
 
@@ -1189,6 +1215,15 @@ export function getVideoAssetRequirements(
 ): Record<VideoAssetKey, AssetRequirement> | null {
   const workflowType = getVideoWorkflowType(modelId);
   if (!workflowType) return null;
+  // MiniMax H3 Control: a prepared controlVideo can stand in for the source, and
+  // the server refuses a voice reference.
+  if (isMinimaxH3ControlModel(modelId)) {
+    return {
+      ...VIDEO_WORKFLOW_ASSETS.v2v,
+      referenceVideo: 'optional',
+      referenceAudioIdentity: 'forbidden'
+    };
+  }
   if (workflowType === 'r2v' && isMinimaxH3Model(modelId)) {
     return MINIMAX_H3_R2V_ASSETS;
   }
@@ -1203,8 +1238,9 @@ export function getVideoAssetRequirements(
 
 /**
  * Whether a `referenceMask` should be honored for the given video params.
- * Only LTX 2.5/2.3 v2v 'inpaint' control consumes a mask.
+ * LTX 2.5/2.3 v2v reads a mask only for 'inpaint' control; MiniMax H3 Control
+ * reads one with any control type.
  */
 export function usesReferenceMask(params: VideoProjectParams): boolean {
-  return params.controlNet?.name === 'inpaint';
+  return params.controlNet?.name === 'inpaint' || isMinimaxH3ControlModel(params.modelId);
 }

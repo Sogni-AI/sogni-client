@@ -13,7 +13,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_image",
       "sdkToolName": "generate_image",
-      "hostedSchemaSha256": "f0beb0b215436922725352bd56c6b50e22c989526cf8a31d44305cee25f87306",
+      "hostedSchemaSha256": "1f4d04243f12ce896c5351d72af2a309de15dc350714e954fdf9502a30e0c4ea",
       "hostedRequired": [
         "prompt"
       ],
@@ -29,6 +29,7 @@
         "seed",
         "guidance",
         "gptImageQuality",
+        "transparentBackground",
         "outputFormat",
         "aspectRatio",
         "gptImageBackground",
@@ -99,7 +100,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_video",
       "sdkToolName": "generate_video",
-      "hostedSchemaSha256": "aead8a7497cead404f64f9cebac09fb6abe31ea2e7bb730c6e60c62aa07195d6",
+      "hostedSchemaSha256": "b7f6d1befcc6d86c94c9776359858acd752f4cdbadc00f38bab5ce4b65a99b7f",
       "hostedRequired": [
         "prompt"
       ],
@@ -151,7 +152,7 @@
       "executionMode": "direct",
       "hostedToolName": "animate_photo",
       "sdkToolName": "animate_photo",
-      "hostedSchemaSha256": "d2d59f2e005e4e8c26ac84b3d6d98dcf309744b0dcb9dec512fb3ce954fc8434",
+      "hostedSchemaSha256": "a073c207e42089c761b8a4991a6e49766de6da89dd5382974cca00ed298c946f",
       "hostedRequired": [
         "prompt"
       ],
@@ -200,7 +201,7 @@
       "executionMode": "direct",
       "hostedToolName": "sound_to_video",
       "sdkToolName": "sound_to_video",
-      "hostedSchemaSha256": "7a50b95252fe87668ad187c0a864209fae94e76f06e96b6d007147c9a105a8af",
+      "hostedSchemaSha256": "180214a59f38257f017c440ddde185d627f8d176cfbdfc32c6fdfd9aaf913d3a",
       "hostedRequired": [
         "prompt"
       ],
@@ -246,7 +247,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "403569d335f302ec6848df2bb31f9be241eb7404ab1d0cfec8fab0a4de42d2a1",
+      "hostedSchemaSha256": "2c92a4b52f070b6c697fce20597178bba0fa02b56a874a280c06bce465b0d9da",
       "hostedRequired": [
         "prompt"
       ],

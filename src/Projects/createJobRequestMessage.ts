@@ -1,4 +1,9 @@
 import {
+  MING_LAYER_MODEL_ID,
+  validateMingLayerOptions,
+  validateMingLayerRecipe
+} from './utils/mingLayers.js';
+import {
   AudioProjectParams,
   ImageProjectParams,
   Sam3ImagePrompt,
@@ -15,9 +20,21 @@ import {
   VideoControlNetParams,
   VideoControlNetParamsRaw
 } from './types/ControlNetParams.js';
+import { isMinimaxH3ControlModel, validateMinimaxH3Control } from './minimaxH3Control.js';
 import {
   validateNumber,
   validateCustomImageSize,
+  isMossImageModel,
+  MOSS_IMAGE_STEPPE_2X_MODEL_ID,
+  validateMossImageSteppe2xSize,
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
+  validateKandinskyImageSr2Source,
+  type KandinskyImageSr2Variant,
+  MING_IMAGE_DESIGN_MODEL_ID,
+  MING_IMAGE_DESIGN_RECIPE,
+  validateMingImageOptions,
   validateGptImageOptions,
   resolveGptImageGifSize,
   validateSeedreamOptions,
@@ -78,6 +95,7 @@ import {
   isSegmentationModel,
   isPixal3dModel,
   isPixal3dMultiViewModel,
+  isSeedAudioModel,
   getPixal3dOrbitViewSlots,
   PIXAL3D_ORBIT_VIEW_SLOTS,
   PIXAL3D_IMAGE_TO_3D_MODEL_ID,
@@ -179,8 +197,11 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
   validateVideoReferenceArrays(params);
 
   if (isHappyhorseModel(params.modelId)) {
-    validateHappyhorseReferenceAssets(params);
-    return;
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyHorse has been retired. Select an available video model.'
+    });
   }
   if (isWan3Model(params.modelId)) {
     validateWan3ReferenceAssets(params);
@@ -204,8 +225,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message:
-        'External reference URLs are supported only by Seedance, HappyHorse, and Wan 3 models.'
+      message: 'External reference URLs are supported only by Seedance and Wan 3 models.'
     });
   }
 
@@ -299,7 +319,10 @@ export function validateSeedanceDraftFields(params: {
   }
   if (seedanceDraft !== true && seedanceDraftJobId === undefined) return;
   const draftModel = String(params.modelId ?? params.model ?? '');
-  if (!isSeedance25Model(draftModel) || draftModel === 'seedance-2-5-flash') {
+  if (
+    !isSeedance25Model(draftModel) ||
+    ['seedance-2-5-flash', 'seedance-2-5-flash-uncensored'].includes(draftModel)
+  ) {
     seedanceDraftError('Seedance draft mode is supported only by Seedance 2.5.');
   }
   if (seedanceDraft === true && seedanceDraftJobId !== undefined) {
@@ -346,7 +369,7 @@ function validateSeedanceDraftFinalize(params: VideoProjectParams): void {
 export function validateSeedanceFlashSize(modelId: string, width?: number, height?: number): void {
   // Seedance uses pixel-area bands across aspect ratios, including square and 21:9.
   if (
-    modelId === 'seedance-2-5-flash' &&
+    (modelId === 'seedance-2-5-flash' || modelId === 'seedance-2-5-flash-uncensored') &&
     width &&
     height &&
     width * height >= (1280 * 720 + 1920 * 1080) / 2
@@ -730,7 +753,15 @@ function validateMinimaxH3Params(params: VideoProjectParams): void {
   const isPrism = isMinimaxH3PrismModel(params.modelId);
   const isTurbo = isMinimaxH3TurboModel(params.modelId);
   const isBalanced = isMinimaxH3BalancedModel(params.modelId);
-  const expectedSteps = isFastH3Reference || isPrism ? 8 : isTurbo ? 4 : isBalanced ? 8 : 20;
+  const expectedSteps = isMinimaxH3ControlModel(params.modelId)
+    ? 40
+    : isFastH3Reference || isPrism
+      ? 8
+      : isTurbo
+        ? 4
+        : isBalanced
+          ? 8
+          : 20;
   if (params.steps !== undefined && params.steps !== expectedSteps) {
     const tier = isFastH3Reference
       ? ' FastH3 Reference'
@@ -855,6 +886,7 @@ const SEEDANCE_REFERENCE_LIMITS_BY_MODEL: Record<
   'seedance-2-0-fast': { images: 9, videos: 3, audios: 3, assets: 12 },
   'seedance-2-5': { images: 30, videos: 10, audios: 10, assets: 50 },
   'seedance-2-5-flash': { images: 10, videos: 5, audios: 5, assets: 20 },
+  'seedance-2-5-flash-uncensored': { images: 10, videos: 5, audios: 5, assets: 20 },
   // Seedance 2.5 Uncensored: the same model and limits as Seedance 2.5.
   'seedance-2-5-uncensored': { images: 30, videos: 10, audios: 10, assets: 50 }
 };
@@ -937,90 +969,16 @@ function validateSeedanceReferenceAssets(params: VideoProjectParams): void {
 }
 
 /**
- * HappyHorse 1.1 reference validation. HappyHorse is image-only and does not
- * reuse Seedance's reference-video / reference-audio handling:
- * - t2v: no reference images
- * - i2v: exactly one first-frame reference image
- * - r2v: between 1 and 9 reference images
- *
- * Reference images may be supplied as a single local `referenceImage` and/or
- * as `referenceImageUrls` HTTPS references. Reference video, reference audio,
- * audio identity, and a separate end-frame image are all unsupported.
- */
-function validateHappyhorseReferenceAssets(params: VideoProjectParams): void {
-  validateReferenceUrlArray(params.referenceImageUrls, 'referenceImageUrls');
-  validateReferenceUrlArray(params.referenceVideoUrls, 'referenceVideoUrls');
-  validateReferenceUrlArray(params.referenceAudioUrls, 'referenceAudioUrls');
-
-  if (params.referenceVideo || asReferenceUrlArray(params.referenceVideoUrls).length > 0) {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'HappyHorse models do not support reference video assets.'
-    });
-  }
-  if (
-    params.referenceAudio ||
-    params.referenceAudioIdentity ||
-    asReferenceUrlArray(params.referenceAudioUrls).length > 0
-  ) {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'HappyHorse models do not support reference audio assets.'
-    });
-  }
-  if (params.referenceImageEnd) {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'HappyHorse models do not support a separate end-frame image (referenceImageEnd).'
-    });
-  }
-
-  const workflowType = getVideoWorkflowType(params.modelId);
-  const imageCount =
-    (params.referenceImage ? 1 : 0) + asReferenceUrlArray(params.referenceImageUrls).length;
-
-  if (workflowType === 'i2v') {
-    if (imageCount !== 1) {
-      throw new ApiError(400, {
-        status: 'error',
-        errorCode: 0,
-        message: 'HappyHorse i2v requires exactly one first-frame reference image.'
-      });
-    }
-    return;
-  }
-  if (workflowType === 'r2v') {
-    if (imageCount < 1 || imageCount > 9) {
-      throw new ApiError(400, {
-        status: 'error',
-        errorCode: 0,
-        message: 'HappyHorse r2v requires between 1 and 9 reference images.'
-      });
-    }
-    return;
-  }
-  if (imageCount > 0) {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'HappyHorse t2v does not support reference images.'
-    });
-  }
-}
-
-/**
  * Wan 3 uses one model ID for every supported video operation. Frame anchors
  * (`referenceImage` / `referenceImageEnd`) and loose multimodal references are
  * two mutually-exclusive request shapes in the upstream API.
  */
 function validateWan3ReferenceAssets(params: VideoProjectParams): void {
   const isEnhanced = isWan3EnhancedModel(params.modelId);
-  validateReferenceUrlArray(params.referenceImageUrls, 'referenceImageUrls');
-  validateReferenceUrlArray(params.referenceVideoUrls, 'referenceVideoUrls');
-  validateReferenceUrlArray(params.referenceAudioUrls, 'referenceAudioUrls');
+  for (const field of ['referenceImageUrls', 'referenceVideoUrls', 'referenceAudioUrls'] as const) {
+    const urls = params[field];
+    validateReferenceUrlArray(urls, field);
+  }
 
   for (const [field, value] of [
     ['referenceFileUrl', params.referenceFileUrl],
@@ -1065,20 +1023,6 @@ function validateWan3ReferenceAssets(params: VideoProjectParams): void {
       status: 'error',
       errorCode: 0,
       message: 'Wan 3 promptExtend must be a boolean.'
-    });
-  }
-  if (params.watermark !== undefined && typeof params.watermark !== 'boolean') {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'Wan 3 watermark must be a boolean.'
-    });
-  }
-  if (isEnhanced && params.watermark !== undefined) {
-    throw new ApiError(400, {
-      status: 'error',
-      errorCode: 0,
-      message: 'Wan 3.0 Enhanced does not expose a watermark option.'
     });
   }
   // smartDuration is retired. It let Wan 3 choose 2-30s AFTER admission, so the
@@ -1324,7 +1268,16 @@ function getControlNet(params: ControlNetParams): ControlNetParamsRaw[] {
   return [cn];
 }
 
-function getVideoControlNet(params: VideoControlNetParams): VideoControlNetParamsRaw[] {
+/**
+ * LTX 2.5/2.3 sends the name and a 0-1 strength. MiniMax H3 Control also takes a 0-1
+ * strength (the model author's documented range; higher values break the video), plus
+ * preprocess and the guidance window, which only it reads, so they are sent only for
+ * that model.
+ */
+function getVideoControlNet(
+  params: VideoControlNetParams,
+  isMinimaxH3Control: boolean
+): VideoControlNetParamsRaw[] {
   const cn: VideoControlNetParamsRaw = {
     name: params.name
   };
@@ -1334,6 +1287,17 @@ function getVideoControlNet(params: VideoControlNetParams): VideoControlNetParam
       max: 1,
       propertyName: 'strength'
     });
+  }
+  if (isMinimaxH3Control) {
+    if (params.preprocess !== undefined) cn.preprocess = params.preprocess;
+    if (params.guidanceStart !== undefined) cn.controlGuidanceStart = params.guidanceStart;
+    if (params.guidanceEnd !== undefined) cn.controlGuidanceEnd = params.guidanceEnd;
+    if (params.preserveUnmasked !== undefined) {
+      if (typeof params.preserveUnmasked !== 'boolean') {
+        throw new Error('controlNet.preserveUnmasked must be a boolean');
+      }
+      if (params.preserveUnmasked) cn.preserveUnmasked = true;
+    }
   }
   return [cn];
 }
@@ -1493,10 +1457,7 @@ function applyImageParams(
   params: ImageProjectParams,
   options: ImageModelOptions
 ) {
-  if (
-    ['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId) &&
-    (params.startingImage || params.contextImages?.length)
-  ) {
+  if (isMossImageModel(params.modelId) && (params.startingImage || params.contextImages?.length)) {
     throw new Error(
       'MOSS-Image SFT generates from text and does not accept guide or reference images.'
     );
@@ -1509,9 +1470,7 @@ function applyImageParams(
   for (const name of ['mossRopeScaleX', 'mossRopeScaleY'] as const) {
     const value = params[name];
     if (value === undefined) continue;
-    if (
-      !['moss_image_sft_int8_convrot', 'moss_image_sft_dmd8_int8_convrot'].includes(params.modelId)
-    ) {
+    if (!isMossImageModel(params.modelId) || params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID) {
       throw new Error(`${name} is only supported by MOSS-Image`);
     }
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
@@ -1526,8 +1485,47 @@ function applyImageParams(
   // sogni-socket normalizes values for both ComfyUI and Forge workers.
   if (isComfyModel(params.modelId)) {
     // ComfyUI models use comfySampler/comfyScheduler fields
-    keyFrame.comfySampler = validateSampler(params.sampler, options);
-    keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    if (params.modelId === MING_LAYER_MODEL_ID) {
+      validateMingLayerRecipe(params);
+      const source = params.startingImage;
+      if (
+        !(
+          source === true ||
+          (source instanceof Blob && source.size > 0) ||
+          (source instanceof Uint8Array && source.byteLength > 0)
+        ) ||
+        params.contextImages?.length ||
+        params.controlNet ||
+        params.gptImageMask ||
+        params.gptImageMaskUrl
+      ) {
+        throw new Error('Ming Image 0.2 Design-Layer requires exactly one starting image');
+      }
+      if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
+        throw new Error('Ming Image 0.2 Design-Layer does not support negative prompts or LoRAs');
+      }
+      keyFrame.steps = 12;
+      keyFrame.guidanceScale = 2;
+      keyFrame.comfySampler = 'euler';
+      keyFrame.comfyScheduler = 'simple';
+      keyFrame.seed = params.seed ?? 42;
+      if (params.transparentBackground === true)
+        throw new Error('Transparent background is only available for Ming Image 0.2 Design');
+      keyFrame.hasStartingImage = true;
+      delete keyFrame.negativePrompt;
+      delete keyFrame.strength;
+      keyFrame.strengthIsEnabled = false;
+    } else if (params.modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+      validateMingImageOptions(params);
+      keyFrame.steps = MING_IMAGE_DESIGN_RECIPE.steps;
+      keyFrame.guidanceScale = MING_IMAGE_DESIGN_RECIPE.guidance;
+      keyFrame.comfySampler = MING_IMAGE_DESIGN_RECIPE.sampler;
+      keyFrame.comfyScheduler = MING_IMAGE_DESIGN_RECIPE.scheduler;
+      delete keyFrame.negativePrompt;
+    } else {
+      keyFrame.comfySampler = validateSampler(params.sampler, options);
+      keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
+    }
     keyFrame.vae = validateVae(params.vae, options);
   } else {
     // Legacy Forge models use scheduler/timeStepSpacing fields
@@ -1535,7 +1533,7 @@ function applyImageParams(
     keyFrame.timeStepSpacing = validateScheduler(params.scheduler, options);
   }
 
-  if (params.startingImage) {
+  if (params.startingImage && params.modelId !== MING_LAYER_MODEL_ID) {
     keyFrame.hasStartingImage = true;
     keyFrame.strengthIsEnabled = true;
     keyFrame.strength =
@@ -1612,11 +1610,35 @@ function applyImageParams(
   // default: a worker resolves only the variants its own manifest declares, so
   // an unset field lets each worker run its own shipped default, while naming
   // one pins the graph for callers that need the other path.
-  if (params.templateVariant !== undefined) {
+  if (params.modelId === KANDINSKY_IMAGESR2_MODEL_ID) {
+    // Kandinsky ImageSR 2.0: x2 unless x1 or x4 is named (this id only).
+    if (!params.startingImage) {
+      throw new Error(`${KANDINSKY_IMAGESR2_MODEL_ID} requires startingImage`);
+    }
+    const variant = params.templateVariant ?? KANDINSKY_IMAGESR2_DEFAULT_VARIANT;
+    if (
+      typeof variant !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(KANDINSKY_IMAGESR2_VARIANTS, variant)
+    ) {
+      throw new Error(
+        `templateVariant must be one of: ${Object.keys(KANDINSKY_IMAGESR2_VARIANTS).join(', ')}`
+      );
+    }
+    keyFrame.templateVariant = variant;
+    // Size is checked only when the caller states the source size; the server
+    // requires it either way and refuses a missing size itself.
+    if (params.width !== undefined && params.height !== undefined) {
+      validateKandinskyImageSr2Source(
+        variant as KandinskyImageSr2Variant,
+        params.width,
+        params.height
+      );
+    }
+  } else if (params.templateVariant !== undefined) {
     if (params.modelId !== PIXAL3D_WORKFLOW_ID) {
       throw new Error(`templateVariant is only supported by ${PIXAL3D_WORKFLOW_ID}`);
     }
-    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant)) {
+    if (!PIXAL3D_TEMPLATE_VARIANTS.includes(params.templateVariant as Pixal3dTemplateVariant)) {
       throw new Error(`templateVariant must be one of: ${PIXAL3D_TEMPLATE_VARIANTS.join(', ')}`);
     }
     keyFrame.templateVariant = params.templateVariant;
@@ -1667,6 +1689,9 @@ function applyImageParams(
       modelId: params.modelId,
       propertyName: 'Height'
     });
+  }
+  if (params.modelId === MOSS_IMAGE_STEPPE_2X_MODEL_ID && keyFrame.width !== undefined) {
+    validateMossImageSteppe2xSize(keyFrame.width, keyFrame.height);
   }
   validateGptImageOptions(params);
   for (const field of [
@@ -1923,6 +1948,7 @@ function applyVideoParams(
     if (params.numberOfMedia !== 1) throw new Error('Upscale one source video per project.');
   }
   rejectRetiredOutputScale(params);
+  validateMinimaxH3Control(params);
   validateMinimaxH3Params(params);
   const keyFrame: Record<string, any> = { ...inputKeyframe };
   if (params.referenceVideoCompression !== undefined) {
@@ -1982,6 +2008,10 @@ function applyVideoParams(
   if (params.referenceMask && usesReferenceMask(params)) {
     keyFrame.hasReferenceMask = true;
   }
+  if (isMinimaxH3ControlModel(params.modelId)) {
+    if (params.referenceMaskVideo) keyFrame.hasReferenceVideo2 = true;
+    if (params.controlVideo) keyFrame.hasReferenceVideo3 = true;
+  }
   const referenceVideoUrls = asReferenceUrlArray(params.referenceVideoUrls);
   if (referenceVideoUrls.length) {
     keyFrame.referenceVideoURLs = referenceVideoUrls;
@@ -2011,10 +2041,22 @@ function applyVideoParams(
   if (params.referenceLinkUrl !== undefined) {
     keyFrame.referenceLinkURL = params.referenceLinkUrl;
   }
+  if (params.referenceFidelity === true && isWan3Model(params.modelId)) {
+    keyFrame.referenceFidelity = true;
+    if (params.referenceFidelitySource)
+      keyFrame.referenceFidelitySource = params.referenceFidelitySource;
+    if (
+      [params.referenceImageUrls, params.referenceVideoUrls, params.referenceAudioUrls].some(
+        (urls) => urls && Array.from(urls).some((url) => !url)
+      )
+    ) {
+      keyFrame.referenceFidelityInputIssue = 'missing';
+    }
+  }
   if (params.promptExtend !== undefined) {
     keyFrame.promptExtend = params.promptExtend;
   }
-  if (params.watermark !== undefined) {
+  if (params.watermark !== undefined && !isWan3Model(params.modelId)) {
     keyFrame.watermark = params.watermark;
   }
   if (params.ratio !== undefined) {
@@ -2133,9 +2175,13 @@ function applyVideoParams(
     keyFrame.lastFrameStrength = params.lastFrameStrength;
   }
 
-  // Control parameters for LTX 2.5/2.3 v2v workflows
+  // Control parameters for LTX 2.5/2.3 v2v and MiniMax H3 Control. Without a
+  // controlNet, the server runs MiniMax H3 Control with depth.
   if (params.controlNet) {
-    keyFrame.currentControlNetsJob = getVideoControlNet(params.controlNet);
+    keyFrame.currentControlNetsJob = getVideoControlNet(
+      params.controlNet,
+      isMinimaxH3ControlModel(params.modelId)
+    );
   }
 
   // Detailer LoRA strength for LTX 2.5/2.3 v2v IC-Control workflows
@@ -2187,6 +2233,29 @@ function applyAudioParams(
 ) {
   const keyFrame: Record<string, any> = { ...inputKeyframe };
 
+  if (isSeedAudioModel(params.modelId)) {
+    for (const field of [
+      'seedAudioOperation',
+      'seedAudioDubbing',
+      'seedAudioInclude',
+      'seedAudioQuoteId',
+      'seedAudioSampleRate',
+      'seedAudioSpeechRate',
+      'seedAudioPitchRate',
+      'seedAudioLoudnessRate'
+    ] as const) {
+      if (params[field] !== undefined) keyFrame[field] = params[field];
+    }
+    for (const field of [
+      'referenceAudioUrls',
+      'referenceVideoUrls',
+      'referenceImageUrls'
+    ] as const) {
+      validateReferenceUrlArray(params[field], field);
+      if (params[field]?.length) keyFrame[field] = params[field];
+    }
+  }
+
   if (params.duration !== undefined) {
     keyFrame.duration = params.duration;
   }
@@ -2220,6 +2289,15 @@ function applyAudioParams(
   // Speech controls. sogni-socket rejects each of these for the audio models
   // that have no node for it, so they are passed through rather than filtered
   // by model id here - one less place for a new speech model to be forgotten.
+  if (params.speechDelivery !== undefined) {
+    keyFrame.speechDelivery = { ...params.speechDelivery };
+  }
+  if (params.speechCaptions !== undefined) {
+    keyFrame.speechCaptions = params.speechCaptions;
+  }
+  if (params.speechOptions !== undefined) {
+    keyFrame.speechOptions = { ...params.speechOptions };
+  }
   if (params.speaker !== undefined) {
     keyFrame.speaker = params.speaker;
   }
@@ -2246,6 +2324,13 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   ) {
     throw new Error('sam3VideoPrompt requires the SAM 3 video selection model.');
   }
+  const mingLayers =
+    params.modelId === MING_LAYER_MODEL_ID ? (params as ImageProjectParams).mingLayers : undefined;
+  validateMingLayerOptions(
+    params.modelId,
+    mingLayers,
+    options.type === 'image' ? options.mingLayerCounts : undefined
+  );
   const template = getTemplate();
   const worldGenerationReceipt = normalizeWorldGenerationReceipt(params.worldGenerationReceipt);
   const negativePrompt =
@@ -2332,7 +2417,9 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     // No utility workflow has intermediate images to preview: segmentation
     // returns one mask and Pixal3D a 3D reconstruction.
     previews:
-      isSegmentationModel(params.modelId) || isPixal3dModel(params.modelId)
+      isSegmentationModel(params.modelId) ||
+      isPixal3dModel(params.modelId) ||
+      params.modelId === MING_LAYER_MODEL_ID
         ? 0
         : isImageParams(params)
           ? params.numberOfPreviews || 0
@@ -2353,8 +2440,14 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     ...workloadAttributionToWireFields(params.attribution)
   };
 
+  if (mingLayers !== undefined) jobRequest.mingLayers = mingLayers;
   if (params.network) {
     jobRequest.network = params.network;
+  }
+  if (isVideoParams(params) && isSeedanceModel(params.modelId)) jobRequest.supportsSeedanceImageConsent = true;
+  if (params.retainFailureMessage === true) jobRequest.retainFailureMessage = true;
+  if (isImageParams(params) && params.transparentBackground === true) {
+    jobRequest.transparentBackground = true;
   }
   if (params.priorityMode !== undefined) {
     if (typeof params.priorityMode !== 'boolean')

@@ -4,7 +4,7 @@
 // Seedream 5.0 Pro Uncensored's contract plus its own options. It must be
 // recognised as Seedream everywhere (references, no sampling fields, chosen only
 // by name), and every 5.0 Pro selector must keep naming 5.0 Pro. Only 5.5 takes
-// sizes up to 4,624,220 pixels, `seedreamBackground`, `seedreamLayerMaxImages`
+// sizes up to 8,294,400 pixels, `seedreamBackground`, `seedreamLayerMaxImages`
 // and `seedreamLayerTextRecognition`; layer decomposition works on both.
 
 const assert = require('node:assert/strict');
@@ -36,7 +36,7 @@ assert.equal(PREFERRED_MODEL_IDS.image.seedream55Uncensored, SEEDREAM_55);
 assert.equal(PREFERRED_MODEL_IDS.image.seedream5ProUncensored, SEEDREAM_PRO);
 assert.equal(isSeedreamModel(SEEDREAM_55), true);
 assert.equal(isSeedreamModel(SEEDREAM_PRO), true);
-for (const other of ['seedream-5-5', 'seedream-5-5-uncensored-v2', 'seedream', undefined]) {
+for (const other of ['seedream-5-5-uncensored-v2', 'seedream', undefined]) {
   assert.equal(isSeedreamModel(other), false, `${other} is not a Seedream model`);
 }
 assert.equal(isGptImageModel(SEEDREAM_55), false);
@@ -111,7 +111,7 @@ assert.throws(
   /accepts up to 10 non-empty reference images/
 );
 
-// Sizes: 921,600 to 4,624,220 pixels at 1:16 to 16:1, so edges run 240-8595 px.
+// Sizes: 921,600 to 8,294,400 pixels at 1:16 to 16:1, so edges run 240-11520 px.
 // Every native 1K, 1.5K and 2K size passes.
 for (const [width, height] of [
   [1024, 1024],
@@ -138,34 +138,38 @@ for (const [width, height] of [
   [2496, 1664],
   [1664, 2496],
   [3136, 1344],
-  // The boundaries: exactly 4,624,220 pixels, and the extreme edges.
+  // The former 2K boundary and the extreme edges at 4K.
   [2830, 1634],
   [1634, 2830],
   [3840, 240],
   [8595, 538],
-  [538, 8595]
+  [538, 8595],
+  [11520, 720],
+  [720, 11520]
 ]) {
   const keyFrame = keyFrameOf({ sizePreset: 'custom', width, height });
   assert.equal(keyFrame.width, width, `${width}x${height}`);
   assert.equal(keyFrame.height, height, `${width}x${height}`);
 }
-assert.equal(validateCustomImageSize(8595, { modelId: SEEDREAM_55 }), 8595);
+assert.equal(validateCustomImageSize(11520, { modelId: SEEDREAM_55 }), 11520);
 assert.equal(validateCustomImageSize(240, { modelId: SEEDREAM_55 }), 240);
-assert.throws(() => validateCustomImageSize(8596, { modelId: SEEDREAM_55 }), /less or equal 8595/);
+assert.throws(
+  () => validateCustomImageSize(11521, { modelId: SEEDREAM_55 }),
+  /less or equal 11520/
+);
 assert.throws(() => validateCustomImageSize(239, { modelId: SEEDREAM_55 }), /greater or equal 240/);
 for (const [width, height] of [
   [1024, 768], // 786,432 pixels
-  [2830, 1635], // 4,626,850 pixels, just above the ceiling
-  [2151, 2150], // 4,624,650 pixels
+  [2880, 2881], // just above the 4K ceiling
   [4096, 240] // wider than 16:1
 ]) {
   assert.throws(
     () => request({ sizePreset: 'custom', width, height }),
-    /seedream-5-5-uncensored renders 921,600 to 4,624,220 pixels at an aspect ratio from 1:16 to 16:1/,
+    /seedream-5-5-uncensored renders 921,600 to 8,294,400 pixels at an aspect ratio from 1:16 to 16:1/,
     `${width}x${height}`
   );
 }
-// The same 4,624,220-pixel request stays refused on 5.0 Pro.
+// The 5.5 model's former 2K boundary still exceeds the 5.0 Pro limit.
 assert.throws(
   () => request({ sizePreset: 'custom', width: 2830, height: 1634 }, SEEDREAM_PRO),
   /renders 921,600 to 4,194,304 pixels/

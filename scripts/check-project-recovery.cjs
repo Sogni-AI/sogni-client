@@ -215,7 +215,7 @@ function stopTimers(api) {
 async function main() {
   // A slow reference upload must not consume the server-admission grace.
   {
-    const { api, client, synced } = makeHarness();
+    const { api, client, socket, synced } = makeHarness();
     api._recoveryTuning.recentlyCreatedGraceMs = 5000;
     api.getModelOptions = async () => ({
       type: 'image',
@@ -235,8 +235,10 @@ async function main() {
         modelId: 'flux1-schnell-fp8',
         numberOfMedia: 1,
         positivePrompt: 'a lighthouse at dusk',
-        steps: 4
+        steps: 4,
+        retainFailureMessage: true
       });
+      assert.equal(socket.sent[0].data.retainFailureMessage, true);
       const snapshot = { activeProjects: [], unclaimedCompletedProjects: [] };
       await api._reconcile(snapshot, 'manual', Date.now());
       assert.deepEqual(synced[0].lost, [], 'a just-submitted request retains its admission grace');
@@ -607,6 +609,85 @@ async function main() {
       await sleep(80);
       return { api, projects, synced, v2Calls, apiEvents, socket, client };
     };
+    const message = 'Disabling the Sensitive Content Filter requires a subscription, Premium Spark, or SOGNI';
+    const early = makeHarness();
+    early.api.getModelOptions = async () => ({
+      type: 'image', sampler: { allowed: [], default: null }, scheduler: { allowed: [], default: null }
+    });
+    early.client.resolveWorkloadAttribution = () => undefined;
+    early.socket.send = async (_type, data) => {
+      assert.equal(data.retainFailureMessage, true);
+      early.socket.emit('jobError', { jobID: data.jobID, error: '4081', error_message: message });
+    };
+    const beforeAck = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds',
+      steps: 4, retainFailureMessage: true
+    });
+    assert.equal(beforeAck.status, 'failed');
+    assert.deepEqual(beforeAck.error, { code: 4081, message });
+    assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 1);
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', { jobID: data.jobID, error: '4004', error_message: 'Model unavailable' });
+    };
+    const unavailable = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds',
+      steps: 4, retainFailureMessage: true
+    });
+    assert.equal(unavailable.status, 'failed');
+    assert.deepEqual(unavailable.error, { code: 4004, message: 'Model unavailable' });
+    assert.equal(early.apiEvents.filter(e => e.type === 'error').length, 2);
+    const consentRequired = { key: 'seedance-2-5-uncensored', version: 2, modelId: 'seedance-2-5-flash' };
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', {
+        jobID: data.jobID, error: '4103', error_message: 'Review the likeness agreement.', consentRequired
+      });
+    };
+    const consentRefused = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds', steps: 4
+    });
+    assert.equal(consentRefused.status, 'failed');
+    assert.deepEqual(consentRefused.error, { code: 4103, message: 'Review the likeness agreement.', consentRequired });
+    early.socket.send = async (_type, data) => {
+      early.socket.emit('jobError', {
+        jobID: data.jobID, error: '4007', error_message: 'Could not verify consent.', consentVerificationUnavailable: true
+      });
+    };
+    const verificationFailedProject = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds', steps: 4
+    });
+    assert.equal(verificationFailedProject.status, 'failed');
+    assert.deepEqual(verificationFailedProject.error, { code: 4007, message: 'Could not verify consent.' });
+    // A restart refusal before create() tracks the project means it was never
+    // admitted: keep it pending and let recovery send it once more.
+    let restartSends = 0;
+    early.socket.send = async (_type, data) => {
+      restartSends += 1;
+      if (restartSends === 1) {
+        early.socket.emit('jobError', { jobID: data.jobID, error: '1001', error_message: 'Server restarting' });
+      }
+    };
+    const restarted = await early.api.create({
+      type: 'image', modelId: 'flux1-schnell-fp8', numberOfMedia: 1, positivePrompt: 'Clouds',
+      steps: 4, retainFailureMessage: true
+    });
+    assert.equal(restarted.status, 'pending');
+    assert.equal(restarted.error, undefined);
+    assert.equal(await early.api._resendUndelivered(restarted.id), true);
+    assert.equal(restartSends, 2);
+    assert.equal(await early.api._resendUndelivered(restarted.id), false);
+    assert.equal(restartSends, 2);
+    stopTimers(early.api);
+    const refused = await liveLookup({ gated: {
+      status: 'failed', finished: true, statusOnly: true,
+      reason: '4081', failure: { message }, workerJobs: [], completedWorkerJobs: []
+    } });
+    assert.equal(refused.projects.gated.error.code, 4081);
+    assert.equal(refused.projects.gated.error.message, message);
+    assert.equal(refused.apiEvents.find(e => e.kind === 'project' && e.type === 'error').error.message, message);
+    const restored = await createTracked(refused.api);
+    await restored._syncToServer({ status: 'errored', reason: '4081', failure: { message }, completedWorkerJobs: [] });
+    assert.deepEqual(restored.error, { code: 4081, message });
+    stopTimers(refused.api);
     const notFound = Object.assign(new Error('Not Found'), { status: 404 });
     const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 });
     const jobs = { workerJobs: [], completedWorkerJobs: [] };
@@ -850,7 +931,7 @@ async function main() {
       completedWorkerJobs: []
     });
     await assert.rejects(api.get('A/B'), (error) => error.status === 404);
-    assert.deepEqual(seen, ['/v2/projects/A%2FB', '/v1/projects/A/B'], 'get() keeps its v1 path');
+    assert.deepEqual(seen, ['/v2/projects/A%2FB', '/v1/projects/A%2FB'], 'get() keeps its v1 path');
     stopTimers(api);
   }
 
@@ -1028,7 +1109,6 @@ async function main() {
       'no error surfaced'
     );
     // A second refusal is not retried again: it surfaces.
-    api._unadmittedRequests.delete(project.id);
     socket.emit('jobError', {
       jobID: project.id,
       isFromWorker: false,
@@ -1093,6 +1173,7 @@ async function main() {
       positivePrompt: 'a lighthouse at dusk',
       steps: 4
     });
+    assert.equal(Object.hasOwn(socket.sent[0].data, 'retainFailureMessage'), false);
     assert.equal(project.id, socket.sent[0].data.jobID, 'keep the submitted ID');
     assert.equal(api.trackedProjects[0], project, 'caller and recovery share the instance');
     assert.equal(project.status, 'pending', 'a lost ACK alone is not a failure');
@@ -1204,7 +1285,7 @@ async function main() {
   //     it is unknown everywhere after the reconnect. It is sent again, once,
   //     instead of failing as lost; a second disappearance does fail. With no
   //     drop in between, absence still means lost and nothing is resent.
-  for (const scenario of ['admitted-after-resend', 'lost-again', 'no-drop']) {
+  for (const scenario of ['admitted-after-resend', 'lost-again', 'restart-after-resend', 'no-drop']) {
     const snapshot = { activeProjects: [], unclaimedCompletedProjects: [] };
     const { api, socket, client, synced, apiEvents } = makeHarness({ syncSnapshot: snapshot });
     api.getModelOptions = async () => ({
@@ -1239,6 +1320,15 @@ async function main() {
     assert.equal(socket.sent.length, 2, 'the dropped request is sent once more');
     assert.deepEqual(socket.sent[1], socket.sent[0], 'unchanged, same project ID');
     assert.equal(synced[0].lost.length, 0, 'the reconnect sync does not declare it lost');
+    if (scenario === 'restart-after-resend') {
+      socket.emit('jobError', { jobID: project.id, error: '1001', error_message: 'Server restarting' });
+      client.emit('connected', { network: 'fast' });
+      await sleep(30);
+      assert.equal(project.status, 'failed', 'the retry already used the one resubmission');
+      assert.equal(socket.sent.length, 2, 'a restart refusal cannot cause a third write');
+      stopTimers(api);
+      continue;
+    }
     await sleep(400);
     if (scenario === 'admitted-after-resend') {
       assert.notEqual(project.status, 'failed', 'the resent project runs');

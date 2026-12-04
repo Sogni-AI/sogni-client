@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "5.87.0",
+  "version": "5.98.0",
   "engines": {
     "node": ">=22"
   },
@@ -18,7 +18,6 @@
     "ltx",
     "seedance",
     "seedream",
-    "happyhorse",
     "alibaba",
     "text-to-image",
     "text-to-video",
@@ -67,7 +66,11 @@
     "codegen": "node scripts/generate-hosted-tools-manifest.mjs && node scripts/generate-version.mjs",
     "prepublishOnly": "npm run build",
     "build": "npm run clean && npm run codegen && tsc --project tsconfig.json && tsc --project tsconfig.esm.json && node scripts/write-dist-esm-package-json.mjs",
+    "test:moss-steppe-2x": "npm run build && node scripts/check-moss-steppe-2x.cjs",
+    "test:kandinsky-imagesr2": "npm run build && node scripts/check-kandinsky-imagesr2.cjs",
     "test:chat-routing": "npm run build && node scripts/check-chat-model-routing.cjs",
+    "test:ming-image-layers": "npm run build && node scripts/check-ming-image-layers.cjs",
+    "test:ming-image-design": "npm run build && node scripts/check-ming-image-design.cjs && node scripts/check-ming-image-example.cjs",
     "test:attribution": "npm run build && node scripts/check-attribution-transport.cjs",
     "test:rest-only": "npm run build && node scripts/check-rest-only-config.cjs",
     "test:rest-redirects": "npm run build && node scripts/check-rest-redirects.cjs",
@@ -75,7 +78,8 @@
     "test:rest-retry-after": "npm run build && node scripts/check-rest-error-retry-after.cjs",
     "test:subscription-api": "npm run build && node scripts/check-subscription-api.cjs",
     "test:sso-api": "npm run build && node scripts/check-sso-api.cjs",
-    "test:model-options": "npm run build && node scripts/check-video-model-options.cjs",
+    "test:seed-tts": "npm run build && node scripts/check-seed-tts-transport.cjs",
+    "test:model-options": "npm run build && node scripts/check-video-model-options.cjs && node scripts/check-model-options-refresh.cjs",
     "test:video-estimates": "npm run build && node scripts/check-video-estimates.cjs",
     "test:seedance-task-type": "npm run build && node scripts/check-seedance-task-type.cjs && node scripts/check-seedance-r2v-example.cjs",
     "test:seedance-draft": "npm run build && node scripts/check-seedance-draft.cjs",
@@ -98,10 +102,12 @@
     "test:minimax-h3-audio-policy": "node scripts/check-minimax-h3-source-audio-policy.cjs",
     "test:minimax-h3-balanced": "npm run build && node scripts/check-minimax-h3-balanced.cjs",
     "test:minimax-h3-two-stage": "npm run build && node scripts/check-minimax-h3-two-stage.cjs",
+    "test:seed-audio": "npm run build && node scripts/check-seed-audio.cjs",
     "test:minimax-h3-audio": "npm run build && node scripts/check-minimax-h3-audio.cjs",
     "test:minimax-h3-keyframes": "npm run build && node scripts/check-minimax-h3-keyframes.cjs",
     "test:minimax-h3-prism": "npm run build && node scripts/check-minimax-h3-prism.cjs",
     "test:minimax-h3-extend": "npm run build && node scripts/check-minimax-h3-extend.cjs",
+    "test:minimax-h3-control": "npm run build && node scripts/check-minimax-h3-control.cjs",
     "test:lora-catalog": "npm run build && node scripts/check-lora-catalog.cjs",
     "test:personal-loras": "npm run build && node scripts/check-personal-loras.cjs",
     "test:reusable-uploads": "npm run build && node scripts/check-reusable-uploads.cjs",
@@ -115,6 +121,7 @@
     "test:account-login": "npm run build && node scripts/check-account-login.cjs",
     "test:project-timeouts": "npm run build && node scripts/check-project-timeouts.cjs",
     "test:project-recovery": "npm run build && node scripts/check-project-recovery.cjs",
+    "test:project-admission-recovery": "npm run build && node scripts/check-project-admission-recovery.cjs",
     "test:project-error-categories": "npm run build && node scripts/check-project-error-categories.cjs",
     "test:project-results": "npm run build && node scripts/check-project-results.cjs",
     "test:chat-transport-recovery": "npm run build && node scripts/check-chat-transport-recovery.cjs",
@@ -140,6 +147,7 @@
     "prepare": "npm run codegen && husky",
     "test:gpt-image-25": "npm run build && node scripts/check-gpt-image-25.cjs",
     "test:seedream-5-pro-uncensored": "npm run build && node scripts/check-seedream-5-pro-uncensored.cjs",
+    "test:seedream-standard": "npm run build && node scripts/check-seedream-standard.cjs",
     "test:seedream-5-5-uncensored": "npm run build && node scripts/check-seedream-5-5-uncensored.cjs",
     "test:job-reassignment": "npm run build && node scripts/check-job-reassignment.cjs",
     "test:result-download-endpoint": "npm run build && node scripts/check-result-download-endpoint.cjs",
@@ -148,7 +156,8 @@
     "test:world-builds": "npm run build && node scripts/check-world-builds.cjs",
     "test:gpt-image-26": "npm run build && node scripts/check-gpt-image-26.cjs",
     "test:two-factor": "npm run build && node scripts/check-two-factor.cjs",
-    "test:changelog": "npm run build && node scripts/check-changelog-api.cjs"
+    "test:changelog": "npm run build && node scripts/check-changelog-api.cjs",
+    "test:hosted-fidelity": "npm run build && node scripts/check-hosted-reference-fidelity.cjs"
   },
   "repository": {
     "type": "git",
@@ -162,7 +171,7 @@
   "homepage": "https://github.com/Sogni-AI/sogni-client#readme",
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
-    "@sogni-ai/sogni-protocol": "1.0.0-alpha.65",
+    "@sogni-ai/sogni-protocol": "1.0.0-alpha.69",
     "@types/js-cookie": "^3.0.6",
     "@types/lodash": "^4.17.23",
     "@types/ws": "^8.5.13",
@@ -191,6 +200,10 @@
     "glob@>=9": {
       ".": "14.0.2",
       "minimatch": "11.0.1"
+    },
+    "ethers": {
+      "ws@8.21.0": "8.23.0"
     }
-  }
+  },
+  "sogniSocketClientVersion": "5.96.0"
 }

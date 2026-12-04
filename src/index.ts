@@ -1,4 +1,5 @@
 export { default as TwoFactorRequiredError } from './Account/TwoFactorRequiredError.js';
+export type { EmailedSignInCode } from './Account/TwoFactorRequiredError.js';
 // Account API
 import AccountApi from './Account/index.js';
 import CurrentAccount from './Account/CurrentAccount.js';
@@ -40,6 +41,7 @@ import {
   SAM3_IMAGE_SEGMENT_MODEL_ID,
   SAM3_VIDEO_SEGMENT_MODEL_ID,
   calculateVideoFrames,
+  countSeedTtsCharacters,
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
@@ -56,6 +58,8 @@ import {
   requiresStartingImage
 } from './Projects/utils/index.js';
 import {
+  SEEDREAM_5_PRO_MODEL_ID,
+  SEEDREAM_5_5_MODEL_ID,
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID,
   isSeedreamModel
@@ -66,11 +70,18 @@ import Project, { ProjectStatus } from './Projects/Project.js';
 import {
   AudioOutputFormat,
   AudioProjectParams,
+  SeedAudioArtifact,
+  SeedAudioDubbing,
+  SeedAudioInclude,
   AvailableModel,
   BillingMode,
   ImageProjectParams,
   ImageOutputFormat,
   ImageLayer,
+  MingLayerOptions,
+  MingLayerPart,
+  MingLayerPlanRequest,
+  MingLayerSet,
   ImageLayerBoundingBox,
   ImageLayerTextLine,
   ImageLayerTextRecognition,
@@ -81,6 +92,7 @@ import {
   Pixal3dGenerationOptions,
   Pixal3dMultiViewImages,
   Pixal3dTemplateVariant,
+  KandinskyImageSr2Variant,
   Sam3ImagePrompt,
   Sam3VideoPrompt,
   Sam3VideoSelection,
@@ -342,6 +354,9 @@ export type {
   AudioFormat,
   AudioOutputFormat,
   AudioProjectParams,
+  SeedAudioArtifact,
+  SeedAudioDubbing,
+  SeedAudioInclude,
   AvailableModel,
   BillingMode,
   ChatCompletionChunk,
@@ -397,6 +412,10 @@ export type {
   ImageProjectParams,
   ImageOutputFormat,
   ImageLayer,
+  MingLayerOptions,
+  MingLayerPart,
+  MingLayerPlanRequest,
+  MingLayerSet,
   ImageLayerBoundingBox,
   ImageLayerTextLine,
   ImageLayerTextRecognition,
@@ -409,6 +428,7 @@ export type {
   Pixal3dGenerationOptions,
   Pixal3dMultiViewImages,
   Pixal3dTemplateVariant,
+  KandinskyImageSr2Variant,
   Sam3ImagePrompt,
   Sam3VideoPrompt,
   Sam3VideoSelection,
@@ -566,6 +586,12 @@ export type { MediaEncryptionApiEvents } from './MediaEncryption/index.js';
 export type { DecryptedMediaReader } from './lib/mediaEncryption/remote.js';
 export type { MediaEncryptionHeader } from './lib/mediaEncryption/index.js';
 
+export { MOSS_IMAGE_STEPPE_2X_MODEL_ID } from './lib/validation.js';
+export {
+  KANDINSKY_IMAGESR2_MODEL_ID,
+  KANDINSKY_IMAGESR2_VARIANTS,
+  KANDINSKY_IMAGESR2_MAX_TILES
+} from './lib/validation.js';
 export {
   BIREFNET_BACKGROUND_REMOVAL_MODEL_ID,
   FLASHVSR_VIDEO_UPSCALE_MODEL_ID,
@@ -580,9 +606,12 @@ export {
   SAM3_VIDEO_SEGMENT_MODEL_ID,
   RELAYVSR_X2_VIDEO_UPSCALE_MODEL_ID,
   RELAYVSR_X4_VIDEO_UPSCALE_MODEL_ID,
+  SEEDREAM_5_PRO_MODEL_ID,
+  SEEDREAM_5_5_MODEL_ID,
   SEEDREAM_5_PRO_UNCENSORED_MODEL_ID,
   SEEDREAM_5_5_UNCENSORED_MODEL_ID,
   calculateVideoFrames,
+  countSeedTtsCharacters,
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
@@ -642,6 +671,8 @@ export interface SogniClientConfig {
    * The socket server uses this as the default source for project and chat requests from this client.
    */
   appSource?: string;
+  /** Retain the host's previously deployed Socket handshake during a coordinated upgrade. */
+  socketClientVersion?: string;
   /**
    * Optional immutable connection and per-workload attribution defaults.
    *
@@ -749,6 +780,15 @@ export interface SogniClientConfig {
    * @default true
    */
   declareMediaCapability?: boolean;
+  /**
+   * Automatically save and reuse project input uploads through the account's
+   * saved-uploads library when available. Set to `false` to skip `/v1/assets/*`
+   * and upload each project's inputs directly via one-off presigned URLs
+   * (recommended for multi-user server workers that do not need a shared
+   * upload library). Explicit calls to {@link ProjectsApi.assets} still work.
+   * @default true
+   */
+  savedUploads?: boolean;
 }
 
 /** Configuration for a client that uses only REST APIs and never opens an artist WebSocket. */
@@ -870,6 +910,7 @@ export class SogniClient {
     for (let attempt = 0; attempt < 2; attempt++) {
       const assertSession = captureRequestSession(auth);
       try {
+        const read = this.account._beginAccountRead();
         const res = await this.apiClient.rest.get<ApiResponse<MeData>>('/v1/account/me');
         assertSession();
         auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
@@ -877,14 +918,7 @@ export class SogniClient {
         const assertAuthenticatedSession = captureRequestSession(auth);
         await authentication;
         assertAuthenticatedSession();
-        this.currentAccount._update({
-          username: res.data.username,
-          email: res.data.currentEmail,
-          walletAddress: res.data.walletAddress,
-          // Session auth grade + available sign-in methods (see AccountApi.me).
-          auth: res.data.auth ?? 'password',
-          authMethods: res.data.authMethods
-        });
+        this.account._applyAccountRead(read, res.data);
         return true;
       } catch (e) {
         // A peer can establish the first cookie session while this tab's /me
@@ -951,6 +985,7 @@ export class SogniClient {
       socketUrl: socketEndpoint,
       appId: appId || 'rest-only',
       appSource: config.appSource,
+      socketClientVersion: config.socketClientVersion,
       attribution: config.attribution,
       socketEventSubscriptions: config.socketEventSubscriptions,
       networkType: network,
@@ -966,7 +1001,12 @@ export class SogniClient {
       version: '1',
       chainId: isTestnet ? '84532' : '8453'
     });
-    const sogniClient = new SogniClient({ client, eip712, testnet: isTestnet });
+    const sogniClient = new SogniClient({
+      client,
+      eip712,
+      testnet: isTestnet,
+      savedUploads: config.savedUploads
+    });
 
     // Auto-authenticate with API key if provided
     if (config.apiKey) {
@@ -1014,3 +1054,5 @@ export {
   resolveGptImageGifSize
 } from './lib/gptImageGif.js';
 export type { TwoFactorProof, TwoFactorStatus } from './Account/index.js';
+
+export type { LiveSpeechAudio, PrivateSpeechVoice, SeedVoicePage, SpeechDictionary } from './Projects/SeedSpeech.js';

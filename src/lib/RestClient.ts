@@ -79,10 +79,12 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
   private async request<T = JSONValue>(url: string, options: RestRequestInit = {}): Promise<T> {
     const assertSession = captureRequestSession(this.auth);
     const { timeoutMs = 30000, ...requestOptions } = options;
-    const init = await this.auth.authenticateRequest(requestOptions);
+    const request = this.auth.renderRequest?.(new URL(url).pathname, requestOptions) ?? requestOptions;
+    const init = await this.auth.authenticateRequest(request);
     assertSession();
     if (this._mediaCapabilityDeclared?.()) {
-      init.headers = { ...init.headers, [MEDIA_CAPABILITY_HEADER]: MEDIA_CAPABILITY };
+      if (init.headers instanceof Headers) init.headers.set(MEDIA_CAPABILITY_HEADER, MEDIA_CAPABILITY);
+      else init.headers = { ...init.headers, [MEDIA_CAPABILITY_HEADER]: MEDIA_CAPABILITY };
     }
 
     // Add a timeout to detect hanging requests
@@ -145,6 +147,7 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
               message: nonJsonErrorMessage(response, rawText),
               errorCode: response.status
             };
+      this.auth.handleRenderReset?.(payload.errorCode);
       throw new ApiError(response.status, payload, response.headers.get('retry-after'));
     }
 
@@ -165,7 +168,35 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
     return parsedBody as JSONValue;
   }
 
+  private readonly startingRenderClicks = new Set<Promise<string>>();
+
+  /** @internal Start one first-party video action on its captured enrollment. */
+  beginRenderClick(generation: string, stage?: "render" | "draft", scope?: { projects: number[]; source?: string; check?: string }): Promise<string> {
+    return this.trackRenderStart({ generation, ...(stage && { stage, scope }) });
+  }
+
+  /** @internal Exchange the draft of an approved Chat action for its purchase receipt. */
+  approveRenderDraft(draft: string, projects: number[]): Promise<string> {
+    return this.trackRenderStart({ approvedDraft: draft, approvedProjects: projects });
+  }
+
+  private trackRenderStart(body: Record<string, unknown>): Promise<string> {
+    const pending = this.post<{ data: { renderSession: string } }>("/v1/render-fidelity/click", body).then(response => {
+      if (!response.data?.renderSession) throw new Error("Reload the studio and retry your render.");
+      return response.data.renderSession;
+    });
+    this.startingRenderClicks.add(pending);
+    const done = () => this.startingRenderClicks.delete(pending);
+    void pending.then(done, done);
+    return pending;
+  }
+
   get<T = JSONValue>(path: string, query: Record<string, any> = {}): Promise<T> {
+    if (path === '/v1/account/me' && this.startingRenderClicks.size) {
+      // An existing refresh must reach the server after clicks already started in this document.
+      return Promise.all(Array.from(this.startingRenderClicks, click => click.catch(() => undefined)))
+        .then(() => this.request<T>(this.formatUrl(path, query)));
+    }
     return this.request<T>(this.formatUrl(path, query));
   }
 

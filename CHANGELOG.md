@@ -1,3 +1,182 @@
+# [5.98.0](https://github.com/Sogni-AI/sogni-client/compare/v5.97.1...v5.98.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **chat:** sync hosted tool alias parity snapshot for protocol alpha.69 ([6ae4462](https://github.com/Sogni-AI/sogni-client/commit/6ae446201b8247526ed8f8b41f7f79cdf8b2f09f))
+* **deps:** bump @sogni-ai/sogni-protocol to 1.0.0-alpha.69 and scrub vendor text ([f9b2dd1](https://github.com/Sogni-AI/sogni-client/commit/f9b2dd1d6f5e3fbc943e5428504b5bdc9a23044f))
+* **projects:** advertise reliable Seedance image consent errors ([d84efa1](https://github.com/Sogni-AI/sogni-client/commit/d84efa1f4bbcb239fa2189ddcef80ff0abca0669))
+* **projects:** retain consent refusals before project registration ([2d60285](https://github.com/Sogni-AI/sogni-client/commit/2d602859d6ffcf93ae0f004aa7515b2b9caa393d))
+
+
+### Features
+
+* **audio:** choose an edition for seed audio dubbing ([75fa7df](https://github.com/Sogni-AI/sogni-client/commit/75fa7df29963868cb109923428e705e7e579356e))
+* **audio:** quote dubbing and reopen scene artifacts ([889ad13](https://github.com/Sogni-AI/sogni-client/commit/889ad13e182ec7500713f1f1b0ad8e2ff0a8a049))
+* **audio:** quote the maximum cost of a scene or track split ([233321a](https://github.com/Sogni-AI/sogni-client/commit/233321a2104230ec42def8ed27fa299fcd93e192))
+* expose Seed speech recording and script options ([45d0065](https://github.com/Sogni-AI/sogni-client/commit/45d0065cf55231b102c76933d09edb20c59bb5c3))
+* **projects:** quote Seed TTS by script length ([a5738b4](https://github.com/Sogni-AI/sogni-client/commit/a5738b40121fde9cfaec9f05c75a0a3a6a827a8d))
+* request and retrieve captions on Seed speech jobs ([b107e27](https://github.com/Sogni-AI/sogni-client/commit/b107e27b34551d6a85e4fa9b840b3f41e93a94c2))
+* **speech:** expose private voices and incremental audio ([0a615c5](https://github.com/Sogni-AI/sogni-client/commit/0a615c5e16b2ad4cf6c8b5324bd875c0209e5931))
+* **speech:** support Seed TTS delivery controls ([46ae27d](https://github.com/Sogni-AI/sogni-client/commit/46ae27d62670139c43c0d30446ffd06757074ce8))
+
+## [5.97.1](https://github.com/Sogni-AI/sogni-client/compare/v5.97.0...v5.97.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **uploads:** keep duplicate saved uploads from wedging both upload lanes ([2cbaff6](https://github.com/Sogni-AI/sogni-client/commit/2cbaff6f7e273d96f49e7bde2ef3c5dd0dc18ea1))
+
+# [5.97.0](https://github.com/Sogni-AI/sogni-client/compare/v5.96.1...v5.97.0) (2026-12-04)
+
+
+### Features
+
+* **projects:** allow opting out of automatic saved uploads ([6730e0d](https://github.com/Sogni-AI/sogni-client/commit/6730e0d466897ed15ef3504756255bfb93f61005))
+
+## [5.96.1](https://github.com/Sogni-AI/sogni-client/compare/v5.96.0...v5.96.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **render:** preserve the latest public Socket handshake ([e2759dd](https://github.com/Sogni-AI/sogni-client/commit/e2759dd61b7ef9c176a759ab7f29ac4972b2c213))
+* **render:** retain approval on enrolled video requests ([11ef53b](https://github.com/Sogni-AI/sogni-client/commit/11ef53b72b4e066140ce9a5db9175eeaa8817bf6))
+
+# [5.96.0](https://github.com/Sogni-AI/sogni-client/compare/v5.95.1...v5.96.0) (2026-12-03)
+
+
+### Features
+
+* **projects:** add an opt-in refresh for cached model options ([05541ab](https://github.com/Sogni-AI/sogni-client/commit/05541abe9f165f2ac83f398e1fca76320faf12b9))
+
+## [5.95.1](https://github.com/Sogni-AI/sogni-client/compare/v5.95.0...v5.95.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **projects:** keep layer descriptions out of estimate URLs ([7176213](https://github.com/Sogni-AI/sogni-client/commit/7176213d86834eeeea585f3801c19dcfc560f19b))
+* **projects:** validate encoded layer names before quoting ([40f79ef](https://github.com/Sogni-AI/sogni-client/commit/40f79ef3f20f02fc549b0dc85ad2b6d5f7ef394d))
+
+# [5.95.0](https://github.com/Sogni-AI/sogni-client/compare/v5.94.0...v5.95.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** pin protocol alpha.68 for Ming image layer decomposition ([231731b](https://github.com/Sogni-AI/sogni-client/commit/231731b333ddf72ab9efbe818be9e9837e5fbed4))
+* **projects:** read qualified layer counts from the model tier ([1ed77f1](https://github.com/Sogni-AI/sogni-client/commit/1ed77f104ba485f298cc943362b6f97495464180))
+
+
+### Features
+
+* **projects:** expose available Ming layer controls ([ef7a8a5](https://github.com/Sogni-AI/sogni-client/commit/ef7a8a5ce5f8e245f06ebb3243dc99f766880a49))
+* **projects:** support image layer decomposition ([60dafd2](https://github.com/Sogni-AI/sogni-client/commit/60dafd2c4d11679082e148d137d2952de19432ea))
+
+# [5.94.0](https://github.com/Sogni-AI/sogni-client/compare/v5.93.0...v5.94.0) (2026-12-02)
+
+
+### Features
+
+* **video:** support opt-in MiniMax H3 Control requests ([58e8d83](https://github.com/Sogni-AI/sogni-client/commit/58e8d83723ae10c2eadfe4522f532a1863e61fc9))
+
+# [5.93.0](https://github.com/Sogni-AI/sogni-client/compare/v5.92.0...v5.93.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **chat:** refuse direct Ming image inputs and off-grid canvases ([3b12462](https://github.com/Sogni-AI/sogni-client/commit/3b12462a07f7aa794a40b90a9926e3bc140b8b94))
+* **docs:** type-check the Kandinsky upscale example ([f88fa6e](https://github.com/Sogni-AI/sogni-client/commit/f88fa6e4524a27e218f54360fccd84c30e9d3924))
+* **examples:** quote the fixed Ming image recipe ([839831d](https://github.com/Sogni-AI/sogni-client/commit/839831df60391ad765698106511484c460c83f5f))
+* **ming:** match the socket's 512 to 1536 pixel side limits ([3745c56](https://github.com/Sogni-AI/sogni-client/commit/3745c560c32faec6dabe9106acb594cd2fb26130))
+* **projects:** enhance Kandinsky results at their delivered size ([2b71342](https://github.com/Sogni-AI/sogni-client/commit/2b71342ea2b2772abf69a81030ea9cb3abba5685))
+* **projects:** keep Ming and Steppe opt-in and send Ming's fixed recipe ([32fd54f](https://github.com/Sogni-AI/sogni-client/commit/32fd54f6a04264eaa52fe997840f139ba3b207cc))
+* **projects:** preserve Pixal3D estimate compatibility ([e0bbf59](https://github.com/Sogni-AI/sogni-client/commit/e0bbf594e205e79fc2c75b1a89c955a268ca8665))
+* **projects:** quote Ming at the recipe and canvas it submits ([4a0b13d](https://github.com/Sogni-AI/sogni-client/commit/4a0b13d49d726c245887337aa164091f6cdb4628))
+* **types:** accept inferred string variants in image estimates ([c1b8358](https://github.com/Sogni-AI/sogni-client/commit/c1b835878dce7140ed7c310cbc2f489a3d2705db))
+
+
+### Features
+
+* **image:** support Kandinsky INT8 image enhancement ([222fb63](https://github.com/Sogni-AI/sogni-client/commit/222fb633295c0921b63e4e9a47310565d40fd871))
+* **image:** support MOSS Steppe generation ([acd017a](https://github.com/Sogni-AI/sogni-client/commit/acd017a475c7134fc7837b7e3f3bd2154afd4913))
+* **projects:** support opt-in Ming design image requests ([c3429eb](https://github.com/Sogni-AI/sogni-client/commit/c3429eb1b38e46c0b38a4ba6cfb5d41ab0a058fa))
+
+# [5.92.0](https://github.com/Sogni-AI/sogni-client/compare/v5.91.2...v5.92.0) (2026-12-01)
+
+
+### Features
+
+* **account:** say where an emailed sign-in code went on TwoFactorRequiredError ([302bf97](https://github.com/Sogni-AI/sogni-client/commit/302bf97a609f804dcdbacd0a56a6965fe37d781c))
+
+## [5.91.2](https://github.com/Sogni-AI/sogni-client/compare/v5.91.1...v5.91.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **projects:** deliver admission retries across browser versions ([42edf3d](https://github.com/Sogni-AI/sogni-client/commit/42edf3da701941407cfb755f57579c22aca54317))
+* **projects:** preserve sessions during submission recovery ([645717b](https://github.com/Sogni-AI/sogni-client/commit/645717b11f14835c3ba5b4187a8fe5c3f81a3436))
+* **projects:** recover missing submissions across browser connections ([1a74235](https://github.com/Sogni-AI/sogni-client/commit/1a74235b73b209e8ec5e8a77ca59027b26e853b7))
+
+## [5.91.1](https://github.com/Sogni-AI/sogni-client/compare/v5.91.0...v5.91.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **projects:** resend a restart refusal that arrives during submission ([721436c](https://github.com/Sogni-AI/sogni-client/commit/721436ccae3e6ebcf06b49e81a9d2f0f97a3f1c2))
+* **socket:** keep submissions on a writable connection ([07f7803](https://github.com/Sogni-AI/sogni-client/commit/07f78031827067c82a0fd9c734fd15bacfc9abae))
+
+# [5.91.0](https://github.com/Sogni-AI/sogni-client/compare/v5.90.1...v5.91.0) (2026-11-28)
+
+
+### Features
+
+* **seedream:** add standard image models and 4K sizes ([4af9389](https://github.com/Sogni-AI/sogni-client/commit/4af9389a196fd5491dc8c9df1fe643b9d83e55e8))
+* **seedream:** route a bare seedream name to filtered 5.5 ([2bced1a](https://github.com/Sogni-AI/sogni-client/commit/2bced1ab1ac95e81d8938788226bb9bdd064c5b2))
+
+## [5.90.1](https://github.com/Sogni-AI/sogni-client/compare/v5.90.0...v5.90.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **client:** validate token amounts, encode project ids, and add user-asset media hosts ([375ce9d](https://github.com/Sogni-AI/sogni-client/commit/375ce9d3d1894c3c4cf66513f4a63d10d8e361a0))
+
+# [5.90.0](https://github.com/Sogni-AI/sogni-client/compare/v5.89.0...v5.90.0) (2026-11-25)
+
+
+### Bug Fixes
+
+* **browser:** apply peer account updates once ([cbc082f](https://github.com/Sogni-AI/sogni-client/commit/cbc082f23d879ed52fdc424f7bf0f46a0b85fb6d))
+* **deps:** pin protocol alpha.67 for Flash Uncensored and Wan ([a728bab](https://github.com/Sogni-AI/sogni-client/commit/a728babf9366a9afe3c00433a6a15ca8e973e013))
+* **projects:** deprecate the wan video watermark option ([245c8a5](https://github.com/Sogni-AI/sogni-client/commit/245c8a57be1d0abad5bfbf1ab0249708053d0084))
+
+
+### Features
+
+* **video:** add the optional seedance flash variant ([fa7a73b](https://github.com/Sogni-AI/sogni-client/commit/fa7a73b717bb1b57c4ea8b36bce3d18d9c6cfc7d))
+* **video:** add the optional seedance flash variant ([fc00d89](https://github.com/Sogni-AI/sogni-client/commit/fc00d89315693002fda428c8260b82e4c0fd05f3))
+* **video:** add the optional seedance flash variant ([d05f8c1](https://github.com/Sogni-AI/sogni-client/commit/d05f8c1d90148a42a8c15b5d76a0a988ca85264e))
+
+# [5.89.0](https://github.com/Sogni-AI/sogni-client/compare/v5.88.0...v5.89.0) (2026-11-25)
+
+
+### Bug Fixes
+
+* **deps:** pin protocol alpha.66 for the November 25 train ([c8fb7cd](https://github.com/Sogni-AI/sogni-client/commit/c8fb7cda870d872d52d98cc2b7c81b56ec8569da))
+* **projects:** recover opted-in subscription refusal messages ([8f447ac](https://github.com/Sogni-AI/sogni-client/commit/8f447ac29e99f454951804bbca3e68d6a7d947c8))
+* **sdk:** repair workflow cancellation and recover subscription refusals ([006e9a5](https://github.com/Sogni-AI/sogni-client/commit/006e9a599f43acde0fffcb919daa5fea329a4a45))
+* **workflows:** send the JSON header when canceling a workflow ([d4fbe40](https://github.com/Sogni-AI/sogni-client/commit/d4fbe40bf31b73ef2807d1146256c9eaeb76c1a9))
+
+
+### Features
+
+* **video:** retire HappyHorse project and tool routing ([d0bf6ff](https://github.com/Sogni-AI/sogni-client/commit/d0bf6ffced345182023e42285f3dff1368f368f5))
+
+# [5.88.0](https://github.com/Sogni-AI/sogni-client/compare/v5.87.0...v5.88.0) (2026-11-25)
+
+
+### Features
+
+* **account:** accept optional two-factor proof on withdraw ([#38](https://github.com/Sogni-AI/sogni-client/issues/38)) ([bae36f8](https://github.com/Sogni-AI/sogni-client/commit/bae36f84eca9e3325102f2bd57d9edb216fa7948))
+
 # [5.87.0](https://github.com/Sogni-AI/sogni-client/compare/v5.86.2...v5.87.0) (2026-11-24)
 
 

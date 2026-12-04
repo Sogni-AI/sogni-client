@@ -103,6 +103,7 @@ export interface ApiClientOptions {
   socketUrl: string;
   appId: string;
   appSource?: string;
+  socketClientVersion?: string;
   attribution?: SogniAttributionConfig;
   socketEventSubscriptions?: SocketEventSubscriptions;
   networkType: SupernetType;
@@ -140,6 +141,7 @@ class ApiClient extends TypedEventEmitter<ApiClientEvents> {
     socketUrl,
     appId,
     appSource,
+    socketClientVersion,
     attribution,
     socketEventSubscriptions,
     networkType,
@@ -180,7 +182,8 @@ class ApiClient extends TypedEventEmitter<ApiClientEvents> {
         logger,
         this.appSource,
         socketEventSubscriptions,
-        this.attribution.connection
+        this.attribution.connection,
+        socketClientVersion
       );
     } else {
       this._socket = new WebSocketClient(
@@ -191,7 +194,8 @@ class ApiClient extends TypedEventEmitter<ApiClientEvents> {
         logger,
         this.appSource,
         socketEventSubscriptions,
-        this.attribution.connection
+        this.attribution.connection,
+        socketClientVersion
       );
     }
     this._disableSocket = disableSocket;

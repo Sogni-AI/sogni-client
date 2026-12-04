@@ -27,7 +27,7 @@ Current public API anchors:
 - Socket-native LLM chat uses `sogni.chat.completions.create()`.
 - Durable creative workflows use `sogni.workflows`.
 - Project cost helpers are `sogni.projects.estimateCost()`, `estimateVideoCost()`, and `estimateAudioCost()`.
-- `sogni.projects.assets` manages private subscriber uploads (`upload`, `list`, `remove`, `bind`). Supported servers automatically reuse matching files passed to `projects.create()`; saved IDs do not replace file parameters.
+- `sogni.projects.assets` manages private subscriber uploads (`upload`, `list`, `remove`, `bind`). Supported servers automatically reuse matching files passed to `projects.create()`; saved IDs do not replace file parameters. Pass `savedUploads: false` to `createInstance()` or `projects.create()` to skip automatic saved uploads and use direct one-off presigned uploads instead.
 - `checkAuth()` is only for cookie-auth browser flows. API-key auth auto-authenticates during `createInstance()`, and token auth uses `login()` or `setTokens()`.
 - Optional media encryption: `createInstance({ mediaEncryption: 'auto' })` encrypts eligible new projects once encryption is available for the account (`sogni.mediaEncryption.available`). Unset, nothing changes. Read results through `job.getResultData()` or `sogni.mediaEncryption.fetchDecrypted()`, which return the media either way. `declareMediaCapability: false` keeps encrypting but has result links serve the media itself.
 - `ChatCompletionResult` is SDK-shaped (`content`, `role`, `finishReason`, `tool_calls`, `usage`, `cost`). Streaming chunks expose `chunk.content` and optional `chunk.tool_calls`.
@@ -73,7 +73,7 @@ Public chat and workflow media rules:
 
 ## Overview
 
-This is the **Sogni SDK for JavaScript/Node.js** - a TypeScript client library for the Sogni Supernet, a DePIN protocol for creative AI inference. The SDK supports image generation (Stable Diffusion, Flux, Z-Image / Z-Image Turbo, Krea 2 Turbo, Krea 2 Identity Edit, Chroma v.46 Flash / v.48 Detail / Chroma1-HD, Qwen image-edit models, GPT Image 2 and 2.5, Seedream 5.0 Pro Uncensored and Seedream 5.5 Uncensored, plus community fine-tunes such as Dark Beast Z-Image Turbo v9, Dark Beast KREA 2, Dark Beast Krea 2 Identity Edit, and One Obsession v22), video generation (WAN 2.2, Wan 3, LTX-2.3, Seedance 2.0 and 2.5, HappyHorse 1.1, MiniMax H3, and MiniMax H3 Turbo), promptless video upscaling (FlashVSR v1.1), audio generation (MiniMax Music 3 by default, ACE-Step 1.5), LLM chat with tool calling, hosted creative tools, durable creative workflows, replay records, and multimodal vision chat (Qwen3.6 35B VLM, default `qwen3.6-35b-a3b-gguf-iq4xs`). The model catalog is discovered dynamically at runtime (`sogni.projects.getAvailableModels()`); model ids listed here are illustrative.
+This is the **Sogni SDK for JavaScript/Node.js** - a TypeScript client library for the Sogni Supernet, a DePIN protocol for creative AI inference. The SDK supports image generation (Stable Diffusion, Flux, Z-Image / Z-Image Turbo, Krea 2 Turbo, Krea 2 Identity Edit, Chroma v.46 Flash / v.48 Detail / Chroma1-HD, Qwen image-edit models, GPT Image 2 and 2.5, Seedream 5.0 Pro and 5.5 (Standard and Uncensored), plus community fine-tunes such as Dark Beast Z-Image Turbo v9, Dark Beast KREA 2, Dark Beast Krea 2 Identity Edit, and One Obsession v22), video generation (WAN 2.2, Wan 3, LTX-2.3, Seedance 2.0 and 2.5, HappyHorse 1.1, MiniMax H3, and MiniMax H3 Turbo), promptless video upscaling (FlashVSR v1.1), audio generation (MiniMax Music 3 by default, ACE-Step 1.5), LLM chat with tool calling, hosted creative tools, durable creative workflows, replay records, and multimodal vision chat (Qwen3.6 35B VLM, default `qwen3.6-35b-a3b-gguf-iq4xs`). The model catalog is discovered dynamically at runtime (`sogni.projects.getAvailableModels()`); model ids listed here are illustrative.
 
 Choosing an image-edit model: pick by what the edit has to preserve, not by step count or quality tier. When a person or character must stay recognisable through the edit — style transfer, makeover, clothing or person swap, face swap, new pose or expression, character sheet — use Krea 2 Identity Edit (`krea2_identity_edit_v1_2`, or `dark_beast_krea2_identity_edit_v1_2` uncensored) with 1-2 context images. For general-purpose editing — photo transforms, in-image text, multi-person changes, combining up to 3 references — use a Qwen image-edit model. A higher-step general-purpose editor does not beat the identity model at a likeness task; it reinterprets the subject instead of preserving it. See `llms.txt` for parameters.
 
@@ -98,12 +98,6 @@ npm run prettier:fix
 # Check formatting
 npm run prettier
 
-# Validate generated hosted-tool validation file is in sync
-npm run check:hosted-tool-validation
-
-# Validate generated hosted-tool manifest is in sync
-npm run check:hosted-tools-manifest
-
 # Build and run chat model-routing checks
 npm run test:chat-routing
 
@@ -113,8 +107,7 @@ npm run docs
 
 Generated artifacts:
 
-- `src/Chat/sogniHostedTools.generated.json` is regenerated with `npm run sync:hosted-tools-manifest`.
-- `src/Chat/hostedToolValidation.generated.ts` is regenerated with `npm run sync:hosted-tool-validation`.
+- `src/Chat/_hostedToolsManifest.generated.ts` (gitignored) is written from `@sogni-ai/sogni-protocol` by `npm run codegen`, which `prepare`, `build` and `watch` run.
 - `docs/` is generated by TypeDoc via `npm run docs`.
 - `dist/` and `dist-esm/` are generated by `npm run build`.
 
@@ -240,6 +233,8 @@ The SDK supports two families of video models with **fundamentally different FPS
 
 ### Video Upscaling (FlashVSR)
 
+**Kandinsky ImageSR 2.0** (`KANDINSKY_IMAGESR2_MODEL_ID`, `kandinsky_imagesr2_int8_convrot`) is an opt-in 1x/2x/4x image upscaler: `startingImage` required, `width`/`height` are the SOURCE size (the SDK refuses past 9 tiles at x1, 25 at x2 or 121 at x4, at least 64 px each side, when both are given; timed up to 2048x2048 at x1, x2 and x4), `templateVariant` `x1` (original size), `x2` (default for this id only) or `x4`. Other models refuse `templateVariant` except Pixal3D.
+
 **FlashVSR v1.1** (`FLASHVSR_VIDEO_UPSCALE_MODEL_ID`, `flashvsr_v1.1_tiny_long_bf16`) is a standalone, promptless upscale job, not a generation model:
 - Exactly one `referenceVideo`, `numberOfMedia: 1`, empty prompt; the SDK fixes steps to 1 and seed to 0 and rejects generation controls.
 - Output short edge is `upscaleResolution` (1080 or 1440); the aspect ratio, every frame, the exact (possibly fractional) fps, and the original audio are preserved.
@@ -319,12 +314,20 @@ not. Judge by whether the client contract moved.
 
 ### Generate an Image
 
+Ming Image 0.2 Design uses `ming_image_02_design_int8_convrot` (selector
+`ming-image-design`). Use a text prompt, 12 steps and the 1 MP presets.
+For transparent PNG or WebP cutouts, set `transparentBackground: true` and send
+the artist's prompt verbatim. The server supplies the alpha prefix.
+
 MOSS-Image SFT uses `moss_image_sft_int8_convrot` (hosted `moss-image`),
 50 steps, guidance 3, Euler / `sgm_uniform`, 512–2048 px aligned to 16.
 It is text-to-image only; no guide or context images. Preserve JSON layout prompts.
 The fast preset is `moss_image_sft_dmd8_int8_convrot` (hosted `moss-image-8step`):
 exactly 8 steps and guidance 1, with the same sampler/scheduler and bounds.
 Both support compatible Personal LoRAs; the fast preset applies them after DMD.
+Opt-in `moss_image_sft_int8_convrot_steppe_2x` (`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) renders
+the SFT recipe at half size and upscales 2x with Steppe: `width`/`height` are the DELIVERED
+size, only 1024x1024 or 2048x2048 (the SDK refuses others), same LoRAs, no rope scales.
 
 ```javascript
 const project = await sogni.projects.create({
