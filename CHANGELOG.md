@@ -1,3 +1,25 @@
+# [5.98.0](https://github.com/Sogni-AI/sogni-client/compare/v5.97.1...v5.98.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **chat:** sync hosted tool alias parity snapshot for protocol alpha.69 ([6ae4462](https://github.com/Sogni-AI/sogni-client/commit/6ae446201b8247526ed8f8b41f7f79cdf8b2f09f))
+* **deps:** bump @sogni-ai/sogni-protocol to 1.0.0-alpha.69 and scrub vendor text ([f9b2dd1](https://github.com/Sogni-AI/sogni-client/commit/f9b2dd1d6f5e3fbc943e5428504b5bdc9a23044f))
+* **projects:** advertise reliable Seedance image consent errors ([d84efa1](https://github.com/Sogni-AI/sogni-client/commit/d84efa1f4bbcb239fa2189ddcef80ff0abca0669))
+* **projects:** retain consent refusals before project registration ([2d60285](https://github.com/Sogni-AI/sogni-client/commit/2d602859d6ffcf93ae0f004aa7515b2b9caa393d))
+
+
+### Features
+
+* **audio:** choose an edition for seed audio dubbing ([75fa7df](https://github.com/Sogni-AI/sogni-client/commit/75fa7df29963868cb109923428e705e7e579356e))
+* **audio:** quote dubbing and reopen scene artifacts ([889ad13](https://github.com/Sogni-AI/sogni-client/commit/889ad13e182ec7500713f1f1b0ad8e2ff0a8a049))
+* **audio:** quote the maximum cost of a scene or track split ([233321a](https://github.com/Sogni-AI/sogni-client/commit/233321a2104230ec42def8ed27fa299fcd93e192))
+* expose Seed speech recording and script options ([45d0065](https://github.com/Sogni-AI/sogni-client/commit/45d0065cf55231b102c76933d09edb20c59bb5c3))
+* **projects:** quote Seed TTS by script length ([a5738b4](https://github.com/Sogni-AI/sogni-client/commit/a5738b40121fde9cfaec9f05c75a0a3a6a827a8d))
+* request and retrieve captions on Seed speech jobs ([b107e27](https://github.com/Sogni-AI/sogni-client/commit/b107e27b34551d6a85e4fa9b840b3f41e93a94c2))
+* **speech:** expose private voices and incremental audio ([0a615c5](https://github.com/Sogni-AI/sogni-client/commit/0a615c5e16b2ad4cf6c8b5324bd875c0209e5931))
+* **speech:** support Seed TTS delivery controls ([46ae27d](https://github.com/Sogni-AI/sogni-client/commit/46ae27d62670139c43c0d30446ffd06757074ce8))
+
 ## [5.97.1](https://github.com/Sogni-AI/sogni-client/compare/v5.97.0...v5.97.1) (2026-12-04)
 
 
