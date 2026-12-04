@@ -927,7 +927,10 @@ class Job extends DataEntity<JobData, JobEventMap> {
       startingImage: imageData,
       startingImageStrength: 1 - getEnhacementStrength(strength),
       ...(size ? { sizePreset: 'custom', width: size.width, height: size.height } : {}),
-      ...(parentProjectParams.mediaEncryption ? { mediaEncryption: true } : {})
+      ...(parentProjectParams.mediaEncryption ? { mediaEncryption: true } : {}),
+      ...(parentProjectParams.savedUploads !== undefined
+        ? { savedUploads: parentProjectParams.savedUploads }
+        : {})
     });
     this._enhancementProject = project;
     this._enhancementProject.on('updated', this.handleEnhancementUpdate);

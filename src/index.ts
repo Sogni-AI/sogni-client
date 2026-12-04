@@ -758,6 +758,15 @@ export interface SogniClientConfig {
    * @default true
    */
   declareMediaCapability?: boolean;
+  /**
+   * Automatically save and reuse project input uploads through the account's
+   * saved-uploads library when available. Set to `false` to skip `/v1/assets/*`
+   * and upload each project's inputs directly via one-off presigned URLs
+   * (recommended for multi-user server workers that do not need a shared
+   * upload library). Explicit calls to {@link ProjectsApi.assets} still work.
+   * @default true
+   */
+  savedUploads?: boolean;
 }
 
 /** Configuration for a client that uses only REST APIs and never opens an artist WebSocket. */
@@ -970,7 +979,12 @@ export class SogniClient {
       version: '1',
       chainId: isTestnet ? '84532' : '8453'
     });
-    const sogniClient = new SogniClient({ client, eip712, testnet: isTestnet });
+    const sogniClient = new SogniClient({
+      client,
+      eip712,
+      testnet: isTestnet,
+      savedUploads: config.savedUploads
+    });
 
     // Auto-authenticate with API key if provided
     if (config.apiKey) {

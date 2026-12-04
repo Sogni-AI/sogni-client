@@ -1114,7 +1114,11 @@ An expired entry can be removed even after the subscription ends. Explicit
 when saved storage cannot be prepared. Transfer or verification failures stop
 project submission. Saved-upload IDs are not accepted in place of files in
 `projects.create()`; `assets.bind(id, { projectId, type, id? })` is available for
-clients that manage project IDs and input slots directly.
+clients that manage project IDs and input slots directly. Multi-user server
+workers that do not need a shared upload library can pass `savedUploads: false`
+to `SogniClient.createInstance()` (or per `projects.create()` call) to skip
+`/v1/assets/*` and upload directly via one-off presigned URLs; explicit
+`sogni.projects.assets` calls still work.
 
 Project history may include `byolUsed`, `personalLoras` public-source snapshots,
 and `reusedAssetCount`. Missing fields on older projects mean unknown, not zero.
