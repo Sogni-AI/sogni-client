@@ -2932,7 +2932,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       await this.uploadCNImage(project.id, data.controlNet.image);
     }
 
-    // Context images (GPT Image 2 supports up to 16; Seedream and FLUX 3 Image Klein up to 10; Qwen Image Edit supports up to 3; Krea 2 Identity Edit and legacy Flux Kontext support up to 2)
+    // Context images (GPT Image 2 supports up to 16; Seedream and FLUX 3 Image Klein up to 10; Qwen Image Edit supports up to 3; Krea 2 Identity Edit and legacy Flux Kontext support up to 2; Ming Image 0.2 Design supports up to 1)
     if (data.contextImages?.length) {
       const maxContextImages = getMaxContextImages(data.modelId);
       if (data.contextImages.length > maxContextImages) {
@@ -4019,6 +4019,12 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     // passed, and refuse a canvas creation would refuse before anything is requested.
     const isMing = model === MING_IMAGE_DESIGN_MODEL_ID;
     if (isMing) {
+      if (
+        contextImages !== undefined &&
+        (!Number.isInteger(contextImages) || contextImages < 0 || contextImages > 1)
+      ) {
+        throw new Error('Ming Image 0.2 Design accepts at most 1 non-empty context image.');
+      }
       validateMingImageSize({ width, height, sizePreset });
       stepCount = MING_IMAGE_DESIGN_RECIPE.steps;
     }

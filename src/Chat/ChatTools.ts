@@ -183,37 +183,71 @@ function applyHostedImageOptions(
 }
 
 /**
- * Ming Image 0.2 Design is text to image only and refuses canvases off its grid. This tool path
- * would otherwise drop image inputs and a lone or exact-pixel size and submit a different job,
- * so refuse them with the SDK's own errors. The argument names are the ones the hosted
- * generate_image validator in sogni-intelligence-client refuses for Ming. A zero index selects
- * the first result; an empty list supplies no images.
+ * Ming Image 0.2 Design accepts text-to-image on generate_image and opaque single-image edits
+ * on edit_image, and refuses canvases off its grid. Direct tool paths would otherwise drop
+ * unsupported fields or a lone/exact-pixel size and submit a different job, so refuse them
+ * with the SDK's own errors. A zero index selects the first result; an empty list supplies no
+ * images.
  */
-function validateMingImageToolInputs(args: Record<string, unknown>): void {
-  const imageInputs = [
-    args.sourceImageIndex,
-    args.sourceImageIndices,
-    args.sourceImageUrl,
-    args.source_image_url,
-    args.startingImage,
-    args.starting_image_strength,
-    args.referenceImageIndex,
-    args.referenceImageIndices,
-    args.referenceImage,
-    args.referenceImages,
-    args.referenceImageUrl,
-    args.referenceImageUrls,
-    args.reference_image_url,
-    args.reference_image_urls,
-    args.contextImages,
-    args.contextImageIndices,
-    args.contextImageUrls,
-    args.controlNet,
-    args.mask_image_url,
-    args.markup_image_url
-  ];
-  if (imageInputs.some((input) => (Array.isArray(input) ? input.length > 0 : input != null))) {
-    throw new Error('Ming Image 0.2 Design takes text only.');
+function validateMingImageToolInputs(
+  args: Record<string, unknown>,
+  mode: 'generate' | 'edit' = 'generate'
+): void {
+  const hasValue = (input: unknown) => (Array.isArray(input) ? input.length > 0 : input != null);
+  if (mode === 'generate') {
+    const imageInputs = [
+      args.sourceImageIndex,
+      args.sourceImageIndices,
+      args.sourceImageUrl,
+      args.source_image_url,
+      args.startingImage,
+      args.starting_image_strength,
+      args.referenceImageIndex,
+      args.referenceImageIndices,
+      args.referenceImage,
+      args.referenceImages,
+      args.referenceImageUrl,
+      args.referenceImageUrls,
+      args.reference_image_url,
+      args.reference_image_urls,
+      args.contextImages,
+      args.contextImageIndices,
+      args.contextImageUrls,
+      args.controlNet,
+      args.mask_image_url,
+      args.markup_image_url
+    ];
+    if (imageInputs.some(hasValue)) {
+      throw new Error(
+        'Ming Image 0.2 Design generate_image takes text only; use edit_image with 1 reference image to edit.'
+      );
+    }
+  } else {
+    if (args.transparentBackground === true || args.transparent_background === true) {
+      throw new Error(
+        'Ming Image 0.2 Design edits are opaque; transparent background is text to image only'
+      );
+    }
+    const unsupportedEditInputs = [
+      args.startingImage,
+      args.starting_image_strength,
+      args.controlNet,
+      args.mask_image_url,
+      args.markup_image_url
+    ];
+    if (unsupportedEditInputs.some(hasValue)) {
+      throw new Error(
+        'Ming Image 0.2 Design does not support startingImage, controlNet, masks, or markup.'
+      );
+    }
+    if (
+      isNonEmptyString(args.negative_prompt) ||
+      isNonEmptyString(args.negativePrompt) ||
+      (Array.isArray(args.loras) && args.loras.length > 0) ||
+      (Array.isArray(args.loraStrengths) && args.loraStrengths.length > 0)
+    ) {
+      throw new Error('Ming Image 0.2 Design does not support negative prompts or LoRAs.');
+    }
   }
   validateMingImageSize({ width: asFiniteNumber(args.width), height: asFiniteNumber(args.height) });
   // aspectRatio also accepts exact pixel dimensions. Validate these independently of width/height.
@@ -602,6 +636,11 @@ class ChatToolsApi {
       throw new Error(
         `${modelId} accepts at most ${maxContextImages} reference images; this request supplies ${inputUrls.length}`
       );
+    }
+    if (modelId === MING_IMAGE_DESIGN_MODEL_ID) {
+      validateMingImageToolInputs(args, 'edit');
+    } else if (args.transparentBackground === true || args.transparent_background === true) {
+      throw new Error('Transparent background is only available for Ming Image 0.2 Design');
     }
     const contextImages = await Promise.all(
       inputUrls.map(

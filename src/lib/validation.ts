@@ -307,8 +307,23 @@ export const MING_IMAGE_DESIGN_RECIPE = {
 } as const;
 
 export function validateMingImageOptions(params: ImageProjectParams): void {
-  if (params.startingImage || params.contextImages?.length || params.controlNet) {
-    throw new Error('Ming Image 0.2 Design takes text only.');
+  if (params.startingImage || params.controlNet) {
+    throw new Error(
+      'Ming Image 0.2 Design does not support startingImage or controlNet; pass up to 1 contextImage to edit.'
+    );
+  }
+  if (
+    params.contextImages !== undefined &&
+    (!Array.isArray(params.contextImages) ||
+      params.contextImages.length > 1 ||
+      params.contextImages.some((image) => !image))
+  ) {
+    throw new Error('Ming Image 0.2 Design accepts at most 1 non-empty context image.');
+  }
+  if (params.transparentBackground === true && (params.contextImages?.length ?? 0) > 0) {
+    throw new Error(
+      'Ming Image 0.2 Design edits are opaque; transparent background is text to image only'
+    );
   }
   if (params.negativePrompt || params.loras?.length || params.loraStrengths?.length) {
     throw new Error('Ming Image 0.2 Design does not support negative prompts or LoRAs.');
@@ -630,10 +645,12 @@ export function isComfyModel(modelId: string): boolean {
  * - Qwen Image Edit: 3 images
  * - Krea 2 Identity Edit: 2 images
  * - Legacy Flux Kontext matching: 2 images
+ * - Ming Image 0.2 Design: 1 image
  * - Default: 3 images
  */
 export function getMaxContextImages(modelId: string): number {
-  if (modelId === MING_IMAGE_DESIGN_MODEL_ID || modelId === MING_LAYER_MODEL_ID) return 0;
+  if (modelId === MING_IMAGE_DESIGN_MODEL_ID) return 1;
+  if (modelId === MING_LAYER_MODEL_ID) return 0;
   if (isMossImageModel(modelId)) return 0;
   if (isGptImageModel(modelId)) {
     return 16;

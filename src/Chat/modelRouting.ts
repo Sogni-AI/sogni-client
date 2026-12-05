@@ -360,6 +360,7 @@ const EDIT_IMAGE_MODEL_SELECTORS: Record<string, string> = {
   ),
   ...GPT_IMAGE_25_SELECTORS,
   ...SEEDREAM_SELECTORS,
+  'ming-image-design': MING_IMAGE_DESIGN_MODEL_ID,
   'qwen-lightning': 'qwen_image_edit_2511_fp8_lightning',
   qwen: 'qwen_image_edit_2511_fp8',
   ...FLUX3_IMAGE_KLEIN_SELECTORS,
@@ -681,6 +682,7 @@ export function isEditImageModel(modelId: string): boolean {
     modelId === PREFERRED_MODEL_IDS.image.gptImage2 ||
     modelId === PREFERRED_MODEL_IDS.image.gptImage25Sunburst ||
     modelId === PREFERRED_MODEL_IDS.image.gptImage25Flare ||
+    modelId === MING_IMAGE_DESIGN_MODEL_ID ||
     isSeedreamModel(modelId) ||
     isQwenImageEditModel(modelId) ||
     isKreaIdentityEditModel(modelId) ||
