@@ -1429,12 +1429,15 @@ uses `depth`.
 
 `controlNet.strength` runs from 0 to 1 (default 1). `controlNet.preserveUnmasked`
 is off unless you set it to `true`, and is refused with `referenceMaskVideo` or
-without a mask. `controlNet.guidanceStart` and `controlNet.guidanceEnd` set the
+without a mask. `controlNet.preserveAudio` is off unless you set it to `true`
+(needs `referenceVideo`): it anchors lip-sync and dialogue to the source clip's
+soundtrack from frame 0 and muxes the trimmed original audio into the output.
+`controlNet.guidanceStart` and `controlNet.guidanceEnd` set the
 part of sampling where the guide applies, as fractions from 0 to 1 (defaults 0
 and 1). The model does not take `referenceImageEnd`,
 extra references, uploaded audio, a voice reference or `keyframes`. Other models
-ignore `controlVideo`, `referenceMaskVideo`, `preprocess`, `guidanceStart` and
-`guidanceEnd`.
+ignore `controlVideo`, `referenceMaskVideo`, `preprocess`, `guidanceStart`,
+`guidanceEnd`, `preserveUnmasked` and `preserveAudio`.
 
 ```javascript
 const project = await sogni.projects.create({

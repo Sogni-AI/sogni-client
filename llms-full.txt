@@ -1290,11 +1290,15 @@ credits can't run it. Sizes are 480-1344 px per side on a 32 px grid, up to
   the output size.
 - `controlNet.strength` is 0-1 (default 1). `controlNet.preserveUnmasked` is off
   unless set to `true`, and is refused with `referenceMaskVideo` or without a
-  mask. `controlNet.guidanceStart` and `controlNet.guidanceEnd` are the fractions
-  of sampling where the guide applies, 0-1 (defaults 0 and 1).
+  mask. `controlNet.preserveAudio` is off unless set to `true` (needs
+  `referenceVideo`): anchors lip-sync to the source soundtrack and muxes the
+  trimmed original audio into the output. `controlNet.guidanceStart` and
+  `controlNet.guidanceEnd` are the fractions of sampling where the guide applies,
+  0-1 (defaults 0 and 1).
 - It does not take `referenceImageEnd`, extra references, uploaded audio, a
   voice reference or `keyframes`. Other models ignore `controlVideo`,
-  `referenceMaskVideo`, `preprocess`, `guidanceStart` and `guidanceEnd`.
+  `referenceMaskVideo`, `preprocess`, `guidanceStart`, `guidanceEnd`,
+  `preserveUnmasked` and `preserveAudio`.
 
 ```javascript
 const project = await sogni.projects.create({

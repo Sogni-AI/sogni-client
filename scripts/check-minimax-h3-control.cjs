@@ -81,6 +81,18 @@ assert.deepEqual(frame({ controlNet: { name: 'inpaint', preserveUnmasked: false 
 ]);
 assert.deepEqual(frame({ controlNet: { name: 'inpaint' }, referenceMask: image }).currentControlNetsJob, [{ name: 'inpaint' }]);
 assert.throws(() => frame({ controlNet: { name: 'inpaint', preserveUnmasked: 'yes' }, referenceMask: image }));
+// Keep the source video's original audio: sent only when true; absent or false sends nothing new.
+assert.deepEqual(frame({ controlNet: { name: 'depth', preserveAudio: true } }).currentControlNetsJob, [
+  { name: 'depth', preserveAudio: true }
+]);
+assert.deepEqual(frame({ controlNet: { name: 'depth', preserveAudio: false } }).currentControlNetsJob, [
+  { name: 'depth' }
+]);
+assert.throws(() => frame({ controlNet: { name: 'depth', preserveAudio: 'yes' } }));
+assert.throws(
+  () => frame({ referenceVideo: undefined, controlVideo: video, controlNet: { name: 'depth', preprocess: false, preserveAudio: true } }),
+  /preserveAudio needs the source referenceVideo/
+);
 // Six guide types at launch; a prepared controlVideo works with extraction off.
 assert.deepEqual(
   [...MINIMAX_H3_CONTROL_TYPES],

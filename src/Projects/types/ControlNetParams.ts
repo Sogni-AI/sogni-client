@@ -127,6 +127,7 @@ export interface VideoControlNetParamsRaw {
   controlGuidanceStart?: number;
   controlGuidanceEnd?: number;
   preserveUnmasked?: boolean;
+  preserveAudio?: boolean;
 }
 
 /**
@@ -178,4 +179,11 @@ export interface VideoControlNetParams {
    * or without a mask.
    */
   preserveUnmasked?: boolean;
+  /**
+   * MiniMax H3 Control only; other models ignore it. Opt-in: with `true` and a `referenceVideo`,
+   * anchors lip-sync and dialogue to the source clip's audio from frame 0 and muxes the trimmed
+   * original soundtrack into the output instead of generating new audio. Omitted or `false`,
+   * MiniMax H3 generates new audio as before. Refused without `referenceVideo`.
+   */
+  preserveAudio?: boolean;
 }

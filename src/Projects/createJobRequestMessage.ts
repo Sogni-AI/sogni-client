@@ -1389,6 +1389,12 @@ function getVideoControlNet(
       }
       if (params.preserveUnmasked) cn.preserveUnmasked = true;
     }
+    if (params.preserveAudio !== undefined) {
+      if (typeof params.preserveAudio !== 'boolean') {
+        throw new Error('controlNet.preserveAudio must be a boolean');
+      }
+      if (params.preserveAudio) cn.preserveAudio = true;
+    }
   }
   return [cn];
 }

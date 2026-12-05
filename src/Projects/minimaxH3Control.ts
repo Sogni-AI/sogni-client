@@ -69,6 +69,12 @@ export function validateMinimaxH3Control(params: VideoProjectParams): void {
         : 'controlNet.preserveUnmasked needs a still referenceMask.'
     );
   }
+  if (control?.preserveAudio !== undefined && typeof control.preserveAudio !== 'boolean') {
+    throw new Error('controlNet.preserveAudio must be a boolean.');
+  }
+  if (control?.preserveAudio === true && !params.referenceVideo) {
+    throw new Error('controlNet.preserveAudio needs the source referenceVideo.');
+  }
   for (const [key, value] of [
     ['guidanceStart', control?.guidanceStart],
     ['guidanceEnd', control?.guidanceEnd]

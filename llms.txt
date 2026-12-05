@@ -593,8 +593,8 @@ MiniMax H3 Control (`minimax-h3-ref2va-fp8_v2v_controlnet`) makes a new video th
 - `referenceMask` (image) or `referenceMaskVideo` (moving mask), not both. Paint white over what you want to replace. With `preserveUnmasked: true` (still masks only) everything outside the mask is kept exactly as it was in the source; without it the whole clip is redrawn with the same layout and motion, so faces and lettering outside the mask can change. A mask needs the source `referenceVideo` and works with every control type; `inpaint` requires one.
 - `referenceImage` (optional) guides how the subject looks; it does not set the first frame.
 - `videoStart` trims every input video from the same point; the worker resamples inputs to the output frame rate and scales and center-crops them to the output size.
-- `controlNet.strength` is 0-1 (default 1). `controlNet.preserveUnmasked` is off unless set to `true`, and is refused with `referenceMaskVideo` or without a mask. `controlNet.guidanceStart` / `controlNet.guidanceEnd` are the fractions of sampling where the guide applies, 0-1 (defaults 0 and 1).
-- It does not take `referenceImageEnd`, extra references, uploaded audio, a voice reference or `keyframes`. Other models ignore `controlVideo`, `referenceMaskVideo`, `preprocess`, `guidanceStart` and `guidanceEnd`.
+- `controlNet.strength` is 0-1 (default 1). `controlNet.preserveUnmasked` is off unless set to `true`, and is refused with `referenceMaskVideo` or without a mask. `controlNet.preserveAudio` is off unless set to `true` (needs `referenceVideo`): anchors lip-sync to the source soundtrack and muxes the trimmed original audio into the output. `controlNet.guidanceStart` / `controlNet.guidanceEnd` are the fractions of sampling where the guide applies, 0-1 (defaults 0 and 1).
+- It does not take `referenceImageEnd`, extra references, uploaded audio, a voice reference or `keyframes`. Other models ignore `controlVideo`, `referenceMaskVideo`, `preprocess`, `guidanceStart`, `guidanceEnd`, `preserveUnmasked` and `preserveAudio`.
 
 ```javascript
 const project = await sogni.projects.create({
