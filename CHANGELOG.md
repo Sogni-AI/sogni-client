@@ -1,3 +1,10 @@
+# [5.100.0](https://github.com/Sogni-AI/sogni-client/compare/v5.99.0...v5.100.0) (2026-12-05)
+
+
+### Features
+
+* **projects:** support Ming Image 0.2 Design opaque single-image edit mode ([7e2cc38](https://github.com/Sogni-AI/sogni-client/commit/7e2cc38df56765e8d796802fedf9c407ef661da3))
+
 # [5.99.0](https://github.com/Sogni-AI/sogni-client/compare/v5.98.0...v5.99.0) (2026-12-04)
 
 
