@@ -48,8 +48,9 @@ export interface SsoSignupParams {
    * username+password on the device, exactly as {@link AccountApi.create} does, and
    * the account is created as a username & password account with this provider's
    * sign-in enabled from the start — instead of a Google/Apple-only account with a
-   * custodial wallet. The first session is a password session. Ships dark on the
-   * server: rejected with errorCode 200 unless SSO_SIGNUP_PASSWORD_ENABLED is on there.
+   * custodial wallet. The first session is a password session. Where the API does
+   * not offer this, the request is rejected with errorCode 200
+   * (`SSO_ERROR_CODES.SSO_FEATURE_DISABLED`): sign up without `password` then.
    */
   password?: string;
   subscribe?: boolean;
@@ -97,7 +98,7 @@ export const SSO_ERROR_CODES = {
   SSO_LINK_EMAIL_MISMATCH: 188,
   /** Password login named a username owned by an SSO-native account — use `details.provider` sign-in. */
   SSO_LOGIN_REQUIRED: 189,
-  /** The server ships this feature dark: ssoSignup with `password` (400) or ssoLink (403) while its switch is off. */
+  /** The API does not offer this feature: ssoSignup with `password` (400) or ssoLink (403). Sign up without `password`; do not offer linking. */
   SSO_FEATURE_DISABLED: 200,
   /** Password signup used an email owned by an SSO account (`details.provider`). */
   EMAIL_REGISTERED_VIA_SSO: 190
