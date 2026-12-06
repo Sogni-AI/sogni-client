@@ -67,6 +67,7 @@ import {
   isMinimaxH3BalancedModel,
   isMinimaxH3FastH3ReferenceModel,
   isMinimaxH3PrismModel,
+  isMinimaxH3PrismExtendRequest,
   isMinimaxH3ReferenceModel,
   isMinimaxH3AudioGuideModel,
   isMinimaxH3KeyframeModel,
@@ -192,6 +193,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
   }
   validateSeedanceDraftFields(params);
   validateSeedanceDraftFinalize(params);
+  validateMinimaxH3ExtendOutput(params);
   validateVideoContextImages(params);
   validateVideoKeyframes(params);
   validateVideoReferenceArrays(params);
@@ -504,10 +506,33 @@ function describeKeyframeValue(value: unknown): string {
  * past it. Frame indices are checked in `applyMinimaxH3Keyframes`, once the
  * job's frame count is resolved.
  */
+function validateMinimaxH3ExtendOutput(params: VideoProjectParams): void {
+  if (params.extendOutput === undefined) return;
+  if (!params.referenceVideo || !isMinimaxH3ExtendModel(params.modelId)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'extendOutput applies only to a MiniMax H3 video extension: a referenceVideo on a model that extends (isMinimaxH3ExtendModel).'
+    });
+  }
+  if (params.extendOutput !== 'extended' && params.extendOutput !== 'continuation') {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        "extendOutput must be 'extended' (the source and the new footage as one video) or 'continuation' (the new footage alone)."
+    });
+  }
+}
+
 function validateVideoKeyframes(params: VideoProjectParams): void {
   const keyframes: unknown = params.keyframes;
   if (keyframes === undefined || keyframes === null) return;
   if (Array.isArray(keyframes) && keyframes.length === 0) return;
+  if (isMinimaxH3PrismExtendRequest(params)) {
+    keyframeError('MiniMax H3 Prism video extension does not support keyframes.');
+  }
   if (!isMinimaxH3KeyframeModel(params.modelId)) {
     keyframeError(
       `keyframes is supported only by the MiniMax H3 image-to-video, first/last-frame, Sound to Video and Reference to Video workflows (i2v, flf2v, ia2v, flfa2v, a2v and r2v model ids); ${params.modelId} does not accept keyframes.`
@@ -646,6 +671,72 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
         message: `MiniMax H3 r2v does not accept ${field}; pass files through the Sogni asset upload fields instead.`
       });
     }
+  }
+
+  if (isMinimaxH3PrismExtendRequest(params)) {
+    if (params.referenceImage) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message:
+          'MiniMax H3 Prism video extension does not support referenceImage; pass reference images via contextImages instead.'
+      });
+    }
+    if (params.referenceImageEnd) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'MiniMax H3 Prism video extension does not support referenceImageEnd.'
+      });
+    }
+    if (params.referenceVideos && params.referenceVideos.length > 0) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message:
+          'MiniMax H3 Prism video extension does not support numbered referenceVideos alongside the extension source video.'
+      });
+    }
+    if (params.referenceVideoDurations !== undefined) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'MiniMax H3 Prism video extension does not support referenceVideoDurations.'
+      });
+    }
+    const raw = params as unknown as Record<string, unknown>;
+    const hasKeyframeInput = (value: unknown) =>
+      Array.isArray(value)
+        ? value.length > 0
+        : value !== undefined && value !== null && value !== false;
+    if (
+      hasKeyframeInput(params.keyframes) ||
+      hasKeyframeInput(raw.keyframeImages) ||
+      hasKeyframeInput(raw.keyframeFrameIndices)
+    ) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'MiniMax H3 Prism video extension does not support keyframes.'
+      });
+    }
+    const images = params.contextImages?.length ?? 0;
+    const audios = getMinimaxH3ReferenceAudioSlots(params).length;
+    if (images > MINIMAX_H3_MAX_REFERENCE_IMAGES) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: `MiniMax H3 r2v supports at most ${MINIMAX_H3_MAX_REFERENCE_IMAGES} uploaded reference images (got ${images}).`
+      });
+    }
+    if (audios > MINIMAX_H3_MAX_REFERENCE_AUDIOS) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: `MiniMax H3 r2v supports at most ${MINIMAX_H3_MAX_REFERENCE_AUDIOS} uploaded reference audios (got ${audios}).`
+      });
+    }
+    return;
   }
 
   const references = countMinimaxH3References(params);
@@ -1951,6 +2042,7 @@ function applyVideoParams(
   validateMinimaxH3Control(params);
   validateMinimaxH3Params(params);
   const keyFrame: Record<string, any> = { ...inputKeyframe };
+  const isPrismExtend = isMinimaxH3PrismExtendRequest(params);
   if (params.referenceVideoCompression !== undefined) {
     if (!['none', 'vpack'].includes(params.referenceVideoCompression)) {
       throw new Error('referenceVideoCompression must be none or vpack.');
@@ -1959,6 +2051,7 @@ function applyVideoParams(
       if (
         !isMinimaxH3ReferenceModel(params.modelId) ||
         params.modelId.endsWith('_2stage') ||
+        isPrismExtend ||
         !getMinimaxH3ReferenceVideoSlots(params).length
       ) {
         throw new Error(
@@ -1994,7 +2087,7 @@ function applyVideoParams(
   if (referenceAudioUrls.length) {
     keyFrame.referenceAudioURLs = referenceAudioUrls;
   }
-  if (isMinimaxH3ReferenceModel(params.modelId)) {
+  if (isMinimaxH3ReferenceModel(params.modelId) && !isPrismExtend) {
     for (const { slot } of getMinimaxH3ReferenceVideoSlots(params)) {
       keyFrame[`hasReferenceVideo${slot}`] = true;
       const durationSeconds = params.referenceVideoDurations?.[slot - 1];
@@ -2023,16 +2116,7 @@ function applyVideoParams(
     keyFrame.generateAudio = params.generateAudio;
   }
   if (params.extendOutput !== undefined) {
-    if (!params.referenceVideo || !isMinimaxH3ExtendModel(params.modelId)) {
-      throw new Error(
-        'extendOutput applies only to a MiniMax H3 video extension: a referenceVideo on a model that extends (isMinimaxH3ExtendModel).'
-      );
-    }
-    if (params.extendOutput !== 'extended' && params.extendOutput !== 'continuation') {
-      throw new Error(
-        "extendOutput must be 'extended' (the source and the new footage as one video) or 'continuation' (the new footage alone)."
-      );
-    }
+    validateMinimaxH3ExtendOutput(params);
     keyFrame.extendOutput = params.extendOutput;
   }
   if (params.referenceFileUrl !== undefined) {

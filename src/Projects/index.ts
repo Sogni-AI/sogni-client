@@ -112,6 +112,8 @@ import {
   asResultMediaKind,
   isAudioModel,
   isModelArtifactModel,
+  isMinimaxH3PrismModel,
+  isMinimaxH3PrismExtendRequest,
   isMinimaxH3ReferenceModel,
   isSegmentationModel,
   isVideoModel,
@@ -2979,6 +2981,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
 
   private async _processVideoAssets(project: Project, data: VideoProjectParams) {
     const isMinimaxH3R2v = isMinimaxH3ReferenceModel(data.modelId);
+    const isPrismExtend = isMinimaxH3PrismExtendRequest(data);
     if (data?.referenceImage && data.referenceImage !== true) {
       await this.uploadReferenceImage(project.id, data.referenceImage);
     }
@@ -3014,7 +3017,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (data?.referenceAudioIdentity && data.referenceAudioIdentity !== true) {
       await this.uploadReferenceAudio(project.id, data.referenceAudioIdentity);
     }
-    if (!isMinimaxH3R2v && data?.referenceVideo && data.referenceVideo !== true) {
+    if (
+      (!isMinimaxH3R2v || isPrismExtend) &&
+      data?.referenceVideo &&
+      data.referenceVideo !== true
+    ) {
       await this.uploadReferenceVideo(project.id, data.referenceVideo);
     }
     if (isMinimaxH3R2v) {
@@ -3024,11 +3031,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
             ? undefined
             : this.uploadReferenceAudio(project.id, media, `referenceAudio${slot}`)
         ),
-        ...getMinimaxH3ReferenceVideoSlots(data).map(({ slot, media }) =>
-          typeof media === 'boolean'
-            ? undefined
-            : this.uploadReferenceVideo(project.id, media, `referenceVideo${slot}`)
-        )
+        ...(isPrismExtend
+          ? []
+          : getMinimaxH3ReferenceVideoSlots(data).map(({ slot, media }) =>
+              typeof media === 'boolean'
+                ? undefined
+                : this.uploadReferenceVideo(project.id, media, `referenceVideo${slot}`)
+            ))
       ]);
     }
     if (data?.referenceMask && data.referenceMask !== true && usesReferenceMask(data)) {
@@ -3054,6 +3063,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       keyFrame.referenceImageEndContentType = getFileContentType(data.referenceImageEnd);
     }
     const isMinimaxH3R2v = isMinimaxH3ReferenceModel(data.modelId);
+    const isPrismExtend = isMinimaxH3PrismExtendRequest(data);
     if (!isMinimaxH3R2v && data.referenceAudio && data.referenceAudio !== true) {
       keyFrame.referenceAudioContentType = getFileContentType(data.referenceAudio, 'audio');
     }
@@ -3062,7 +3072,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       keyFrame.referenceAudioIdentityContentType = contentType;
       keyFrame.referenceAudioContentType ??= contentType;
     }
-    if (!isMinimaxH3R2v && data.referenceVideo && data.referenceVideo !== true) {
+    if ((!isMinimaxH3R2v || isPrismExtend) && data.referenceVideo && data.referenceVideo !== true) {
       keyFrame.referenceVideoContentType = getFileContentType(data.referenceVideo, 'video');
     }
     if (isMinimaxH3R2v) {
@@ -3071,9 +3081,11 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           keyFrame[`referenceAudio${slot}ContentType`] = getFileContentType(media, 'audio');
         }
       }
-      for (const { slot, media } of getMinimaxH3ReferenceVideoSlots(data)) {
-        if (typeof media !== 'boolean') {
-          keyFrame[`referenceVideo${slot}ContentType`] = getFileContentType(media, 'video');
+      if (!isPrismExtend) {
+        for (const { slot, media } of getMinimaxH3ReferenceVideoSlots(data)) {
+          if (typeof media !== 'boolean') {
+            keyFrame[`referenceVideo${slot}ContentType`] = getFileContentType(media, 'video');
+          }
         }
       }
     }
@@ -4214,9 +4226,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     const path = pathParams.map((p) => encodeURIComponent(p)).join('/');
     const query = new URLSearchParams();
+    const isPrismEstimate = isMinimaxH3PrismModel(params.model);
     const hasVideoInput =
       params.hasVideoInput === true ||
-      Boolean(params.referenceVideo) ||
+      (Boolean(params.referenceVideo) && (!isPrismEstimate || params.extendOutput !== undefined)) ||
       (Array.isArray(params.referenceVideoUrls) && params.referenceVideoUrls.length > 0);
     if (params.sourceWidth !== undefined && params.sourceHeight !== undefined) {
       query.set('sourceWidth', String(params.sourceWidth));

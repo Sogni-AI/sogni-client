@@ -843,10 +843,18 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   generateAudio?: boolean;
   /**
-   * MiniMax H3 video extension only (a `referenceVideo` on a model
-   * `isMinimaxH3ExtendModel` accepts): `'extended'`, the default, delivers the
-   * source and the new footage as one video, its audio crossfaded at the join;
-   * `'continuation'` delivers the new footage alone.
+   * MiniMax H3 video extension delivery (a `referenceVideo` on a model
+   * `isMinimaxH3ExtendModel` accepts): `'extended'`, the default on text-to-video
+   * extend models, delivers the source and the new footage as one video, its
+   * audio crossfaded at the join; `'continuation'` delivers the new footage
+   * alone.
+   *
+   * On MiniMax H3 Prism (`minimax-h3-prism-int8_r2v` and
+   * `minimax-h3-prism-int8_r2v_2stage`), setting `extendOutput` alongside
+   * `referenceVideo` explicitly opts into Prism video extension (unnumbered
+   * `referenceVideo` with optional `contextImages` 1..9, `referenceAudio`/
+   * `referenceAudios` 1..3, and `loras`), while omitting `extendOutput` keeps
+   * `referenceVideo` as the first numbered R2V reference video.
    */
   extendOutput?: 'extended' | 'continuation';
   /**
@@ -1811,9 +1819,18 @@ export interface VideoEstimateRequest {
    */
   referenceVideoDurationSeconds?: number;
   /**
-   * Optional estimate-only signal: presence implies Seedance video-input pricing.
+   * Optional estimate-only signal: presence implies Seedance video-input pricing
+   * or MiniMax H3 video-extension pricing. On MiniMax H3 Prism, pair with
+   * `extendOutput` (or set `hasVideoInput: true`) to quote a Prism video
+   * extension rather than an R2V reference video.
    */
   referenceVideo?: unknown;
+  /**
+   * MiniMax H3 video extension delivery mode. On MiniMax H3 Prism estimates,
+   * setting `extendOutput` alongside `referenceVideo` marks the quote as a
+   * video extension (`hasVideoInput=1`) instead of an R2V reference video.
+   */
+  extendOutput?: 'extended' | 'continuation';
   /**
    * Optional estimate-only signal: non-empty list implies Seedance video-input pricing.
    */

@@ -609,20 +609,47 @@ export function isMinimaxH3KeyframeModel(modelId: string): boolean {
 
 /**
  * MiniMax H3 models that extend a video: Standard, Balanced and FastH3
- * text-to-video and FastH3 two-stage, carrying `referenceVideo`. The clip
+ * text-to-video, FastH3 two-stage, and Prism (`minimax-h3-prism-int8_r2v` and
+ * `minimax-h3-prism-int8_r2v_2stage`), carrying `referenceVideo`. The clip
  * continues the source from its last 22 frames and their audio. LightX2V Turbo
  * (`minimax-h3-fl2va-fp8_t2v_turbo`) does not: it lost the source a few frames
  * after the join in testing.
+ *
+ * On Prism, callers opt into extension by supplying `extendOutput` (`'extended'`
+ * or `'continuation'`) alongside `referenceVideo`; omitting `extendOutput`
+ * keeps `referenceVideo` on the numbered R2V `referenceVideo1` slot so existing
+ * Prism R2V callers remain unchanged.
  */
 const MINIMAX_H3_EXTEND_MODEL_IDS = new Set([
   'minimax-h3-fl2va-fp8_t2v',
   'minimax-h3-fl2va-fp8_t2v_balanced',
   'minimax-h3-fastvideo-int8_t2v_turbo',
-  'minimax-h3-fastvideo-int8_t2v_turbo_2stage'
+  'minimax-h3-fastvideo-int8_t2v_turbo_2stage',
+  'minimax-h3-prism-int8_r2v',
+  'minimax-h3-prism-int8_r2v_2stage'
 ]);
 
 export function isMinimaxH3ExtendModel(modelId: string): boolean {
   return MINIMAX_H3_EXTEND_MODEL_IDS.has(modelId);
+}
+
+/**
+ * True when a MiniMax H3 Prism request opts into video extension: a Prism
+ * model (`isMinimaxH3PrismModel`) carrying `referenceVideo` AND an explicit
+ * `extendOutput` (`'extended'` or `'continuation'`).
+ *
+ * Requiring `extendOutput` on Prism keeps existing Prism reference-to-video
+ * callers (which pass a single reference clip in `referenceVideo` without
+ * `extendOutput`) on the numbered `referenceVideo1` slot unchanged.
+ */
+export function isMinimaxH3PrismExtendRequest(
+  params: Pick<VideoProjectParams, 'modelId' | 'referenceVideo' | 'extendOutput'>
+): boolean {
+  return (
+    isMinimaxH3PrismModel(params.modelId) &&
+    Boolean(params.referenceVideo) &&
+    params.extendOutput !== undefined
+  );
 }
 
 /**
