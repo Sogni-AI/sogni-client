@@ -318,6 +318,30 @@ async function run() {
     assert.equal(api.currentAccount.authMethods, undefined);
   }
 
+  {
+    // A read that changes nothing reports nothing: `authMethods` arrives as a new array
+    // every time, which once made every read announce `updated(['authMethods'])`, for
+    // password accounts too.
+    const { api, client } = makeApi();
+    const me = (authMethods) => ({
+      status: 'success',
+      data: { username: 'bob', currentEmail: 'b@e.com', walletAddress: '0xB0B', auth: 'password', authMethods }
+    });
+    const updates = [];
+    api.currentAccount.on('updated', (keys) => updates.push(keys));
+    client.rest._nextPayload = me(['password']);
+    await api.me();
+    assert.equal(updates.length, 1, 'the first read reports the account');
+    assert.ok(updates[0].includes('authMethods'));
+    client.rest._nextPayload = me(['password']);
+    await api.me();
+    assert.equal(updates.length, 1, 'an identical read must not report an update');
+    client.rest._nextPayload = me(['password', 'sso-google']);
+    await api.me();
+    assert.deepEqual(updates[1], ['authMethods'], 'a changed list reports authMethods alone');
+    assert.deepEqual(api.currentAccount.authMethods, ['password', 'sso-google']);
+  }
+
   // ── CurrentAccount defaults + clear ───────────────────────────────────────
   {
     const acct = new CurrentAccount();
