@@ -1059,6 +1059,15 @@ class AccountApi extends ApiGroup {
     this.appliedAccountRead = read;
     this.client.auth._setRenderSession?.(data.referenceFidelity === true ? data.renderSession : undefined);
     this.currentAccount._setReferenceFidelity(data.walletAddress, data.referenceFidelity === true);
+    // Every read brings `authMethods` as a new array, and the entity compares by identity.
+    // Keep the array already held when its values are the same, so a read that changed
+    // nothing does not report `updated(['authMethods'])`.
+    const held = this.currentAccount.authMethods;
+    const sent = data.authMethods;
+    const authMethods =
+      held && sent && held.length === sent.length && held.every((method, i) => method === sent[i])
+        ? held
+        : sent;
     this.currentAccount._update({
       username: data.username,
       email: data.currentEmail,
@@ -1067,7 +1076,7 @@ class AccountApi extends ApiGroup {
       // them — default the grade to 'password' (matches server-side semantics
       // for legacy tokens) rather than leaving the FE gating blind.
       auth: data.auth ?? 'password',
-      authMethods: data.authMethods
+      authMethods
     });
   }
 
