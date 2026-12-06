@@ -22,6 +22,7 @@ export type SogniHostedToolName =
   | 'generate_video'
   | 'generate_music'
   | 'generate_speech'
+  | 'generate_audio'
   | 'edit_image'
   | 'apply_style'
   | 'restore_photo'
@@ -31,6 +32,7 @@ export type SogniHostedToolName =
   | 'animate_photo'
   | 'change_angle'
   | 'video_to_video'
+  | 'segment_video'
   | 'stitch_video'
   | 'orbit_video'
   | 'dance_montage'
@@ -72,6 +74,7 @@ export const editImageTool: ToolDefinition = getHostedTool('edit_image');
 export const generateVideoTool: ToolDefinition = getHostedTool('generate_video');
 export const soundToVideoTool: ToolDefinition = getHostedTool('sound_to_video');
 export const videoToVideoTool: ToolDefinition = getHostedTool('video_to_video');
+export const segmentVideoTool: ToolDefinition = getHostedTool('segment_video');
 export const generateMusicTool: ToolDefinition = getHostedTool('generate_music');
 export const generateSpeechTool: ToolDefinition = getHostedTool('generate_speech');
 export const imageTo3dTool: ToolDefinition = getHostedTool('image_to_3d');
@@ -121,8 +124,13 @@ export const SogniTools = {
   generateVideo: generateVideoTool,
   soundToVideo: soundToVideoTool,
   videoToVideo: videoToVideoTool,
+  segmentVideo: segmentVideoTool,
   generateMusic: generateMusicTool,
   generateSpeech: generateSpeechTool,
+  /** Include explicitly when offering Seed Audio 1.5 generation, stem separation, or video translation through hosted chat. */
+  get generateAudio(): ToolDefinition {
+    return getHostedTool('generate_audio');
+  },
   applyStyle: applyStyleTool,
   restorePhoto: restorePhotoTool,
   refineResult: refineResultTool,
@@ -154,7 +162,9 @@ export const SogniTools = {
    * advisory hints to the LLM, not access control.
    */
   get all(): ToolDefinition[] {
-    return hostedTools.filter((tool) => tool.function.name !== 'decompose_image');
+    return hostedTools.filter(
+      (tool) => tool.function.name !== 'decompose_image' && tool.function.name !== 'generate_audio'
+    );
   }
 };
 

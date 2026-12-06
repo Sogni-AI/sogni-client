@@ -6,7 +6,7 @@ const test = require('node:test');
 const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
 const ChatToolsApi = require('../dist/Chat/ChatTools.js').default;
 const ProjectsApi = require('../dist/Projects/index.js').default;
-const { isEditImageModel } = require('../dist/Chat/modelRouting.js');
+const { isEditImageModel, resolveHostedToolModelSelector } = require('../dist/Chat/modelRouting.js');
 const { getMaxContextImages } = require('../dist/lib/validation.js');
 const baseline = require('./fixtures/seedream-request-baseline-5.80.1.json');
 
@@ -14,6 +14,10 @@ const modelId = 'ming_image_02_design_int8_convrot';
 const prompt = 'A paper label reading “CAFÉ”, with a fine gold border.';
 const mingSizeError =
   'Ming Image 0.2 Design needs both sides aligned to 16, 512 to 1536 pixels each and at most 1,048,576 pixels.';
+const mingOpaqueEditError =
+  'Ming Image 0.2 Design edits are opaque; transparent background is text to image only';
+const tinyPngDataUri =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 const options = {
   type: 'image',
   steps: { min: 12, max: 12, default: 12, step: 1 },
@@ -61,21 +65,50 @@ test('Ming sends the true-only project flag, original prompt and chosen format',
   assert.equal(wrongModel.keyFrames[0].modelID, 'z_image_turbo_bf16');
 });
 
-test('Ming uses Comfy sampling and accepts only its fixed text-to-image recipe', () => {
+test('Ming uses Comfy sampling and accepts its fixed recipe for T2I and 1-image opaque edits', () => {
   const frame = JSON.parse(JSON.stringify(request({ seed: 0 }))).keyFrames[0];
   assert.deepEqual([frame.steps, frame.guidanceScale, frame.comfySampler, frame.comfyScheduler],
     [12, 1, 'euler', 'simple']);
   const recipe = { steps: 12, guidance: 1, sampler: 'euler', scheduler: 'simple', seed: 0 };
   assert.deepEqual(request(recipe).keyFrames[0], request({ seed: 0 }).keyFrames[0]);
   assert.equal(frame.seed, 0);
+  assert.equal(frame.hasContextImage1, false);
   assert.ok(!Object.hasOwn(frame, 'negativePrompt'));
-  assert.equal(getMaxContextImages(modelId), 0);
-  assert.equal(isEditImageModel(modelId), false);
+  assert.equal(getMaxContextImages(modelId), 1);
+  assert.equal(isEditImageModel(modelId), true);
+  assert.equal(resolveHostedToolModelSelector('edit_image', { model: 'ming-image-design' }), modelId);
+
+  // 1 context image opaque edit succeeds and sets hasContextImage1 without transparentBackground.
+  const editWire = request({ contextImages: [true], seed: 0 });
+  assert.equal(editWire.keyFrames[0].hasContextImage1, true);
+  assert.equal(editWire.keyFrames[0].hasContextImage2, false);
+  assert.deepEqual(
+    [
+      editWire.keyFrames[0].steps,
+      editWire.keyFrames[0].guidanceScale,
+      editWire.keyFrames[0].comfySampler,
+      editWire.keyFrames[0].comfyScheduler
+    ],
+    [12, 1, 'euler', 'simple']
+  );
+  assert.ok(!Object.hasOwn(editWire, 'transparentBackground'));
+  assert.equal(
+    JSON.stringify(request({ contextImages: [true], seed: 0, transparentBackground: false })),
+    JSON.stringify(editWire)
+  );
+  // Empty contextImages array is T2I and still allows transparentBackground: true.
+  const emptyContextTransparent = request({ contextImages: [], transparentBackground: true });
+  assert.equal(emptyContextTransparent.transparentBackground, true);
+  assert.equal(emptyContextTransparent.keyFrames[0].hasContextImage1, false);
+
   for (const [params, error] of [
     [{ steps: 11 }, /12 steps/],
     [{ guidance: 2 }, /guidance of 1/],
-    [{ startingImage: true }, /text only/],
-    [{ contextImages: [true] }, /text only/],
+    [{ startingImage: true }, /startingImage or controlNet/],
+    [{ controlNet: { name: 'canny' } }, /startingImage or controlNet/],
+    [{ contextImages: [true, true] }, /at most 1 non-empty context image/],
+    [{ contextImages: [null] }, /at most 1 non-empty context image/],
+    [{ contextImages: [true], transparentBackground: true }, { message: mingOpaqueEditError }],
     [{ negativePrompt: 'blur' }, /negative prompts/],
     [{ loras: ['adapter'] }, /LoRAs/]
   ])
@@ -135,7 +168,13 @@ function imageChat(entries) {
       type: 'function',
       function: { name: 'generate_image', arguments: JSON.stringify({ prompt, ...args }) }
     });
-  return { generate, submissions };
+  const edit = (args) =>
+    chat.execute({
+      id: 'ming-edit-tool',
+      type: 'function',
+      function: { name: 'edit_image', arguments: JSON.stringify({ prompt, ...args }) }
+    });
+  return { generate, edit, submissions };
 }
 
 test('Ming estimates quote the recipe it submits and refuse invalid canvases before transport', async () => {
@@ -167,7 +206,13 @@ test('Ming estimates quote the recipe it submits and refuse invalid canvases bef
   assert.equal(urls.at(-1), `${prefix}/1024/1024/${suffix}`);
   await estimate({ width: 1536, height: 672 });
   assert.equal(urls.at(-1), `${prefix}/1536/672/${suffix}`);
+  await estimate({ width: 1024, height: 1024, contextImages: 1 });
+  assert.equal(urls.at(-1), `${prefix}/1024/1024/${frame.guidanceScale}/${frame.comfySampler}/1`);
   const count = urls.length;
+  await assert.rejects(
+    estimate({ width: 1024, height: 1024, contextImages: 2 }),
+    /at most 1 non-empty context image/
+  );
   for (const params of [
     { width: 2048, height: 512, stepCount: 50, guidance: 4, sampler: 'euler' },
     { width: 496, height: 1024 }, { width: 1024, height: 1040 }, { width: 1023, height: 1024 },
@@ -206,7 +251,10 @@ test('direct Ming calls refuse image inputs and invalid canvases before creating
     ]) {
       const result = await generate({ model, ...fields });
       assert.equal(result.success, false);
-      assert.equal(result.error, 'Ming Image 0.2 Design takes text only.');
+      assert.equal(
+        result.error,
+        'Ming Image 0.2 Design generate_image takes text only; use edit_image with 1 reference image to edit.'
+      );
     }
     for (const fields of [
       { aspectRatio: '2048x512' }, { aspectRatio: '512 × 2048' }, { width: 496 }, { height: 512 },
@@ -277,6 +325,63 @@ test('named Ming and Steppe win by selector or id, with the usual unavailable-mo
     assert.equal((await fallback.generate({ model })).success, true);
     assert.equal(fallback.submissions.at(-1).modelId, zTurbo);
   }
+});
+
+test('Ming chat edit_image routing requires naming Ming, caps at 1 image, and refuses transparency', async () => {
+  const qwenLightning = 'qwen_image_edit_2511_fp8_lightning';
+  const { edit, submissions } = imageChat([[qwenLightning, 1], [modelId, 100]]);
+
+  // Model-less edit_image never auto-selects Ming even when it has the most workers.
+  const defaultEdit = await edit({ source_image_url: tinyPngDataUri });
+  assert.equal(defaultEdit.success, true);
+  assert.equal(submissions.at(-1).modelId, qwenLightning);
+
+  // Named Ming edit with 1 context image succeeds (both selector and raw id).
+  for (const model of ['ming-image-design', modelId]) {
+    const ok = await edit({ model, source_image_url: tinyPngDataUri, width: 1024, height: 1024 });
+    assert.equal(ok.success, true);
+    const submitted = submissions.at(-1);
+    assert.equal(submitted.modelId, modelId);
+    assert.equal(submitted.contextImages.length, 1);
+    assert.ok(!Object.hasOwn(submitted, 'transparentBackground'));
+    assert.equal(submitted.width, 1024);
+    assert.equal(submitted.height, 1024);
+  }
+
+  const submittedBeforeErrors = submissions.length;
+  // 2 images are rejected.
+  const twoImages = await edit({
+    model: 'ming-image-design',
+    source_image_url: tinyPngDataUri,
+    reference_image_urls: [tinyPngDataUri]
+  });
+  assert.equal(twoImages.success, false);
+  assert.match(twoImages.error, /accepts at most 1 reference images/);
+
+  // Transparent background is rejected on Ming edits with the exact error.
+  for (const model of ['ming-image-design', modelId]) {
+    const transparentEdit = await edit({
+      model,
+      source_image_url: tinyPngDataUri,
+      transparentBackground: true
+    });
+    assert.equal(transparentEdit.success, false);
+    assert.equal(transparentEdit.error, mingOpaqueEditError);
+  }
+
+  // Unsupported edit inputs and invalid canvases are rejected before project creation.
+  for (const [fields, expected] of [
+    [{ negative_prompt: 'blur' }, /negative prompts or LoRAs/],
+    [{ mask_image_url: tinyPngDataUri }, /does not support startingImage, controlNet, masks, or markup/],
+    [{ width: 2048, height: 512 }, mingSizeError],
+    [{ aspectRatio: '2048x512' }, mingSizeError]
+  ]) {
+    const bad = await edit({ model: 'ming-image-design', source_image_url: tinyPngDataUri, ...fields });
+    assert.equal(bad.success, false);
+    if (typeof expected === 'string') assert.equal(bad.error, expected);
+    else assert.match(bad.error, expected);
+  }
+  assert.equal(submissions.length, submittedBeforeErrors);
 });
 
 test('legacy catalog selections reproduce the 5.92.0 generate_image request bytes', async () => {

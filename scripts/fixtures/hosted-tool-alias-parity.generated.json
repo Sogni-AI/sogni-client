@@ -247,7 +247,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "2c92a4b52f070b6c697fce20597178bba0fa02b56a874a280c06bce465b0d9da",
+      "hostedSchemaSha256": "a3a934dc2db1d045c0cb8589fa64cf50529ee8608581f6cc02b488a2a0b65f33",
       "hostedRequired": [
         "prompt"
       ],
@@ -267,7 +267,16 @@
         "duration",
         "numberOfVariations",
         "outputFormat",
-        "returnLastFrame"
+        "returnLastFrame",
+        "controlStrength",
+        "controlVideoIndex",
+        "control_video_url",
+        "maskVideoIndex",
+        "mask_video_url",
+        "preprocess",
+        "guidanceStart",
+        "guidanceEnd",
+        "preserveUnmasked"
       ],
       "argumentAliasTargets": [
         "prompt",

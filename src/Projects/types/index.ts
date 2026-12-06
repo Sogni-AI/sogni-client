@@ -1354,8 +1354,9 @@ export interface ImageProjectParams
    */
   outputFormat?: ImageOutputFormat;
   /**
-   * Ming Image 0.2 Design only. Set to true for a transparent background in PNG (default)
-   * or WebP. The server adds the alpha prompt prefix and keeps your original prompt.
+   * Ming Image 0.2 Design text-to-image only (edits are opaque). Set to true for a transparent
+   * background in PNG (default) or WebP. The server adds the alpha prompt prefix and keeps your
+   * original prompt.
    */
   transparentBackground?: boolean;
   /** Embed the generation prompt/settings in worker image metadata. Defaults to true. */
