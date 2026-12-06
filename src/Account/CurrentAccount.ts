@@ -60,9 +60,11 @@ export interface AccountData {
   /**
    * How THIS session authenticated (`password` | `sso-google` | `sso-apple`).
    * Capability gates key off the session: when it starts with `sso-`, hide
-   * withdrawals, approvals, email editing, and any operation requiring a user
-   * wallet signature. `undefined` until `/v1/account/me` has been fetched;
-   * treat as `password` on older API servers.
+   * `withdraw()`, approvals, email editing, and any operation requiring a user
+   * wallet signature. A Google/Apple account has no wallet key of its own; it
+   * withdraws only to a withdrawal address its owner registers, through the
+   * Sogni API. `undefined` until `/v1/account/me` has been fetched; treat as
+   * `password` on older API servers.
    */
   auth?: AuthMethod;
   /**
@@ -168,9 +170,11 @@ class CurrentAccount extends DataEntity<AccountData> {
 
   /**
    * `true` when this session authenticated through Google/Apple sign-in and is
-   * therefore capability-restricted (no withdrawals, approvals, email changes,
-   * or other operations requiring a user wallet signature). The step-up path
-   * is logout followed by password login.
+   * therefore capability-restricted (no `withdraw()`, approvals, email changes,
+   * or other operations requiring a user wallet signature). A Google/Apple
+   * account has no wallet key of its own; it withdraws only to a withdrawal
+   * address its owner registers, through the Sogni API. The step-up path is
+   * logout followed by password login.
    */
   get isSsoSession(): boolean {
     return !!this.data.auth && this.data.auth.startsWith('sso-');

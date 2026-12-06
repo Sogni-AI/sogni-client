@@ -31,9 +31,11 @@ export type SsoProvider = 'google' | 'apple';
 
 /**
  * How a session or account authenticates. `password` sessions have full
- * capabilities; `sso-*` sessions are capability-restricted (no withdrawals,
+ * capabilities; `sso-*` sessions are capability-restricted (no `withdraw()`,
  * approvals, email changes, or other operations requiring a user wallet
- * signature).
+ * signature). A Google/Apple account has no wallet key of its own; it
+ * withdraws only to a withdrawal address its owner registers, through the
+ * Sogni API.
  */
 export type AuthMethod = 'password' | 'sso-google' | 'sso-apple';
 
@@ -143,8 +145,10 @@ export interface MeData {
   /**
    * How THIS session authenticated. Capability gates key off the session, so
    * UI must be gated on this value: when it starts with `sso-`, hide
-   * withdrawals, approvals, email editing, and any operation requiring a user
-   * wallet signature. Absent on older API servers — treat as `password`.
+   * `withdraw()`, approvals, email editing, and any operation requiring a user
+   * wallet signature. A Google/Apple account has no wallet key of its own; it
+   * withdraws only to a withdrawal address its owner registers, through the
+   * Sogni API. Absent on older API servers — treat as `password`.
    */
   auth?: AuthMethod;
   /**

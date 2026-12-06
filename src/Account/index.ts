@@ -813,8 +813,10 @@ class AccountApi extends ApiGroup {
    * email belongs to an existing password account — the user should sign in
    * with their password and enable SSO from settings ({@link ssoLink}).
    *
-   * Note: SSO sessions are capability-restricted (no withdrawals, approvals,
+   * Note: SSO sessions are capability-restricted (no `withdraw()`, approvals,
    * email changes, or other operations requiring a user wallet signature).
+   * A Google/Apple account has no wallet key of its own; it withdraws only to
+   * a withdrawal address its owner registers, through the Sogni API.
    *
    * @example Login with a Google credential
    * ```typescript
