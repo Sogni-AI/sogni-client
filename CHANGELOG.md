@@ -1,3 +1,10 @@
+# [5.102.0](https://github.com/Sogni-AI/sogni-client/compare/v5.101.0...v5.102.0) (2026-12-07)
+
+
+### Features
+
+* **projects:** add opt-in controlNet.preserveAudio for MiniMax H3 Control ([c99918c](https://github.com/Sogni-AI/sogni-client/commit/c99918c1efa7cf3abdb92c9a4d4cc7fd1db223b9))
+
 # [5.101.0](https://github.com/Sogni-AI/sogni-client/compare/v5.100.0...v5.101.0) (2026-12-07)
 
 
