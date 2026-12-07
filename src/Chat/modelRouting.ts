@@ -3,6 +3,7 @@ import {
   calculateVideoFrames,
   getVideoWorkflowType,
   isHappyhorseModel,
+  isHappywanModel,
   isExternalApiVideoModel,
   isLtx2Model,
   isMinimaxH3Model,
@@ -27,6 +28,7 @@ export {
   calculateVideoFrames,
   getVideoWorkflowType,
   isHappyhorseModel,
+  isHappywanModel,
   isExternalApiVideoModel,
   isMinimaxH3Model,
   isWan3Model
@@ -176,6 +178,8 @@ export const PREFERRED_MODEL_IDS = {
     happyhorseR2v: 'happyhorse-1.1-r2v',
     wan3: 'wan3.0-video',
     wan3Enhanced: 'wan3.0-spicy-video',
+    happywan: 'happywan',
+    happywanPrime: 'happywan-prime',
     minimaxH3T2v: 'minimax-h3-fl2va-fp8_t2v',
     minimaxH3I2v: 'minimax-h3-fl2va-fp8_i2v',
     minimaxH3Flf2v: 'minimax-h3-fl2va-fp8_flf2v',
@@ -407,7 +411,16 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'minimax-h3-fasth3-r2v-turbo-2stage': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TwoStageR2v,
   wan3: PREFERRED_MODEL_IDS.video.wan3,
   'wan3.0': PREFERRED_MODEL_IDS.video.wan3,
-  'wan3-video': PREFERRED_MODEL_IDS.video.wan3
+  'wan3-video': PREFERRED_MODEL_IDS.video.wan3,
+  happywan: PREFERRED_MODEL_IDS.video.happywan,
+  'happy-wan': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-1.0': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-video': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-standard': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happy-wan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-fast': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-1.0-prime': PREFERRED_MODEL_IDS.video.happywanPrime
 };
 
 const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -447,7 +460,16 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'minimax-h3-fasth3-r2v-turbo-2stage': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TwoStageR2v,
   wan3: PREFERRED_MODEL_IDS.video.wan3,
   'wan3.0': PREFERRED_MODEL_IDS.video.wan3,
-  'wan3-video': PREFERRED_MODEL_IDS.video.wan3
+  'wan3-video': PREFERRED_MODEL_IDS.video.wan3,
+  happywan: PREFERRED_MODEL_IDS.video.happywan,
+  'happy-wan': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-1.0': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-video': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-standard': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happy-wan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-fast': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-1.0-prime': PREFERRED_MODEL_IDS.video.happywanPrime
 };
 
 const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -460,7 +482,16 @@ const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-5': PREFERRED_MODEL_IDS.video.seedance25V2v,
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashV2v,
   'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredV2v,
-  'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredV2v
+  'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredV2v,
+  happywan: PREFERRED_MODEL_IDS.video.happywan,
+  'happy-wan': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-1.0': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-video': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-standard': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happy-wan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-fast': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-1.0-prime': PREFERRED_MODEL_IDS.video.happywanPrime
 };
 
 const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -489,7 +520,16 @@ const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'minimax-h3-fasth3-a2v-turbo-2stage': PREFERRED_MODEL_IDS.video.minimaxH3FastH3TwoStageA2v,
   wan3: PREFERRED_MODEL_IDS.video.wan3,
   'wan3.0': PREFERRED_MODEL_IDS.video.wan3,
-  'wan3-video': PREFERRED_MODEL_IDS.video.wan3
+  'wan3-video': PREFERRED_MODEL_IDS.video.wan3,
+  happywan: PREFERRED_MODEL_IDS.video.happywan,
+  'happy-wan': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-1.0': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-video': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-standard': PREFERRED_MODEL_IDS.video.happywan,
+  'happywan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happy-wan-prime': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-fast': PREFERRED_MODEL_IDS.video.happywanPrime,
+  'happywan-1.0-prime': PREFERRED_MODEL_IDS.video.happywanPrime
 };
 
 export function clampVariationCount(value: unknown, fallback = 1): number {
@@ -699,8 +739,12 @@ const SEEDANCE_CANONICAL_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'ia2v', 'v2
  */
 const SEEDANCE_2_5_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'ia2v', 'v2v'];
 const WAN3_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v'];
+const HAPPYWAN_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v', 'v2v'];
 
 function getCompatibleVideoWorkflows(modelId: string): VideoWorkflow[] {
+  if (isHappywanModel(modelId)) {
+    return HAPPYWAN_WORKFLOWS;
+  }
   if (isWan3Model(modelId)) {
     return WAN3_WORKFLOWS;
   }
@@ -739,6 +783,10 @@ export function getVideoDefaults(modelId: string): { width: number; height: numb
   const isLtx2 = isLtx2Model(modelId);
   const isSeedance = isSeedanceModel(modelId);
   const isHappyhorse = isHappyhorseModel(modelId);
+
+  if (isHappywanModel(modelId)) {
+    return { width: 1920, height: 1080, fps: 24 };
+  }
 
   if (isWan3Model(modelId)) {
     return { width: 1920, height: 1080, fps: 30 };

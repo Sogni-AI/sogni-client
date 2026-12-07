@@ -544,6 +544,25 @@ const project = await sogni.projects.create({
 });
 ```
 
+### HappyWan & HappyWan Prime (external API)
+
+HappyWan (`happywan`, Standard) and HappyWan Prime (`happywan-prime`, Fast — identical capabilities with faster completion) render 2-45s at fixed 24fps in 480p/720p/1080p with native audio (default on), `adaptive`/`21:9`/`16:9`/`4:3`/`1:1`/`3:4`/`9:16` ratios, `outputFormat` (`'mp4'` or `'mov'`), and `returnLastFrame: true` JPEG last-frame export. They accept first-frame, last-frame-only, or first+last-frame anchors, or up to 50 images, 10 videos (each 2-45s, 45s total), and 10 audios (each 2-45s, 45s total) addressed with bare `Image 1`, `Video 1`, and `Audio 1` tags, plus optional `referenceTaskType` (`'reference'`, `'edit'`, or `'extend'`; `edit` and `extend` require at least one reference video). Frame anchors and loose references are mutually exclusive, document/web URLs are unsupported, no `negativePrompt` or `promptExtend`, Alibaba ignores `seed` (non-deterministic), and regular human faces work cleanly without a separate likeness consent agreement. Premium Spark-only.
+
+```javascript
+const project = await sogni.projects.create({
+  type: 'video',
+  network: 'fast',
+  modelId: 'happywan-prime',
+  positivePrompt: 'A slow tracking shot along a rain-lit Tokyo alleyway with footsteps and distant jazz',
+  duration: 5,
+  width: 1920,
+  height: 1080,
+  outputFormat: 'mov',
+  returnLastFrame: true,
+  tokenType: 'spark'
+});
+```
+
 ### MiniMax H3, Control, Balanced, LightX2V Turbo, and FastH3 Turbo (Sogni workers)
 
 MiniMax H3 generates video and 32kHz stereo audio jointly on Sogni's own GPUs. Balanced and Turbo are faster tiers than Standard. Existing `fl2va`/`ref2va` Turbo IDs are LightX2V; the `fastvideo-int8` IDs are the separate FastVideo VSA FastH3 engine. FastH3 supports T2V, I2V, FLF2V, and the audio guide driven by an uploaded audio—IA2V (first frame + audio), FLFA2V (first and last frame + audio), and A2V (audio only)—each also as a Two-Stage ID. FastH3 Reference (`minimax-h3-fastvideo-omni-int8_r2v_turbo`) is the FastH3 tier's R2V: FastVideo's FastH3 Omni on its own distilled checkpoint, with a Two-Stage ID. Despite the `_turbo` suffix it is not one of the Turbo IDs, so omit `steps` for it. All H3 variants take no negative prompt and share the `124 + n*17` frame grid (124-362) and a 32px canvas grid capped at 1,032,192 pixels.

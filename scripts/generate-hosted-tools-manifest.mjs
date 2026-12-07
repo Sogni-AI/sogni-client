@@ -112,7 +112,9 @@ if (generateVideoModel) {
       'minimax-h3-fasth3-r2v-turbo',
       'minimax-h3-fasth3-r2v-turbo-2stage',
       'wan3.0-video',
-      'wan3.0-spicy-video'
+      'wan3.0-spicy-video',
+      'happywan',
+      'happywan-prime'
     ])
   ];
   // FastH3 Reference gives the FastH3 tier a reference-to-video selector, so the
@@ -141,6 +143,25 @@ if (generateVideoModel) {
     generateVideoModel.description,
     'MiniMax H3 FastH3 Reference is the FastH3 tier\'s reference-to-video engine, FastVideo\'s FastH3 Omni on its own distilled Ref2VA checkpoint, about twice as fast as Balanced Reference; use "minimax-h3-fasth3-r2v-turbo" with the same references, durations, catalog LoRAs and Personal LoRAs as the other R2V selectors. "minimax-h3-fasth3-r2v-turbo-2stage" is its two-stage form: targetResolution names the delivered class exactly as for the other two-stage selectors (1080, 1440 or omitted for 2K, 720), and it bills its own rate plus the two-stage surcharge of that class.'
   );
+  generateVideoModel.description = appendDescriptionOnce(
+    generateVideoModel.description,
+    '"happywan" (Alibaba HappyWan Standard) and "happywan-prime" (Alibaba HappyWan Prime, faster completion with identical capabilities) render 2-45s at fixed 24 fps with optional native audio, 480p/720p/1080p, adaptive and fixed ratios including 21:9, MP4/MOV output, last-frame export (returnLastFrame), first/last-frame anchors, and up to 50 images, 10 videos (2-45s each, 45s total), and 10 audios (2-45s each, 45s total) referenced with bare Image 1/Video 1/Audio 1 tags. Use referenceTaskType ("reference", "edit", or "extend"; edit and extend require at least one reference video) for multimodal reference, video editing, or video extension. Regular human faces work cleanly without a separate likeness consent agreement.'
+  );
+  const generateVideoProps = generateVideoTool?.function?.parameters?.properties;
+  if (generateVideoProps?.duration && typeof generateVideoProps.duration.maximum === 'number') {
+    generateVideoProps.duration.maximum = Math.max(generateVideoProps.duration.maximum, 45);
+  }
+  if (generateVideoProps?.ratio && Array.isArray(generateVideoProps.ratio.enum)) {
+    generateVideoProps.ratio.enum = [...new Set(['adaptive', '21:9', ...generateVideoProps.ratio.enum])];
+  }
+  if (generateVideoProps && !generateVideoProps.referenceTaskType) {
+    generateVideoProps.referenceTaskType = {
+      type: 'string',
+      enum: ['reference', 'edit', 'extend'],
+      description:
+        'HappyWan and HappyWan Prime only. Optional loose-reference operation: "reference" (default for loose references), "edit" (requires at least one reference video), or "extend" (requires at least one reference video). Omit for text-to-video and first/last-frame requests.'
+    };
+  }
 }
 
 const animatePhotoTool = manifest.tools?.find((tool) => tool?.function?.name === 'animate_photo');
@@ -232,8 +253,112 @@ for (const toolName of ['animate_photo', 'sound_to_video']) {
   model.enum = [...new Set([
     ...(Array.isArray(model.enum) ? model.enum : []),
     'wan3.0-video',
-    'wan3.0-spicy-video'
+    'wan3.0-spicy-video',
+    'happywan',
+    'happywan-prime'
   ])];
+  const props = tool?.function?.parameters?.properties;
+  if (props?.ratio && Array.isArray(props.ratio.enum)) {
+    props.ratio.enum = [...new Set(['adaptive', '21:9', ...props.ratio.enum])];
+  }
+  if (toolName === 'sound_to_video' && props?.duration && typeof props.duration.maximum === 'number') {
+    props.duration.maximum = Math.max(props.duration.maximum, 45);
+  }
+  if (toolName === 'animate_photo' && props) {
+    if (!props.outputFormat) {
+      props.outputFormat = {
+        type: 'string',
+        enum: ['mp4', 'mov'],
+        description:
+          'Video container. Defaults to mp4. MOV is supported by Seedance 2.5 and HappyWan / HappyWan Prime; choose it when the user requests MOV for editing.'
+      };
+    }
+    if (!props.returnLastFrame) {
+      props.returnLastFrame = {
+        type: 'boolean',
+        description:
+          'Seedance 2.5, MiniMax H3, and HappyWan / HappyWan Prime only. Set true to export a separate image of the final frame alongside the video. The result includes lastFrameUrl, which can be used as the first-frame image for a subsequent clip. Defaults to false; this does not extend the video automatically.'
+      };
+    }
+  }
+}
+
+const videoToVideoTool = manifest.tools?.find((candidate) => candidate?.function?.name === 'video_to_video');
+const videoToVideoProps = videoToVideoTool?.function?.parameters?.properties;
+if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.enum)) {
+  const existing = videoToVideoProps.videoModel.enum.filter(
+    (entry) => entry !== 'happywan' && entry !== 'happywan-prime'
+  );
+  const h3ControlIndex = existing.indexOf('minimax-h3-control');
+  if (h3ControlIndex !== -1) {
+    existing.splice(h3ControlIndex, 0, 'happywan', 'happywan-prime');
+    videoToVideoProps.videoModel.enum = existing;
+  } else {
+    videoToVideoProps.videoModel.enum = [...existing, 'happywan', 'happywan-prime'];
+  }
+  if (videoToVideoProps.duration && typeof videoToVideoProps.duration.maximum === 'number') {
+    videoToVideoProps.duration.maximum = Math.max(videoToVideoProps.duration.maximum, 45);
+  }
+  if (videoToVideoProps.outputFormat?.description) {
+    videoToVideoProps.outputFormat.description =
+      'Video container. Defaults to mp4. MOV is supported by Seedance 2.5 and HappyWan / HappyWan Prime; choose it when the user requests MOV for editing.';
+  }
+  if (videoToVideoProps.returnLastFrame?.description) {
+    videoToVideoProps.returnLastFrame.description =
+      'Seedance 2.5 and HappyWan / HappyWan Prime only. Set true to export a separate image of the final frame alongside the video. The result includes lastFrameUrl, which can be used as the first-frame image for a subsequent clip. Defaults to false; this does not extend the video automatically.';
+  }
+}
+
+const replaceSegmentTool = manifest.tools?.find(
+  (candidate) => candidate?.function?.name === 'replace_video_segment'
+);
+const replaceSegmentModel = replaceSegmentTool?.function?.parameters?.properties?.videoModel;
+if (replaceSegmentModel) {
+  replaceSegmentModel.enum = [
+    ...new Set([
+      ...(Array.isArray(replaceSegmentModel.enum) ? replaceSegmentModel.enum : []),
+      'happywan',
+      'happywan-prime'
+    ])
+  ];
+}
+
+const extendVideoTool = manifest.tools?.find((candidate) => candidate?.function?.name === 'extend_video');
+const extendVideoProps = extendVideoTool?.function?.parameters?.properties;
+const extendVideoModel = extendVideoProps?.videoModel;
+if (extendVideoModel) {
+  extendVideoModel.enum = [
+    ...new Set([
+      ...(Array.isArray(extendVideoModel.enum) ? extendVideoModel.enum : []),
+      'happywan',
+      'happywan-prime'
+    ])
+  ];
+  if (extendVideoProps?.duration && typeof extendVideoProps.duration.maximum === 'number') {
+    extendVideoProps.duration.maximum = Math.max(extendVideoProps.duration.maximum, 45);
+  }
+  if (extendVideoProps && !extendVideoProps.generateAudio) {
+    extendVideoProps.generateAudio = {
+      type: 'boolean',
+      description:
+        'Whether the extended video should include generated/native audio. Omit to include audio by default; set false only when the user explicitly asks for silent output or no audio.'
+    };
+  }
+  if (extendVideoProps && !extendVideoProps.outputFormat) {
+    extendVideoProps.outputFormat = {
+      type: 'string',
+      enum: ['mp4', 'mov'],
+      description:
+        'Video container. Defaults to mp4. MOV is supported by Seedance 2.5 and HappyWan / HappyWan Prime; choose it when the user requests MOV for editing.'
+    };
+  }
+  if (extendVideoProps && !extendVideoProps.returnLastFrame) {
+    extendVideoProps.returnLastFrame = {
+      type: 'boolean',
+      description:
+        'Seedance 2.5 and HappyWan / HappyWan Prime only. Set true to export a separate image of the final frame alongside the video. The result includes lastFrameUrl, which can be used as the first-frame image for a subsequent clip. Defaults to false; this does not extend the video automatically.'
+    };
+  }
 }
 
 const banner = `// AUTO-GENERATED by scripts/generate-hosted-tools-manifest.mjs.

@@ -13,6 +13,7 @@ import {
 } from '../lib/validation.js';
 import {
   getMinimaxH3FramesForAudioDuration,
+  isHappywanModel,
   isMinimaxH3AudioGuideModel
 } from '../Projects/utils/index.js';
 import { mediaInputToInlineDataUri, parseInlineMediaDataUri } from '../lib/mediaValidation.js';
@@ -771,6 +772,10 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(args.referenceTaskType !== undefined
+        ? { referenceTaskType: args.referenceTaskType }
+        : {}),
+      ...(args.ratio !== undefined ? { ratio: args.ratio } : {}),
       modelId,
       positivePrompt: args.prompt as string,
       numberOfMedia: getVariationCount(args, options),
@@ -812,6 +817,21 @@ class ChatToolsApi {
           throw new Error(
             'Direct external-API video execution supports at most one inline image; use HTTPS references for additional images'
           );
+        }
+        if (isHappywanModel(modelId)) {
+          if (localInputs.length > 0 && remoteUrls.length > 0) {
+            throw new Error(
+              'HappyWan cannot mix an inline frame-anchor image with HTTPS referenceImageUrls in one direct call; pass all loose image references as HTTPS URLs'
+            );
+          }
+          if (
+            localInputs.length > 0 &&
+            (indexedReferenceVideos.length > 0 || indexedReferenceAudio.length > 0)
+          ) {
+            throw new Error(
+              'HappyWan cannot combine an inline frame-anchor image with reference video or audio; pass images as HTTPS URLs so they are sent as loose references'
+            );
+          }
         }
         if (localInputs[0]) {
           projectParams.referenceImage = await mediaInputToBlob(localInputs[0], 'image');
@@ -993,6 +1013,7 @@ class ChatToolsApi {
       projectParams = {
         type: 'video' as const,
         ...exportOptions,
+        ...(args.ratio !== undefined ? { ratio: args.ratio } : {}),
         modelId,
         positivePrompt: args.prompt as string,
         numberOfMedia: getVariationCount(args, options),
@@ -1009,19 +1030,34 @@ class ChatToolsApi {
       }
     }
 
-    if (hasReferenceImage) {
-      projectParams.referenceImage = parseInlineMediaDataUri(
-        args.reference_image_url as string,
-        'image',
-        { maxBytes: MAX_INPUT_MEDIA_BYTES.image }
-      ).blob;
-    }
-    if (hasReferenceImageEnd) {
-      projectParams.referenceImageEnd = parseInlineMediaDataUri(
-        args.reference_image_end_url as string,
-        'image',
-        { maxBytes: MAX_INPUT_MEDIA_BYTES.image }
-      ).blob;
+    if (isHappywanModel(modelId)) {
+      const happywanImageInputs = [
+        ...(hasReferenceImage ? [args.reference_image_url as string] : []),
+        ...(hasReferenceImageEnd ? [args.reference_image_end_url as string] : [])
+      ];
+      if (happywanImageInputs.length > 0) {
+        if (!happywanImageInputs.every(isHttpsUrl)) {
+          throw new Error(
+            'HappyWan sound-to-video cannot combine a local inline image with referenceAudio; pass HTTPS image URLs so they can be sent as loose references'
+          );
+        }
+        projectParams.referenceImageUrls = happywanImageInputs;
+      }
+    } else {
+      if (hasReferenceImage) {
+        projectParams.referenceImage = parseInlineMediaDataUri(
+          args.reference_image_url as string,
+          'image',
+          { maxBytes: MAX_INPUT_MEDIA_BYTES.image }
+        ).blob;
+      }
+      if (hasReferenceImageEnd) {
+        projectParams.referenceImageEnd = parseInlineMediaDataUri(
+          args.reference_image_end_url as string,
+          'image',
+          { maxBytes: MAX_INPUT_MEDIA_BYTES.image }
+        ).blob;
+      }
     }
     if (args.seed !== undefined) projectParams.seed = args.seed;
     if (options?.tokenType) projectParams.tokenType = options.tokenType;
@@ -1046,8 +1082,11 @@ class ChatToolsApi {
       throw new Error('video_to_video requires reference_video_url');
     }
 
+    const requestedModel = resolveHostedToolModelSelector('video_to_video', args);
+    const isHappywanRequested = requestedModel ? isHappywanModel(requestedModel) : false;
     const controlMode = normalizeVideoControlMode(args.control_mode);
-    const isAnimateMode = controlMode === 'animate-move' || controlMode === 'animate-replace';
+    const isAnimateMode =
+      !isHappywanRequested && (controlMode === 'animate-move' || controlMode === 'animate-replace');
     const isSeedanceMode = controlMode === 'seedance-v2v';
     const workflows: VideoWorkflow[] = isAnimateMode ? [controlMode] : ['v2v'];
     const preferredModelIds = isAnimateMode
@@ -1061,12 +1100,13 @@ class ChatToolsApi {
         : [PREFERRED_MODEL_IDS.video.v2v];
     const modelId = await this.selectModel({
       mediaType: 'video',
-      requestedModel: resolveHostedToolModelSelector('video_to_video', args),
+      requestedModel,
       workflows,
       preferredModelIds
     });
     const defaults = getVideoDefaults(modelId);
     const isExternalApiModel = isExternalApiVideoModel(modelId);
+    const isHappywan = isHappywanModel(modelId);
 
     if (isAnimateMode && !isNonEmptyString(args.reference_image_url)) {
       throw new Error(`${controlMode} requires reference_image_url`);
@@ -1076,6 +1116,12 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(isHappywan
+        ? { referenceTaskType: args.referenceTaskType ?? 'edit' }
+        : args.referenceTaskType !== undefined
+          ? { referenceTaskType: args.referenceTaskType }
+          : {}),
+      ...(args.ratio !== undefined ? { ratio: args.ratio } : {}),
       modelId,
       positivePrompt: args.prompt as string,
       numberOfMedia: getVariationCount(args, options),
@@ -1093,9 +1139,18 @@ class ChatToolsApi {
     }
     if (args.seed !== undefined) projectParams.seed = args.seed;
     if (isNonEmptyString(args.reference_image_url)) {
-      projectParams.referenceImage = parseInlineMediaDataUri(args.reference_image_url, 'image', {
-        maxBytes: MAX_INPUT_MEDIA_BYTES.image
-      }).blob;
+      if (isHappywan) {
+        if (!isHttpsUrl(args.reference_image_url)) {
+          throw new Error(
+            'HappyWan video editing cannot combine a local inline image with referenceVideo; pass an HTTPS image URL so it can be sent as a loose reference'
+          );
+        }
+        projectParams.referenceImageUrls = [args.reference_image_url];
+      } else {
+        projectParams.referenceImage = parseInlineMediaDataUri(args.reference_image_url, 'image', {
+          maxBytes: MAX_INPUT_MEDIA_BYTES.image
+        }).blob;
+      }
     }
     if (isNonEmptyString(args.reference_audio_identity_url)) {
       projectParams.referenceAudioIdentity = parseInlineMediaDataUri(

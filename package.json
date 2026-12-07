@@ -84,6 +84,7 @@
     "test:seedance-draft": "npm run build && node scripts/check-seedance-draft.cjs",
     "test:model-consent-error": "npm run build && node scripts/check-model-consent-error.cjs",
     "test:wan3-video": "npm run build && node scripts/check-wan3-video.cjs",
+    "test:happywan-video": "npm run build && node scripts/check-happywan-video.cjs",
     "test:sam3-image-segment": "npm run build && node scripts/check-sam3-image-segment.cjs",
     "test:sam3-video-segment": "npm run build && node scripts/check-sam3-video-segment.cjs",
     "test:enhancement": "npm run build && node scripts/check-enhancement.cjs",
@@ -170,7 +171,7 @@
   "homepage": "https://github.com/Sogni-AI/sogni-client#readme",
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
-    "@sogni-ai/sogni-protocol": "1.0.0-alpha.70",
+    "@sogni-ai/sogni-protocol": "1.0.0-alpha.71",
     "@types/js-cookie": "^3.0.6",
     "@types/lodash": "^4.17.23",
     "@types/ws": "^8.5.13",

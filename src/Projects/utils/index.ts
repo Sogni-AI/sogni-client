@@ -47,6 +47,7 @@ const HAPPYHORSE_VIDEO_MODEL_IDS = new Set([
   'happyhorse-1.1-r2v'
 ]);
 const WAN3_VIDEO_MODEL_IDS = new Set(['wan3.0-video', 'wan3.0-spicy-video']);
+const HAPPYWAN_VIDEO_MODEL_IDS = new Set(['happywan', 'happywan-prime']);
 const MINIMAX_H3_VIDEO_MODEL_IDS = new Set([
   MINIMAX_H3_CONTROL_MODEL_ID,
   'minimax-h3-fl2va-fp8_t2v',
@@ -104,6 +105,7 @@ export function isVideoModel(modelId: string): boolean {
     isSeedanceModel(modelId) ||
     isHappyhorseModel(modelId) ||
     isWan3Model(modelId) ||
+    isHappywanModel(modelId) ||
     isMinimaxH3Model(modelId) ||
     isVideoUpscaleModel(modelId) ||
     isVideoSegmentationModel(modelId)
@@ -435,6 +437,19 @@ export function isWan3EnhancedModel(modelId: string): boolean {
 }
 
 /**
+ * Check if a model ID is Alibaba's HappyWan or HappyWan Prime video model.
+ *
+ * `happywan` (Standard) and `happywan-prime` (Fast, identical capabilities with
+ * faster completion) are unified external API video models supporting 2-45s at
+ * fixed 24fps, 480p/720p/1080p, native audio, MP4/MOV output, last-frame export,
+ * first/last-frame anchors, and up to 50 images, 10 videos, and 10 audios
+ * (up to 70 total) with optional `referenceTaskType` (`reference` / `edit` / `extend`).
+ */
+export function isHappywanModel(modelId: string): boolean {
+  return HAPPYWAN_VIDEO_MODEL_IDS.has(modelId);
+}
+
+/**
  * Check if a model ID is a MiniMax H3 video model.
  *
  * Two separate checkpoints and dedicated distilled paths ship under this prefix:
@@ -663,7 +678,12 @@ export function isMinimaxH3PrismExtendRequest(
  * validation and minimum duration.
  */
 export function isExternalApiVideoModel(modelId: string): boolean {
-  return isSeedanceModel(modelId) || isHappyhorseModel(modelId) || isWan3Model(modelId);
+  return (
+    isSeedanceModel(modelId) ||
+    isHappyhorseModel(modelId) ||
+    isWan3Model(modelId) ||
+    isHappywanModel(modelId)
+  );
 }
 
 /**
@@ -828,14 +848,17 @@ export function getVideoWorkflowType(modelId: string): VideoWorkflowType {
   const isSeedance = isSeedanceModel(modelId);
   const isHappyhorse = isHappyhorseModel(modelId);
   const isWan3 = isWan3Model(modelId);
+  const isHappywan = isHappywanModel(modelId);
   const isMinimaxH3 = isMinimaxH3Model(modelId);
 
-  if (!isWan && !isLtx2 && !isSeedance && !isHappyhorse && !isWan3 && !isMinimaxH3) return null;
+  if (!isWan && !isLtx2 && !isSeedance && !isHappyhorse && !isWan3 && !isHappywan && !isMinimaxH3) {
+    return null;
+  }
 
-  // Wan 3 is one unified endpoint whose concrete workflow is selected from
-  // its inputs. Return the text-to-video baseline so callers recognize it as
-  // a valid video model; input-specific validation is handled separately.
-  if (isWan3) return 't2v';
+  // Wan 3 and HappyWan are unified endpoints whose concrete workflow is selected
+  // from their inputs. Return the text-to-video baseline so callers recognize them
+  // as valid video models; input-specific validation is handled separately.
+  if (isWan3 || isHappywan) return 't2v';
 
   // HappyHorse encodes the workflow directly in the model id using hyphenated
   // suffixes: happyhorse-1.1-t2v, happyhorse-1.1-i2v, happyhorse-1.1-r2v.
@@ -1106,6 +1129,23 @@ export const MINIMAX_H3_T2V_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
 };
 
 /**
+ * HappyWan and HappyWan Prime unified asset capabilities.
+ *
+ * Both models accept optional first/last-frame anchors or loose image, video,
+ * and audio references (frame anchors and loose references are mutually
+ * exclusive, enforced by `validateHappywanReferenceAssets`). Neither model
+ * accepts LTX speaker audio-identity or inpaint masks.
+ */
+export const HAPPYWAN_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
+  referenceImage: 'optional',
+  referenceImageEnd: 'optional',
+  referenceAudio: 'optional',
+  referenceAudioIdentity: 'forbidden',
+  referenceVideo: 'optional',
+  referenceMask: 'forbidden'
+};
+
+/**
  * One reference image, resolved to the upload slot that carries it.
  */
 export interface VideoContextImageSlot {
@@ -1242,6 +1282,9 @@ export function getVideoAssetRequirements(
 ): Record<VideoAssetKey, AssetRequirement> | null {
   const workflowType = getVideoWorkflowType(modelId);
   if (!workflowType) return null;
+  if (isHappywanModel(modelId)) {
+    return HAPPYWAN_ASSETS;
+  }
   // MiniMax H3 Control: a prepared controlVideo can stand in for the source, and
   // the server refuses a voice reference.
   if (isMinimaxH3ControlModel(modelId)) {

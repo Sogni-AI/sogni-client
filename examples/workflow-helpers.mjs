@@ -135,6 +135,20 @@ export function isMinimaxH3Model(modelId) {
 }
 
 /**
+ * Check if a model ID is Alibaba's HappyWan or HappyWan Prime video model.
+ *
+ * `happywan` (Standard) and `happywan-prime` (Fast) generate at fixed 24fps
+ * for 2-45 seconds in 480p, 720p, or 1080p with native audio, MP4/MOV output,
+ * and last-frame export.
+ *
+ * @param {string} modelId - The model ID to check
+ * @returns {boolean} True if this is a HappyWan model
+ */
+export function isHappywanModel(modelId) {
+  return modelId === 'happywan' || modelId === 'happywan-prime';
+}
+
+/**
  * LTX-2.3 frame step constraint.
  * Valid frame counts follow the pattern: 1 + n*8 (i.e., 1, 9, 17, 25, 33, ...)
  */

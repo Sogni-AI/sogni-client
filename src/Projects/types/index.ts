@@ -548,8 +548,25 @@ export type SeedanceTaskType = 'reference' | 'edit' | 'extend';
  */
 export type Wan3TaskType = 'create' | 'edit' | 'extend';
 
+/**
+ * HappyWan / HappyWan Prime multimodal-reference operation.
+ *
+ * Omit this for text-to-video and first/last-frame generation. `reference`
+ * creates a new video from loose media references (also the default when loose
+ * references are passed without `referenceTaskType`), `edit` transforms a
+ * source video (requires at least one reference video), and `extend` continues
+ * a source video (requires at least one reference video).
+ */
+export type HappywanTaskType = 'reference' | 'edit' | 'extend';
+
+/** Alias for HappyWan / HappyWan Prime loose-reference task type. */
+export type ReferenceTaskType = HappywanTaskType;
+
 /** Aspect ratios accepted by the unified Wan 3 provider endpoints. */
 export type Wan3Ratio = 'adaptive' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
+
+/** Aspect ratios accepted by HappyWan and HappyWan Prime. */
+export type HappywanRatio = Wan3Ratio | '21:9';
 
 export interface VideoProjectParams extends BaseProjectParams {
   type: 'video';
@@ -578,7 +595,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * Duration of the video in seconds. Supported range 1 to 10 (WAN), 2 to 20 (LTX 2.5), 4 to 20 (LTX 2.3),
    * 4 to 15 (Seedance 2.0), 4 to 30 (Seedance 2.5), 3 to 15 (HappyHorse),
-   * 2 to 30 (Wan 3),
+   * 2 to 30 (Wan 3), 2 to 45 (HappyWan / HappyWan Prime),
    * or 5.17 to 15.08 seconds (MiniMax H3; 124 to 362 frames).
    *
    * The SDK automatically calculates the correct frame count based on the model:
@@ -587,6 +604,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * - Seedance: `duration * 24 + 1`
    * - HappyHorse: `duration * 24 + 1`
    * - Wan 3: `duration * 30 + 1`
+   * - HappyWan / HappyWan Prime: `duration * 24 + 1`
    * - MiniMax H3: `duration * 24` snapped to the `124 + n*17` grid and clamped
    *   to 124-362 frames (no `+1` term), so
    *   `duration: 6` renders 141 frames. Pass `frames` instead when MiniMax H3
@@ -616,6 +634,8 @@ export interface VideoProjectParams extends BaseProjectParams {
    * **HappyHorse Models:** Fixed 24fps external API generation.
    *
    * **Wan 3:** Fixed 30fps external API output.
+   *
+   * **HappyWan / HappyWan Prime:** Fixed 24fps external API output.
    *
    * **MiniMax H3 Models:** Omit this field.
    */
@@ -673,10 +693,20 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   wan3TaskType?: Wan3TaskType;
   /**
-   * Wan 3 output ratio. `adaptive` lets the provider derive the canvas from the
-   * input media.
+   * Optional HappyWan / HappyWan Prime loose-reference operation: `'reference'`,
+   * `'edit'`, or `'extend'`.
+   *
+   * Omit for text-to-video and first/last-frame requests. Loose references
+   * without `referenceTaskType` default to `'reference'`. `'edit'` and
+   * `'extend'` require at least one reference video.
    */
-  ratio?: Wan3Ratio;
+  referenceTaskType?: ReferenceTaskType;
+  /**
+   * Wan 3 and HappyWan / HappyWan Prime output ratio. `adaptive` lets the
+   * provider derive the canvas from the input media. `'21:9'` is supported by
+   * HappyWan / HappyWan Prime.
+   */
+  ratio?: Wan3Ratio | HappywanRatio;
   /**
    * Shift parameter for video diffusion models.
    * Controls motion intensity. Range: 1.0-8.0, step 0.1.
@@ -702,11 +732,11 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   referenceImage?: InputMedia;
   /**
-   * Loose image context references for Seedance, HappyHorse, and Wan 3. These must be
-   * publicly accessible HTTPS URLs and are handed to the external vendor. Use
-   * referenceImage / referenceImageEnd when the
-   * image should lock the first or last frame. HappyHorse r2v accepts 1-9
-   * reference images here.
+   * Loose image context references for Seedance, HappyHorse, Wan 3, and
+   * HappyWan / HappyWan Prime. These must be publicly accessible HTTPS URLs
+   * and are handed to the external vendor. Use referenceImage / referenceImageEnd
+   * when the image should lock the first or last frame. HappyWan accepts up to
+   * 50 reference images here.
    *
    * MiniMax H3 r2v does not accept URL references; use `referenceImage` and
    * `contextImages`, which the SDK uploads through Sogni's asset path.
@@ -1000,10 +1030,11 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   lastFrameStrength?: number;
   /**
-   * Output video format. Defaults to 'mp4'; 'mov' is supported by Seedance 2.5.
+   * Output video format. Defaults to 'mp4'; 'mov' is supported by Seedance 2.5
+   * and HappyWan / HappyWan Prime.
    */
   outputFormat?: VideoOutputFormat;
-  /** Seedance 2.5 / MiniMax H3: export a final-frame image; refresh with job.getLastFrameUrl(). */
+  /** Seedance 2.5 / MiniMax H3 / HappyWan: export a final-frame image; refresh with job.getLastFrameUrl(). */
   returnLastFrame?: boolean;
   /**
    * SAM2 click coordinates for subject detection in animate-replace workflows.
@@ -1835,6 +1866,12 @@ export interface VideoEstimateRequest {
    * Optional estimate-only signal: non-empty list implies Seedance video-input pricing.
    */
   referenceVideoUrls?: string[];
+  /**
+   * Optional HappyWan / HappyWan Prime loose-reference task type
+   * (`'reference'`, `'edit'`, or `'extend'`). `'edit'` tells the pricing
+   * service to quote the input-derived edit output duration.
+   */
+  referenceTaskType?: ReferenceTaskType;
   /** Seedance 2.5: quote a 480p draft. It is priced the same as the same 480p job. */
   seedanceDraft?: boolean;
   /**

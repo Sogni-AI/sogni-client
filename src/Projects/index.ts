@@ -4287,6 +4287,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (params.seedanceDraftFinalResolution !== undefined) {
       query.set('seedanceDraftFinalResolution', params.seedanceDraftFinalResolution);
     }
+    if (params.referenceTaskType !== undefined) {
+      query.set('referenceTaskType', params.referenceTaskType);
+    }
     const queryString = query.toString();
     const r = await this.client.socket.get<EstimationResponse>(
       `/api/v1/job-video/estimate/${path}${queryString ? `?${queryString}` : ''}`
