@@ -1,3 +1,10 @@
+# [5.101.0](https://github.com/Sogni-AI/sogni-client/compare/v5.100.0...v5.101.0) (2026-12-07)
+
+
+### Features
+
+* **minimax-h3:** support opt-in video extension on MiniMax H3 Prism ([b919b6f](https://github.com/Sogni-AI/sogni-client/commit/b919b6f78f49bf69d04d19ef2775cda588f083ba))
+
 # [5.100.0](https://github.com/Sogni-AI/sogni-client/compare/v5.99.0...v5.100.0) (2026-12-05)
 
 
