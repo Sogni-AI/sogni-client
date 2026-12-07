@@ -1,6 +1,6 @@
 /**
- * Smoke tests for the SSO SDK surface (ssoLogin / ssoSignup / ssoLink,
- * MeData auth propagation, package exports).
+ * Smoke tests for the SSO SDK surface (ssoLogin / ssoSignup, MeData auth
+ * propagation, package exports).
  *
  * Runs against compiled `dist/` output so it also verifies public declaration
  * files and CommonJS imports after a real build.
@@ -107,11 +107,18 @@ async function run() {
   // ── exports ────────────────────────────────────────────────────────────────
   assert.equal(typeof AccountApi.prototype.ssoLogin, 'function', 'ssoLogin missing');
   assert.equal(typeof AccountApi.prototype.ssoSignup, 'function', 'ssoSignup missing');
-  assert.equal(typeof AccountApi.prototype.ssoLink, 'function', 'ssoLink missing');
   assert.deepEqual(rootExports.SSO_ERROR_CODES, SSO_ERROR_CODES, 'SSO_ERROR_CODES not re-exported');
-  assert.equal(SSO_ERROR_CODES.SSO_LINK_REQUIRED, 186);
-  assert.equal(SSO_ERROR_CODES.SSO_EMAIL_CHANGED, 187);
-  assert.equal(SSO_ERROR_CODES.SSO_LINK_EMAIL_MISMATCH, 188);
+  // The exact table: 187 and 188 are retired and must never come back.
+  assert.deepEqual(SSO_ERROR_CODES, {
+    ACCOUNT_ALREADY_EXISTS: 104,
+    ACCOUNT_DOESNT_EXIST: 105,
+    EMAIL_ALREADY_EXISTS: 141,
+    SSO_RESTRICTED: 184,
+    INVALID_IDP_TOKEN: 185,
+    SSO_LINK_REQUIRED: 186,
+    SSO_LOGIN_REQUIRED: 189,
+    EMAIL_REGISTERED_VIA_SSO: 190
+  });
 
   // ── ssoLogin: endpoint + payload + appSource default ───────────────────────
   {
@@ -175,119 +182,33 @@ async function run() {
     assert.equal(data.username, 'newuser');
   }
 
-  // ── ssoSignup + password: derived wallet, nonce, EIP-712 signature, token email ──
+  // ── ssoSignup: a single request, with the defaults ────────────────────────
   {
-    const client = makeStubClient();
-    const calls = [];
+    const { api, client } = makeApi();
+    const posts = [];
     client.rest.post = async (endpoint, body) => {
-      calls.push({ endpoint, body });
-      if (endpoint === '/v1/account/nonce') {
-        return { status: 'success', data: { nonce: 'NONCE-1' } };
-      }
-      return { status: 'success', data: { token: 't3', refreshToken: 'r3', username: 'pwuser' } };
+      posts.push({ endpoint, body });
+      return { status: 'success', data: { token: 't3', refreshToken: 'r3', username: 'plain' } };
     };
-    const signed = [];
-    const api = new AccountApi({
-      client,
-      eip712: {
-        async signTypedData(wallet, type, value) {
-          signed.push({ address: wallet.address, type, value });
-          return '0xSIGNED';
-        }
-      }
-    });
-    const payload = Buffer.from(JSON.stringify({ sub: 'g-1', email: 'Person@Example.com' }))
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-    const idToken = `eyJhbGciOiJSUzI1NiJ9.${payload}.sig`;
-    const expectedAddress = api.getWallet('pwuser', 'correct horse battery').address;
-
-    const data = await api.ssoSignup(
-      { provider: 'google', idToken, username: 'pwuser', password: 'correct horse battery' },
-      true
-    );
-    assert.equal(data.username, 'pwuser');
-    assert.deepEqual(
-      calls.map((c) => c.endpoint),
-      ['/v1/account/nonce', '/v1/account/sso/signup'],
-      'nonce must be fetched for the derived wallet before signup'
-    );
-    assert.deepEqual(calls[0].body, { walletAddress: expectedAddress });
-    assert.deepEqual(signed, [
+    await api.ssoSignup({ provider: 'apple', idToken: 'ID_TOKEN', username: 'plain' });
+    assert.deepEqual(posts, [
       {
-        address: expectedAddress,
-        type: 'signup',
-        value: {
+        endpoint: '/v1/account/sso/signup',
+        body: {
           appid: 'sso-test-appid',
-          username: 'pwuser',
-          email: 'Person@Example.com',
+          provider: 'apple',
+          idToken: 'ID_TOKEN',
+          username: 'plain',
           subscribe: 0,
-          walletAddress: expectedAddress,
-          nonce: 'NONCE-1'
+          appSource: 'sdk-test',
+          referralCode: undefined,
+          rememberMe: false
         }
       }
     ]);
-    assert.deepEqual(calls[1].body, {
-      appid: 'sso-test-appid',
-      provider: 'google',
-      idToken,
-      username: 'pwuser',
-      subscribe: 0,
-      appSource: 'sdk-test',
-      referralCode: undefined,
-      rememberMe: true,
-      email: 'Person@Example.com',
-      walletAddress: expectedAddress,
-      signature: '0xSIGNED'
-    });
-
-    // Without a password nothing about the wire format changes.
-    calls.length = 0;
-    await api.ssoSignup({ provider: 'google', idToken, username: 'pwuser' });
-    assert.deepEqual(
-      calls.map((c) => c.endpoint),
-      ['/v1/account/sso/signup']
-    );
-    assert.equal('walletAddress' in calls[0].body, false);
-    assert.equal('signature' in calls[0].body, false);
-
-    // A token without an email claim cannot set a password — fail before any call.
-    calls.length = 0;
-    const noEmail = `eyJhbGciOiJSUzI1NiJ9.${Buffer.from('{"sub":"a-1"}').toString('base64url')}.sig`;
-    await assert.rejects(
-      api.ssoSignup({
-        provider: 'apple',
-        idToken: noEmail,
-        username: 'pwuser',
-        password: 'x'.repeat(8)
-      }),
-      /no email address/
-    );
-    assert.equal(calls.length, 0);
-
-    const { readIdTokenEmail } = require('../dist/Account/index.js');
-    assert.equal(readIdTokenEmail(idToken), 'Person@Example.com');
-    assert.equal(readIdTokenEmail('not-a-jwt'), undefined);
-    assert.equal(readIdTokenEmail(noEmail), undefined);
   }
 
-  // ── ssoLink: endpoint + currentAccount.authMethods update ─────────────────
-  {
-    const { api, client } = makeApi();
-    client.rest._nextPayload = {
-      status: 'success',
-      data: { provider: 'google', authMethods: ['password', 'sso-google'] }
-    };
-    const data = await api.ssoLink('google', 'ID_TOKEN');
-    assert.equal(client.rest._lastCall.endpoint, '/v1/account/sso/link');
-    assert.deepEqual(client.rest._lastCall.body, { provider: 'google', idToken: 'ID_TOKEN' });
-    assert.deepEqual(data.authMethods, ['password', 'sso-google']);
-    assert.deepEqual(api.currentAccount.authMethods, ['password', 'sso-google']);
-  }
-
-  // ── me(): auth/authMethods propagation + legacy default ───────────────────
+  // ── me(): auth propagation + legacy default ───────────────────────────────
   {
     const { api, client } = makeApi();
     client.rest._nextPayload = {
@@ -297,13 +218,13 @@ async function run() {
         currentEmail: 'bob@example.com',
         walletAddress: '0xB0B',
         auth: 'sso-apple',
-        authMethods: ['password', 'sso-apple']
+        authMethods: ['sso-apple'] // still sent by the API; the SDK does not keep it
       }
     };
     await api.me();
     assert.equal(api.currentAccount.auth, 'sso-apple');
     assert.equal(api.currentAccount.isSsoSession, true);
-    assert.deepEqual(api.currentAccount.authMethods, ['password', 'sso-apple']);
+    assert.equal('authMethods' in api.currentAccount.toJSON(), false);
   }
   {
     // Older API server: no auth fields → grade defaults to password.
@@ -315,31 +236,30 @@ async function run() {
     await api.me();
     assert.equal(api.currentAccount.auth, 'password');
     assert.equal(api.currentAccount.isSsoSession, false);
-    assert.equal(api.currentAccount.authMethods, undefined);
   }
-
   {
-    // A read that changes nothing reports nothing: `authMethods` arrives as a new array
-    // every time, which once made every read announce `updated(['authMethods'])`, for
-    // password accounts too.
+    // The first read reports the account; an identical read reports nothing.
     const { api, client } = makeApi();
-    const me = (authMethods) => ({
+    const me = () => ({
       status: 'success',
-      data: { username: 'bob', currentEmail: 'b@e.com', walletAddress: '0xB0B', auth: 'password', authMethods }
+      data: {
+        username: 'bob',
+        currentEmail: 'b@e.com',
+        walletAddress: '0xB0B',
+        auth: 'sso-google',
+        authMethods: ['sso-google']
+      }
     });
     const updates = [];
     api.currentAccount.on('updated', (keys) => updates.push(keys));
-    client.rest._nextPayload = me(['password']);
+    client.rest._nextPayload = me();
     await api.me();
     assert.equal(updates.length, 1, 'the first read reports the account');
-    assert.ok(updates[0].includes('authMethods'));
-    client.rest._nextPayload = me(['password']);
+    assert.ok(updates[0].includes('auth'));
+    assert.equal(updates[0].includes('authMethods'), false);
+    client.rest._nextPayload = me();
     await api.me();
     assert.equal(updates.length, 1, 'an identical read must not report an update');
-    client.rest._nextPayload = me(['password', 'sso-google']);
-    await api.me();
-    assert.deepEqual(updates[1], ['authMethods'], 'a changed list reports authMethods alone');
-    assert.deepEqual(api.currentAccount.authMethods, ['password', 'sso-google']);
   }
 
   // ── CurrentAccount defaults + clear ───────────────────────────────────────
@@ -347,7 +267,6 @@ async function run() {
     const acct = new CurrentAccount();
     assert.equal(acct.auth, undefined);
     assert.equal(acct.isSsoSession, false);
-    assert.equal(acct.authMethods, undefined);
   }
 
   // ── cookie sessions: every sign-in names its account before authenticating ──

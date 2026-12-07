@@ -45,16 +45,6 @@ export interface SsoSignupParams {
   idToken: string;
   /** Sogni username to create, 4-20 characters. Validate with {@link AccountApi.validateUsername} first. */
   username: string;
-  /**
-   * Also set a password for the new account. The wallet is then derived from
-   * username+password on the device, exactly as {@link AccountApi.create} does, and
-   * the account is created as a username & password account with this provider's
-   * sign-in enabled from the start — instead of a Google/Apple-only account with a
-   * custodial wallet. The first session is a password session. Where the API does
-   * not offer this, the request is rejected with errorCode 200
-   * (`SSO_ERROR_CODES.SSO_FEATURE_DISABLED`): sign up without `password` then.
-   */
-  password?: string;
   subscribe?: boolean;
   referralCode?: string;
   /**
@@ -70,38 +60,27 @@ export interface SsoSignupData {
   username: string;
 }
 
-export interface SsoLinkData {
-  provider: SsoProvider;
-  authMethods: AuthMethod[];
-}
-
 /**
  * API `errorCode` values the SSO flows return. See the FE integration guide
  * for the full decision table (notably: 105 at `/sso/login` → offer signup
  * reusing the SAME id token; 186 → the email belongs to an existing password
- * account, route the user to password login + one-time SSO enable).
+ * account, route the user to password login).
  */
 export const SSO_ERROR_CODES = {
-  /** Signup: identity already registered (use ssoLogin). Link: already enabled, or identity owned by another account. */
+  /** Signup: identity already registered (use ssoLogin). */
   ACCOUNT_ALREADY_EXISTS: 104,
   /** Login: no account for this identity — offer signup with the same id token. */
   ACCOUNT_DOESNT_EXIST: 105,
-  /** Signup: email in use (non-linkable case). */
+  /** Signup: email in use. */
   EMAIL_ALREADY_EXISTS: 141,
   /** Operation not available to SSO-authenticated sessions. */
   SSO_RESTRICTED: 184,
   /** The identity provider token was rejected — restart provider sign-in. */
   INVALID_IDP_TOKEN: 185,
-  /** Email belongs to an existing password account — sign in with password, then enable SSO. */
+  /** Email belongs to an existing password account — sign in with the username and password. */
   SSO_LINK_REQUIRED: 186,
-  /** SSO sign-in disabled because the account email changed — use the password. */
-  SSO_EMAIL_CHANGED: 187,
-  /** Link rejected: provider email does not match the account email (includes Apple "Hide My Email"). */
-  SSO_LINK_EMAIL_MISMATCH: 188,
   /** Password login named a username owned by an SSO-native account — use `details.provider` sign-in. */
   SSO_LOGIN_REQUIRED: 189,
-  /** The API does not offer this feature: ssoSignup with `password` (400) or ssoLink (403). Sign up without `password`; do not offer linking. */
-  SSO_FEATURE_DISABLED: 200,
   /** Password signup used an email owned by an SSO account (`details.provider`). */
   EMAIL_REGISTERED_VIA_SSO: 190
 } as const;
@@ -151,12 +130,6 @@ export interface MeData {
    * Sogni API. Absent on older API servers — treat as `password`.
    */
   auth?: AuthMethod;
-  /**
-   * All sign-in methods available on the account (e.g. `['password']`,
-   * `['sso-google']`, or `['password', 'sso-apple']` for a linked account).
-   * Use for the settings "sign-in methods" card. Absent on older API servers.
-   */
-  authMethods?: AuthMethod[];
 }
 
 export interface BalanceData {

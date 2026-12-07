@@ -67,12 +67,6 @@ export interface AccountData {
    * `password` on older API servers.
    */
   auth?: AuthMethod;
-  /**
-   * All sign-in methods the account owns (e.g. `['password', 'sso-google']`
-   * for a password account that enabled Google sign-in). `undefined` until
-   * `/v1/account/me` has been fetched.
-   */
-  authMethods?: AuthMethod[];
 }
 
 function getDefaults(): AccountData {
@@ -100,8 +94,7 @@ function getDefaults(): AccountData {
     subscription: undefined,
     freeSparkLocked: undefined,
     freeSparkUnlockPath: undefined,
-    auth: undefined,
-    authMethods: undefined
+    auth: undefined
   };
 }
 
@@ -163,18 +156,12 @@ class CurrentAccount extends DataEntity<AccountData> {
     return this.data.auth;
   }
 
-  /** All sign-in methods the account owns. See {@link AccountData.authMethods}. */
-  get authMethods() {
-    return this.data.authMethods;
-  }
-
   /**
    * `true` when this session authenticated through Google/Apple sign-in and is
    * therefore capability-restricted (no `withdraw()`, approvals, email changes,
    * or other operations requiring a user wallet signature). A Google/Apple
    * account has no wallet key of its own; it withdraws only to a withdrawal
-   * address its owner registers, through the Sogni API. The step-up path is
-   * logout followed by password login.
+   * address its owner registers, through the Sogni API.
    */
   get isSsoSession(): boolean {
     return !!this.data.auth && this.data.auth.startsWith('sso-');
