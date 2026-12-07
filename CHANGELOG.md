@@ -1,3 +1,16 @@
+# [5.103.0](https://github.com/Sogni-AI/sogni-client/compare/v5.102.0...v5.103.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump @sogni-ai/sogni-protocol to 1.0.0-alpha.71 and sync parity ([02dc8c1](https://github.com/Sogni-AI/sogni-client/commit/02dc8c1e69e025ce4ad9ff8c8e33b2fbabdec967))
+* **video:** forward HappyWan estimate task type, fix ChatTools routing, and align schemas ([cb2f2f8](https://github.com/Sogni-AI/sogni-client/commit/cb2f2f8c03a9234775f49d484371c4cc2447542f))
+
+
+### Features
+
+* **video:** add HappyWan and HappyWan Prime model support ([79694d5](https://github.com/Sogni-AI/sogni-client/commit/79694d594e8d05da3ddc60b39724cf664fb3edb2))
+
 # [5.102.0](https://github.com/Sogni-AI/sogni-client/compare/v5.101.0...v5.102.0) (2026-12-07)
 
 
