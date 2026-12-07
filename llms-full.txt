@@ -1214,10 +1214,10 @@ optional native audio (default on) in 480p, 720p, or 1080p across `adaptive`,
 anchors or up to 50 images, 10 videos (each 2-45s, 45s total), and 10 audios
 (each 2-45s, 45s total) referenced with bare `Image 1`, `Video 1`, and `Audio 1`
 labels, plus optional `referenceTaskType` (`reference`, `edit`, or `extend`;
-`edit` and `extend` require at least one reference video). First/last-frame
-anchors and loose references are mutually exclusive, document/webpage URLs are
-unsupported, `negativePrompt` is omitted, and regular human faces work cleanly
-without a separate likeness consent agreement.
+`edit` and `extend` require at least one reference video). First/last-frame anchors (including last-frame-only) and loose references are
+mutually exclusive, document/webpage URLs are unsupported, `negativePrompt` and
+`promptExtend` are omitted, Alibaba ignores `seed` (non-deterministic), and
+regular human faces work cleanly without a separate likeness consent agreement.
 
 ```javascript
 const project = await sogni.projects.create({

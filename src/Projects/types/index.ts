@@ -1849,6 +1849,12 @@ export interface VideoEstimateRequest {
    * Optional estimate-only signal: non-empty list implies Seedance video-input pricing.
    */
   referenceVideoUrls?: string[];
+  /**
+   * Optional HappyWan / HappyWan Prime loose-reference task type
+   * (`'reference'`, `'edit'`, or `'extend'`). `'edit'` tells the pricing
+   * service to quote the input-derived edit output duration.
+   */
+  referenceTaskType?: ReferenceTaskType;
   /** Seedance 2.5: quote a 480p draft. It is priced the same as the same 480p job. */
   seedanceDraft?: boolean;
   /**

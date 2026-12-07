@@ -1102,6 +1102,23 @@ export const MINIMAX_H3_T2V_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
 };
 
 /**
+ * HappyWan and HappyWan Prime unified asset capabilities.
+ *
+ * Both models accept optional first/last-frame anchors or loose image, video,
+ * and audio references (frame anchors and loose references are mutually
+ * exclusive, enforced by `validateHappywanReferenceAssets`). Neither model
+ * accepts LTX speaker audio-identity or inpaint masks.
+ */
+export const HAPPYWAN_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
+  referenceImage: 'optional',
+  referenceImageEnd: 'optional',
+  referenceAudio: 'optional',
+  referenceAudioIdentity: 'forbidden',
+  referenceVideo: 'optional',
+  referenceMask: 'forbidden'
+};
+
+/**
  * One reference image, resolved to the upload slot that carries it.
  */
 export interface VideoContextImageSlot {
@@ -1238,6 +1255,9 @@ export function getVideoAssetRequirements(
 ): Record<VideoAssetKey, AssetRequirement> | null {
   const workflowType = getVideoWorkflowType(modelId);
   if (!workflowType) return null;
+  if (isHappywanModel(modelId)) {
+    return HAPPYWAN_ASSETS;
+  }
   // MiniMax H3 Control: a prepared controlVideo can stand in for the source, and
   // the server refuses a voice reference.
   if (isMinimaxH3ControlModel(modelId)) {

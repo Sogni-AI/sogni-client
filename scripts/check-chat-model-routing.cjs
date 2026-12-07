@@ -1292,7 +1292,7 @@ assert.throws(
       { ...minimaxH3Params, referenceImageUrls: ['https://example.com/a.jpg'] },
       minimaxH3Options
     ),
-  /supported only by Seedance and Wan 3 models/
+  /supported only by Seedance, Wan 3, and HappyWan models/
 );
 
 // contextImages is the r2v transport and nothing else's.

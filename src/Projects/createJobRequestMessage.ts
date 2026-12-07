@@ -240,7 +240,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'External reference URLs are supported only by Seedance and Wan 3 models.'
+      message: 'External reference URLs are supported only by Seedance, Wan 3, and HappyWan models.'
     });
   }
 
@@ -2223,7 +2223,7 @@ function applyVideoParams(
       keyFrame.referenceFidelityInputIssue = 'missing';
     }
   }
-  if (params.promptExtend !== undefined) {
+  if (params.promptExtend !== undefined && !isHappywanModel(params.modelId)) {
     keyFrame.promptExtend = params.promptExtend;
   }
   if (params.watermark !== undefined && !isWan3Model(params.modelId) && !isHappywanModel(params.modelId)) {
