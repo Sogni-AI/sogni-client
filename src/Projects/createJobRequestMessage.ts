@@ -62,6 +62,7 @@ import {
   isHappyhorseModel,
   isWan3Model,
   isWan3EnhancedModel,
+  isHappywanModel,
   isMinimaxH3Model,
   isMinimaxH3TurboModel,
   isMinimaxH3BalancedModel,
@@ -178,17 +179,27 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
   const exportError =
     params.outputFormat !== undefined && !['mp4', 'mov'].includes(params.outputFormat)
       ? 'Video outputFormat must be mp4 or mov.'
-      : params.outputFormat === 'mov' && !isSeedance25Model(params.modelId)
-        ? 'MOV output is supported only by Seedance 2.5.'
+      : params.outputFormat === 'mov' &&
+          !isSeedance25Model(params.modelId) &&
+          !isHappywanModel(params.modelId)
+        ? 'MOV output is supported only by Seedance 2.5 and HappyWan.'
         : params.returnLastFrame !== undefined && typeof params.returnLastFrame !== 'boolean'
           ? 'returnLastFrame must be a boolean.'
           : params.returnLastFrame === true &&
               !isSeedance25Model(params.modelId) &&
-              !isMinimaxH3Model(params.modelId)
-            ? 'Last-frame export is supported only by Seedance 2.5 and MiniMax H3.'
+              !isMinimaxH3Model(params.modelId) &&
+              !isHappywanModel(params.modelId)
+            ? 'Last-frame export is supported only by Seedance 2.5, MiniMax H3, and HappyWan.'
             : undefined;
   if (exportError) {
     throw new ApiError(400, { status: 'error', errorCode: 0, message: exportError });
+  }
+  if (params.referenceTaskType !== undefined && !isHappywanModel(params.modelId)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'referenceTaskType is supported only by HappyWan and HappyWan Prime.'
+    });
   }
   validateSeedanceDraftFields(params);
   validateSeedanceDraftFinalize(params);
@@ -202,6 +213,10 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
       errorCode: 0,
       message: 'HappyHorse has been retired. Select an available video model.'
     });
+  }
+  if (isHappywanModel(params.modelId)) {
+    validateHappywanReferenceAssets(params);
+    return;
   }
   if (isWan3Model(params.modelId)) {
     validateWan3ReferenceAssets(params);
@@ -1127,10 +1142,165 @@ function validateWan3ReferenceAssets(params: VideoProjectParams): void {
   }
 }
 
+/**
+ * HappyWan and HappyWan Prime unified request validation.
+ *
+ * Supports text-to-video, first/last-frame anchors, and loose multimodal
+ * references (up to 50 images, 10 videos, 10 audios; 70 max total) with
+ * optional `referenceTaskType` (`reference`, `edit`, or `extend`). Frame
+ * anchors and loose references are mutually exclusive, and document/webpage
+ * context URLs are unsupported.
+ */
+function validateHappywanReferenceAssets(params: VideoProjectParams): void {
+  for (const field of ['referenceImageUrls', 'referenceVideoUrls', 'referenceAudioUrls'] as const) {
+    validateReferenceUrlArray(params[field], field);
+  }
+  if (params.referenceFileUrl !== undefined || params.referenceLinkUrl !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan does not support document or webpage references.'
+    });
+  }
+  if (params.seedanceTaskType !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'Use referenceTaskType instead of seedanceTaskType for HappyWan.'
+    });
+  }
+  if (params.smartDuration !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'HappyWan does not support smartDuration. Send an explicit duration between 2 and 45 seconds instead.'
+    });
+  }
+  if (params.fps !== undefined && params.fps !== 24) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan output is fixed at 24 fps.'
+    });
+  }
+  const allowedRatios = new Set(['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16']);
+  if (params.ratio !== undefined && !allowedRatios.has(params.ratio)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan ratio must be adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, or 9:16.'
+    });
+  }
+  if (params.referenceAudioIdentity || params.referenceMask) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan does not support audio-identity or mask inputs.'
+    });
+  }
+  if (params.seed !== undefined) {
+    const seed = Number(params.seed);
+    if (!Number.isInteger(seed) || seed < 0 || seed > 2_147_483_647) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'HappyWan seed must be an integer from 0 through 2147483647.'
+      });
+    }
+  }
+  const taskType = params.referenceTaskType;
+  if (taskType !== undefined && !new Set(['reference', 'edit', 'extend']).has(taskType as string)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'referenceTaskType must be reference, edit, or extend.'
+    });
+  }
+
+  const looseImageCount = asReferenceUrlArray(params.referenceImageUrls).length;
+  const videoCount =
+    (params.referenceVideo ? 1 : 0) + asReferenceUrlArray(params.referenceVideoUrls).length;
+  const audioCount =
+    (params.referenceAudio ? 1 : 0) + asReferenceUrlArray(params.referenceAudioUrls).length;
+  const hasFrameAnchors = Boolean(params.referenceImage || params.referenceImageEnd);
+  const hasLooseReferences = looseImageCount > 0 || videoCount > 0 || audioCount > 0;
+  const totalLooseReferences = looseImageCount + videoCount + audioCount;
+
+  if (hasFrameAnchors && hasLooseReferences) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'HappyWan first/last-frame anchors cannot be combined with loose image, video, or audio references.'
+    });
+  }
+  if (taskType !== undefined && hasFrameAnchors) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'referenceTaskType is for HappyWan loose-reference, edit, or extend requests; omit it for first/last-frame generation.'
+    });
+  }
+  if ((taskType === 'edit' || taskType === 'extend') && videoCount === 0) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: `HappyWan ${taskType} requires at least one reference video.`
+    });
+  }
+  if (taskType === 'reference' && !hasLooseReferences) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan reference requires at least one loose image, video, or audio reference.'
+    });
+  }
+  if (looseImageCount > 50) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan supports at most 50 reference images.'
+    });
+  }
+  if (videoCount > 10) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan supports at most 10 reference videos.'
+    });
+  }
+  if (audioCount > 10) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan supports at most 10 reference audio clips.'
+    });
+  }
+  if (totalLooseReferences > 70) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan supports at most 70 total reference assets.'
+    });
+  }
+  if (!String(params.positivePrompt || '').trim() && !hasFrameAnchors && !hasLooseReferences) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'HappyWan requires a prompt or at least one media input.'
+    });
+  }
+}
+
 function getMaxVideoDuration(modelId: string): number {
   if (isMinimaxH3Model(modelId)) {
     // 362 frames at a fixed 24fps, the top of the H3 frame grid.
     return MINIMAX_H3_MAX_DURATION;
+  }
+  if (isHappywanModel(modelId)) {
+    return 45;
   }
   if (isSeedance25Model(modelId)) {
     // Seedance 2.5 renders up to 30s in a single call; 2.0/Mini cap at 15s.
@@ -2056,7 +2226,7 @@ function applyVideoParams(
   if (params.promptExtend !== undefined) {
     keyFrame.promptExtend = params.promptExtend;
   }
-  if (params.watermark !== undefined && !isWan3Model(params.modelId)) {
+  if (params.watermark !== undefined && !isWan3Model(params.modelId) && !isHappywanModel(params.modelId)) {
     keyFrame.watermark = params.watermark;
   }
   if (params.ratio !== undefined) {
@@ -2067,6 +2237,9 @@ function applyVideoParams(
   }
   if (params.seedanceTaskType !== undefined) {
     keyFrame.seedanceTaskType = params.seedanceTaskType;
+  }
+  if (params.referenceTaskType !== undefined) {
+    keyFrame.referenceTaskType = params.referenceTaskType;
   }
   if (params.seedanceDraft === true) {
     keyFrame.seedanceDraft = true;
@@ -2111,7 +2284,7 @@ function applyVideoParams(
       ? 1 / (params.fps ?? 24)
       : isMinimaxH3Model(params.modelId)
         ? MINIMAX_H3_MIN_DURATION
-        : isWan3Model(params.modelId)
+        : isWan3Model(params.modelId) || isHappywanModel(params.modelId)
           ? 2
           : isHappyhorseModel(params.modelId)
             ? 3
@@ -2177,7 +2350,7 @@ function applyVideoParams(
 
   // Control parameters for LTX 2.5/2.3 v2v and MiniMax H3 Control. Without a
   // controlNet, the server runs MiniMax H3 Control with depth.
-  if (params.controlNet) {
+  if (params.controlNet && !isHappywanModel(params.modelId)) {
     keyFrame.currentControlNetsJob = getVideoControlNet(
       params.controlNet,
       isMinimaxH3ControlModel(params.modelId)
@@ -2185,21 +2358,31 @@ function applyVideoParams(
   }
 
   // Detailer LoRA strength for LTX 2.5/2.3 v2v IC-Control workflows
-  if (params.detailerStrength !== undefined) {
+  if (params.detailerStrength !== undefined && !isHappywanModel(params.modelId)) {
     keyFrame.detailerStrength = params.detailerStrength;
   }
 
   // Validate and set video dimensions (minimum 480px for Wan 2.2 models).
-  // Seedance is exempt: the server reads only a ratio and a resolution band
-  // (by area) from its canvas, and Seedance's own 21:9 480p size is 992x432.
+  // Seedance and HappyWan are exempt: the server reads only a ratio and a
+  // resolution band (by area) from their canvas, and 21:9 480p is 992x432
+  // (while HappyWan 21:9 1080p is 2206x946).
   if (params.width && params.height) {
-    if (isMinimaxH3Model(params.modelId) || isSeedanceModel(params.modelId)) {
+    if (
+      isMinimaxH3Model(params.modelId) ||
+      isSeedanceModel(params.modelId) ||
+      isHappywanModel(params.modelId)
+    ) {
       keyFrame.width = Number(params.width);
       keyFrame.height = Number(params.height);
     } else {
       keyFrame.width = validateVideoSize(params.width, 'width');
       keyFrame.height = validateVideoSize(params.height, 'height');
     }
+  }
+
+  if (isHappywanModel(params.modelId)) {
+    delete keyFrame.steps;
+    delete keyFrame.guidanceScale;
   }
 
   // Outpaint canvas anchor for distilled LTX 2.5 or LTX 2.3 v2v workflows

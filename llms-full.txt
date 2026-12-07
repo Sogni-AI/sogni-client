@@ -1203,6 +1203,37 @@ const project = await sogni.projects.create({
 });
 ```
 
+HAPPYWAN & HAPPYWAN PRIME (external API):
+
+HappyWan (`happywan`, Standard) and HappyWan Prime (`happywan-prime`, Fast,
+identical capabilities with faster completion) are Alibaba's unified external-API
+video models, Premium Spark-only. They render 2-45 seconds at fixed 24fps with
+optional native audio (default on) in 480p, 720p, or 1080p across `adaptive`,
+`21:9`, `16:9`, `4:3`, `1:1`, `3:4`, and `9:16` ratios, with `outputFormat`
+(`mp4` or `mov`) and `returnLastFrame` JPEG export. They accept first/last-frame
+anchors or up to 50 images, 10 videos (each 2-45s, 45s total), and 10 audios
+(each 2-45s, 45s total) referenced with bare `Image 1`, `Video 1`, and `Audio 1`
+labels, plus optional `referenceTaskType` (`reference`, `edit`, or `extend`;
+`edit` and `extend` require at least one reference video). First/last-frame
+anchors and loose references are mutually exclusive, document/webpage URLs are
+unsupported, `negativePrompt` is omitted, and regular human faces work cleanly
+without a separate likeness consent agreement.
+
+```javascript
+const project = await sogni.projects.create({
+  type: 'video',
+  network: 'fast',
+  modelId: 'happywan-prime',
+  positivePrompt: 'A slow tracking shot along a rain-lit Tokyo alleyway with footsteps and distant jazz',
+  duration: 5,
+  width: 1920,
+  height: 1080,
+  outputFormat: 'mov',
+  returnLastFrame: true,
+  tokenType: 'spark'
+});
+```
+
 MINIMAX H3 STANDARD, CONTROL, BALANCED, LIGHTX2V TURBO, AND FASTH3 TURBO (Sogni workers, native video + audio):
 
 MiniMax H3 generates video and 32kHz stereo audio jointly in one pass on Sogni's

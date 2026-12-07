@@ -29,6 +29,7 @@ const {
   calculateVideoFrames,
   getVideoAssetRequirements,
   isHappyhorseModel,
+  isHappywanModel,
   isLtx2Model,
   isMinimaxH3BalancedModel,
   isMinimaxH3FastH3ReferenceModel,
@@ -363,6 +364,42 @@ assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.wan3), {
   height: 1080,
   fps: 30
 });
+assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.happywan), {
+  width: 1920,
+  height: 1080,
+  fps: 24
+});
+assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.happywanPrime), {
+  width: 1920,
+  height: 1080,
+  fps: 24
+});
+for (const modelId of ['happywan', 'happywan-prime']) {
+  assert.equal(isHappywanModel(modelId), true);
+  assert.equal(isVideoModel(modelId), true);
+  assert.equal(getVideoWorkflowType(modelId), 't2v');
+}
+for (const alias of ['happywan', 'happy-wan', 'happywan-1.0', 'happywan-video', 'happywan-standard']) {
+  assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'happywan');
+  assert.equal(resolveHostedToolModelSelector('animate_photo', { videoModel: alias }), 'happywan');
+  assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'happywan');
+  assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'happywan');
+}
+for (const alias of ['happywan-prime', 'happy-wan-prime', 'happywan-fast', 'happywan-1.0-prime']) {
+  assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'happywan-prime');
+  assert.equal(resolveHostedToolModelSelector('animate_photo', { videoModel: alias }), 'happywan-prime');
+  assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'happywan-prime');
+  assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'happywan-prime');
+}
+{
+  const happywanPool = [
+    { id: 'happywan', media: 'video' },
+    { id: 'happywan-prime', media: 'video' }
+  ];
+  for (const wf of ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v', 'v2v']) {
+    assert.deepEqual(filterVideoModelsByWorkflow(happywanPool, [wf]), ['happywan', 'happywan-prime']);
+  }
+}
 
 for (const [unknown, predicate] of [
   ['ltx26-22b-int8_t2v_distilled', isLtx2Model],

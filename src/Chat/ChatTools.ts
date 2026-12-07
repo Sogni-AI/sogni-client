@@ -771,6 +771,10 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(args.referenceTaskType !== undefined
+        ? { referenceTaskType: args.referenceTaskType }
+        : {}),
+      ...(args.ratio !== undefined ? { ratio: args.ratio } : {}),
       modelId,
       positivePrompt: args.prompt as string,
       numberOfMedia: getVariationCount(args, options),
@@ -1076,6 +1080,10 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(args.referenceTaskType !== undefined
+        ? { referenceTaskType: args.referenceTaskType }
+        : {}),
+      ...(args.ratio !== undefined ? { ratio: args.ratio } : {}),
       modelId,
       positivePrompt: args.prompt as string,
       numberOfMedia: getVariationCount(args, options),
