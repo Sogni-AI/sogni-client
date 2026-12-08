@@ -47,7 +47,16 @@ const HAPPYHORSE_VIDEO_MODEL_IDS = new Set([
   'happyhorse-1.1-r2v'
 ]);
 const WAN3_VIDEO_MODEL_IDS = new Set(['wan3.0-video', 'wan3.0-spicy-video']);
-const HAPPYWAN_VIDEO_MODEL_IDS = new Set(['happywan', 'happywan-prime']);
+const HAPPYWAN_VIDEO_MODEL_IDS = new Set([
+  'happywan',
+  'happywan-prime',
+  'happywan-uncensored',
+  'happywan-prime-uncensored'
+]);
+const HAPPYWAN_UNCENSORED_VIDEO_MODEL_IDS = new Set([
+  'happywan-uncensored',
+  'happywan-prime-uncensored'
+]);
 const MINIMAX_H3_VIDEO_MODEL_IDS = new Set([
   MINIMAX_H3_CONTROL_MODEL_ID,
   'minimax-h3-fl2va-fp8_t2v',
@@ -437,16 +446,24 @@ export function isWan3EnhancedModel(modelId: string): boolean {
 }
 
 /**
- * Check if a model ID is Alibaba's HappyWan or HappyWan Prime video model.
+ * Check if a model ID is a HappyWan or HappyWan Prime video model (including
+ * the uncensored variants).
  *
- * `happywan` (Standard) and `happywan-prime` (Fast, identical capabilities with
- * faster completion) are unified external API video models supporting 2-45s at
- * fixed 24fps, 480p/720p/1080p, native audio, MP4/MOV output, last-frame export,
- * first/last-frame anchors, and up to 50 images, 10 videos, and 10 audios
- * (up to 70 total) with optional `referenceTaskType` (`reference` / `edit` / `extend`).
+ * `happywan` (Standard), `happywan-prime` (Fast, identical capabilities with
+ * faster completion), `happywan-uncensored` (HappyWan Uncensored), and
+ * `happywan-prime-uncensored` (HappyWan Prime Uncensored) are unified external
+ * API video models supporting 2-45s at fixed 24fps, 480p/720p/1080p, native
+ * audio, MP4/MOV output, last-frame export, first/last-frame anchors, and up to
+ * 50 images, 10 videos, and 10 audios (up to 70 total) with optional
+ * `referenceTaskType` (`reference` / `edit` / `extend`).
  */
 export function isHappywanModel(modelId: string): boolean {
   return HAPPYWAN_VIDEO_MODEL_IDS.has(modelId);
+}
+
+/** Check if a model ID is an uncensored HappyWan video model. */
+export function isHappywanUncensoredModel(modelId: string): boolean {
+  return HAPPYWAN_UNCENSORED_VIDEO_MODEL_IDS.has(modelId);
 }
 
 /**

@@ -135,17 +135,23 @@ export function isMinimaxH3Model(modelId) {
 }
 
 /**
- * Check if a model ID is Alibaba's HappyWan or HappyWan Prime video model.
+ * Check if a model ID is a HappyWan or HappyWan Prime video model (including
+ * the uncensored variants).
  *
- * `happywan` (Standard) and `happywan-prime` (Fast) generate at fixed 24fps
- * for 2-45 seconds in 480p, 720p, or 1080p with native audio, MP4/MOV output,
- * and last-frame export.
+ * `happywan`, `happywan-prime`, `happywan-uncensored`, and
+ * `happywan-prime-uncensored` generate at fixed 24fps for 2-45 seconds in 480p,
+ * 720p, or 1080p with native audio, MP4/MOV output, and last-frame export.
  *
  * @param {string} modelId - The model ID to check
  * @returns {boolean} True if this is a HappyWan model
  */
 export function isHappywanModel(modelId) {
-  return modelId === 'happywan' || modelId === 'happywan-prime';
+  return (
+    modelId === 'happywan' ||
+    modelId === 'happywan-prime' ||
+    modelId === 'happywan-uncensored' ||
+    modelId === 'happywan-prime-uncensored'
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ const {
   getVideoAssetRequirements,
   isExternalApiVideoModel,
   isHappywanModel,
+  isHappywanUncensoredModel,
   isVideoModel,
   getVideoWorkflowType
 } = require('../dist/Projects/utils/index.js');
@@ -23,7 +24,13 @@ const {
 } = require('../dist/Chat/tools.js');
 const sdk = require('../dist/index.js');
 
-const MODELS = ['happywan', 'happywan-prime'];
+const MODELS = [
+  'happywan',
+  'happywan-prime',
+  'happywan-uncensored',
+  'happywan-prime-uncensored'
+];
+const UNCENSORED_MODELS = new Set(['happywan-uncensored', 'happywan-prime-uncensored']);
 const VIDEO_OPTIONS = {
   type: 'video',
   width: { min: 432, max: 2206, step: 2, default: 1920 },
@@ -57,10 +64,13 @@ function urls(prefix, count, extension) {
 }
 
 assert.equal(typeof sdk.isHappywanModel, 'function');
+assert.equal(typeof sdk.isHappywanUncensoredModel, 'function');
 
 for (const modelId of MODELS) {
   assert.equal(isHappywanModel(modelId), true);
   assert.equal(sdk.isHappywanModel(modelId), true);
+  assert.equal(isHappywanUncensoredModel(modelId), UNCENSORED_MODELS.has(modelId));
+  assert.equal(sdk.isHappywanUncensoredModel(modelId), UNCENSORED_MODELS.has(modelId));
   assert.equal(isVideoModel(modelId), true);
   assert.equal(isExternalApiVideoModel(modelId), true);
   assert.equal(getVideoWorkflowType(modelId), 't2v');
@@ -89,10 +99,12 @@ for (const modelId of MODELS) {
   }
 
   // Default T2V request: fixed 24fps, suppresses negativePrompt/steps/guidance/controlNet/detailer/promptExtend/watermark.
+  // Uncensored variants also omit seed on the wire (while standard/prime preserve existing behavior).
   const base = request(modelId, {
     negativePrompt: 'blurry',
     steps: 20,
     guidance: 7.5,
+    seed: 12345,
     controlNet: { name: 'depth', strength: 0.8 },
     detailerStrength: 0.6,
     promptExtend: false,
@@ -109,6 +121,12 @@ for (const modelId of MODELS) {
   assert.equal(base.keyFrames[0].detailerStrength, undefined);
   assert.equal(base.keyFrames[0].promptExtend, undefined);
   assert.equal(base.keyFrames[0].watermark, undefined);
+  if (UNCENSORED_MODELS.has(modelId)) {
+    assert.equal(base.keyFrames[0].seed, undefined);
+    assert.equal('seed' in base.keyFrames[0], false);
+  } else {
+    assert.equal(base.keyFrames[0].seed, 12345);
+  }
 
   // Duration boundaries: 2..45s at 24fps.
   assert.equal(request(modelId, { duration: 2 }).keyFrames[0].frames, 49);
@@ -314,7 +332,9 @@ async function checkEstimateAndChatTools() {
     async waitForModels() {
       return [
         { id: 'happywan', media: 'video', workerCount: 10 },
-        { id: 'happywan-prime', media: 'video', workerCount: 10 }
+        { id: 'happywan-prime', media: 'video', workerCount: 10 },
+        { id: 'happywan-uncensored', media: 'video', workerCount: 10 },
+        { id: 'happywan-prime-uncensored', media: 'video', workerCount: 10 }
       ];
     },
     async create(params) {

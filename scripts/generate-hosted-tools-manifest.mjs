@@ -114,7 +114,9 @@ if (generateVideoModel) {
       'wan3.0-video',
       'wan3.0-spicy-video',
       'happywan',
-      'happywan-prime'
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
     ])
   ];
   // FastH3 Reference gives the FastH3 tier a reference-to-video selector, so the
@@ -146,6 +148,10 @@ if (generateVideoModel) {
   generateVideoModel.description = appendDescriptionOnce(
     generateVideoModel.description,
     '"happywan" (Alibaba HappyWan Standard) and "happywan-prime" (Alibaba HappyWan Prime, faster completion with identical capabilities) render 2-45s at fixed 24 fps with optional native audio, 480p/720p/1080p, adaptive and fixed ratios including 21:9, MP4/MOV output, last-frame export (returnLastFrame), first/last-frame anchors, and up to 50 images, 10 videos (2-45s each, 45s total), and 10 audios (2-45s each, 45s total) referenced with bare Image 1/Video 1/Audio 1 tags. Use referenceTaskType ("reference", "edit", or "extend"; edit and extend require at least one reference video) for multimodal reference, video editing, or video extension. Regular human faces work cleanly without a separate likeness consent agreement.'
+  );
+  generateVideoModel.description = appendDescriptionOnce(
+    generateVideoModel.description,
+    '"happywan-uncensored" (HappyWan Uncensored) and "happywan-prime-uncensored" (HappyWan Prime Uncensored) are the uncensored variants with identical capabilities, modes, resolutions, durations, reference limits, and output options; choose them only when requested and never swap them in for "happywan" or "happywan-prime" otherwise.'
   );
   const generateVideoProps = generateVideoTool?.function?.parameters?.properties;
   if (generateVideoProps?.duration && typeof generateVideoProps.duration.maximum === 'number') {
@@ -255,7 +261,9 @@ for (const toolName of ['animate_photo', 'sound_to_video']) {
     'wan3.0-video',
     'wan3.0-spicy-video',
     'happywan',
-    'happywan-prime'
+    'happywan-prime',
+    'happywan-uncensored',
+    'happywan-prime-uncensored'
   ])];
   const props = tool?.function?.parameters?.properties;
   if (props?.ratio && Array.isArray(props.ratio.enum)) {
@@ -287,14 +295,31 @@ const videoToVideoTool = manifest.tools?.find((candidate) => candidate?.function
 const videoToVideoProps = videoToVideoTool?.function?.parameters?.properties;
 if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.enum)) {
   const existing = videoToVideoProps.videoModel.enum.filter(
-    (entry) => entry !== 'happywan' && entry !== 'happywan-prime'
+    (entry) =>
+      entry !== 'happywan' &&
+      entry !== 'happywan-prime' &&
+      entry !== 'happywan-uncensored' &&
+      entry !== 'happywan-prime-uncensored'
   );
   const h3ControlIndex = existing.indexOf('minimax-h3-control');
   if (h3ControlIndex !== -1) {
-    existing.splice(h3ControlIndex, 0, 'happywan', 'happywan-prime');
+    existing.splice(
+      h3ControlIndex,
+      0,
+      'happywan',
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
+    );
     videoToVideoProps.videoModel.enum = existing;
   } else {
-    videoToVideoProps.videoModel.enum = [...existing, 'happywan', 'happywan-prime'];
+    videoToVideoProps.videoModel.enum = [
+      ...existing,
+      'happywan',
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
+    ];
   }
   if (videoToVideoProps.duration && typeof videoToVideoProps.duration.maximum === 'number') {
     videoToVideoProps.duration.maximum = Math.max(videoToVideoProps.duration.maximum, 45);
@@ -318,7 +343,9 @@ if (replaceSegmentModel) {
     ...new Set([
       ...(Array.isArray(replaceSegmentModel.enum) ? replaceSegmentModel.enum : []),
       'happywan',
-      'happywan-prime'
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
     ])
   ];
 }
@@ -331,7 +358,9 @@ if (extendVideoModel) {
     ...new Set([
       ...(Array.isArray(extendVideoModel.enum) ? extendVideoModel.enum : []),
       'happywan',
-      'happywan-prime'
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
     ])
   ];
   if (extendVideoProps?.duration && typeof extendVideoProps.duration.maximum === 'number') {

@@ -374,7 +374,17 @@ assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.happywanPrime), {
   height: 1080,
   fps: 24
 });
-for (const modelId of ['happywan', 'happywan-prime']) {
+assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.happywanUncensored), {
+  width: 1920,
+  height: 1080,
+  fps: 24
+});
+assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.happywanPrimeUncensored), {
+  width: 1920,
+  height: 1080,
+  fps: 24
+});
+for (const modelId of ['happywan', 'happywan-prime', 'happywan-uncensored', 'happywan-prime-uncensored']) {
   assert.equal(isHappywanModel(modelId), true);
   assert.equal(isVideoModel(modelId), true);
   assert.equal(getVideoWorkflowType(modelId), 't2v');
@@ -391,13 +401,46 @@ for (const alias of ['happywan-prime', 'happy-wan-prime', 'happywan-fast', 'happ
   assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'happywan-prime');
   assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'happywan-prime');
 }
+for (const alias of [
+  'happywan-uncensored',
+  'happy-wan-uncensored',
+  'happywan-1.0-uncensored',
+  'happywan-spicy',
+  'happywan-video-uncensored',
+  'happywan-standard-uncensored'
+]) {
+  assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'happywan-uncensored');
+  assert.equal(resolveHostedToolModelSelector('animate_photo', { videoModel: alias }), 'happywan-uncensored');
+  assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'happywan-uncensored');
+  assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'happywan-uncensored');
+}
+for (const alias of [
+  'happywan-prime-uncensored',
+  'happy-wan-prime-uncensored',
+  'happywan-fast-uncensored',
+  'happywan-turbo-uncensored',
+  'happywan-1.0-prime-uncensored',
+  'happywan-prime-spicy'
+]) {
+  assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'happywan-prime-uncensored');
+  assert.equal(resolveHostedToolModelSelector('animate_photo', { videoModel: alias }), 'happywan-prime-uncensored');
+  assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'happywan-prime-uncensored');
+  assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'happywan-prime-uncensored');
+}
 {
   const happywanPool = [
     { id: 'happywan', media: 'video' },
-    { id: 'happywan-prime', media: 'video' }
+    { id: 'happywan-prime', media: 'video' },
+    { id: 'happywan-uncensored', media: 'video' },
+    { id: 'happywan-prime-uncensored', media: 'video' }
   ];
   for (const wf of ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v', 'v2v']) {
-    assert.deepEqual(filterVideoModelsByWorkflow(happywanPool, [wf]), ['happywan', 'happywan-prime']);
+    assert.deepEqual(filterVideoModelsByWorkflow(happywanPool, [wf]), [
+      'happywan',
+      'happywan-prime',
+      'happywan-uncensored',
+      'happywan-prime-uncensored'
+    ]);
   }
 }
 

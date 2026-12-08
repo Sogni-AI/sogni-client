@@ -63,6 +63,7 @@ import {
   isWan3Model,
   isWan3EnhancedModel,
   isHappywanModel,
+  isHappywanUncensoredModel,
   isMinimaxH3Model,
   isMinimaxH3TurboModel,
   isMinimaxH3BalancedModel,
@@ -2473,6 +2474,9 @@ function applyVideoParams(
   if (isHappywanModel(params.modelId)) {
     delete keyFrame.steps;
     delete keyFrame.guidanceScale;
+    if (isHappywanUncensoredModel(params.modelId)) {
+      delete keyFrame.seed;
+    }
   }
 
   // Outpaint canvas anchor for distilled LTX 2.5 or LTX 2.3 v2v workflows
