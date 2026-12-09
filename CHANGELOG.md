@@ -1,3 +1,10 @@
+# [5.104.0](https://github.com/Sogni-AI/sogni-client/compare/v5.103.0...v5.104.0) (2026-12-09)
+
+
+### Features
+
+* **video:** add HappyWan Uncensored and Prime Uncensored support ([17467e3](https://github.com/Sogni-AI/sogni-client/commit/17467e3b68ee449b8d6d55c9d3dca6590ed68b38))
+
 # [5.103.0](https://github.com/Sogni-AI/sogni-client/compare/v5.102.0...v5.103.0) (2026-12-07)
 
 
