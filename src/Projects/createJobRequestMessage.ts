@@ -177,7 +177,46 @@ function normalizeWorldGenerationReceipt(receipt: ProjectParams['worldGeneration
  * Validate that the provided assets match the workflow requirements.
  * Throws an error if required assets are missing or forbidden assets are provided.
  */
+const VENDOR_PROMPT_EXTEND_MODEL = 'vendor';
+
+function supportsVendorPromptExpansion(modelId: string): boolean {
+  return isWan3Model(modelId);
+}
+
+function validateVideoPromptExtendOptions(params: VideoProjectParams): void {
+  if (params.promptExtend !== undefined && typeof params.promptExtend !== 'boolean') {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'promptExtend must be a boolean.'
+    });
+  }
+  if (params.promptExtendModel !== undefined) {
+    if (
+      typeof params.promptExtendModel !== 'string' ||
+      params.promptExtendModel.trim().length === 0
+    ) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'promptExtendModel must be a non-empty string when provided.'
+      });
+    }
+    if (
+      params.promptExtendModel.trim() === VENDOR_PROMPT_EXTEND_MODEL &&
+      !supportsVendorPromptExpansion(params.modelId)
+    ) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: `promptExtendModel: "vendor" is not supported for ${params.modelId}. Use promptExtend: true with promptExtendModel: "sogni" (or omit promptExtendModel) for Sogni Screenwriter expansion.`
+      });
+    }
+  }
+}
+
 function validateVideoWorkflowAssets(params: VideoProjectParams): void {
+  validateVideoPromptExtendOptions(params);
   const exportError =
     params.outputFormat !== undefined && !['mp4', 'mov'].includes(params.outputFormat)
       ? 'Video outputFormat must be mp4 or mov.'
@@ -2314,10 +2353,17 @@ function applyVideoParams(
       keyFrame.referenceFidelityInputIssue = 'missing';
     }
   }
-  if (params.promptExtend !== undefined && !isHappywanModel(params.modelId)) {
+  if (params.promptExtend !== undefined) {
     keyFrame.promptExtend = params.promptExtend;
   }
-  if (params.watermark !== undefined && !isWan3Model(params.modelId) && !isHappywanModel(params.modelId)) {
+  if (params.promptExtendModel !== undefined) {
+    keyFrame.promptExtendModel = params.promptExtendModel.trim();
+  }
+  if (
+    params.watermark !== undefined &&
+    !isWan3Model(params.modelId) &&
+    !isHappywanModel(params.modelId)
+  ) {
     keyFrame.watermark = params.watermark;
   }
   if (params.ratio !== undefined) {
@@ -2721,7 +2767,8 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
   if (params.network) {
     jobRequest.network = params.network;
   }
-  if (isVideoParams(params) && isSeedanceModel(params.modelId)) jobRequest.supportsSeedanceImageConsent = true;
+  if (isVideoParams(params) && isSeedanceModel(params.modelId))
+    jobRequest.supportsSeedanceImageConsent = true;
   if (params.retainFailureMessage === true) jobRequest.retainFailureMessage = true;
   if (isImageParams(params) && params.transparentBackground === true) {
     jobRequest.transparentBackground = true;

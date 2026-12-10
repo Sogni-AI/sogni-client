@@ -98,7 +98,8 @@ for (const modelId of MODELS) {
     );
   }
 
-  // Default T2V request: fixed 24fps, suppresses negativePrompt/steps/guidance/controlNet/detailer/promptExtend/watermark.
+  // Default T2V request: fixed 24fps, suppresses negativePrompt/steps/guidance/controlNet/detailer/watermark
+  // while forwarding unified promptExtend (for server-side Sogni Screenwriter opt-in/opt-out).
   // Uncensored variants also omit seed on the wire (while standard/prime preserve existing behavior).
   const base = request(modelId, {
     negativePrompt: 'blurry',
@@ -119,8 +120,20 @@ for (const modelId of MODELS) {
   assert.equal(base.keyFrames[0].guidanceScale, undefined);
   assert.equal(base.keyFrames[0].currentControlNetsJob, undefined);
   assert.equal(base.keyFrames[0].detailerStrength, undefined);
-  assert.equal(base.keyFrames[0].promptExtend, undefined);
+  assert.equal(base.keyFrames[0].promptExtend, false);
   assert.equal(base.keyFrames[0].watermark, undefined);
+  // Omitting promptExtend leaves it undefined (backwards-compatible default).
+  assert.equal(request(modelId).keyFrames[0].promptExtend, undefined);
+  // Opt-in Sogni Screenwriter expansion works; vendor expansion is rejected cleanly.
+  assert.equal(request(modelId, { promptExtend: true }).keyFrames[0].promptExtend, true);
+  assert.equal(
+    request(modelId, { promptExtend: true, promptExtendModel: 'sogni' }).keyFrames[0].promptExtendModel,
+    'sogni'
+  );
+  assert.throws(
+    () => request(modelId, { promptExtend: true, promptExtendModel: 'vendor' }),
+    /promptExtendModel: "vendor" is not supported/
+  );
   if (UNCENSORED_MODELS.has(modelId)) {
     assert.equal(base.keyFrames[0].seed, undefined);
     assert.equal('seed' in base.keyFrames[0], false);

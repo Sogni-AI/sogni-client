@@ -157,7 +157,8 @@
     "test:gpt-image-26": "npm run build && node scripts/check-gpt-image-26.cjs",
     "test:two-factor": "npm run build && node scripts/check-two-factor.cjs",
     "test:changelog": "npm run build && node scripts/check-changelog-api.cjs",
-    "test:hosted-fidelity": "npm run build && node scripts/check-hosted-reference-fidelity.cjs"
+    "test:hosted-fidelity": "npm run build && node scripts/check-hosted-reference-fidelity.cjs",
+    "test:video-prompt-extend": "npm run build && node scripts/check-video-prompt-extend.cjs"
   },
   "repository": {
     "type": "git",

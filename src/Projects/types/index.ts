@@ -854,11 +854,26 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   referenceLinkUrl?: string;
   /**
-   * Use the provider's native Wan 3 prompt expansion. Defaults to true at the
-   * vendor. Set false for literal prompts or after Sogni has already expanded
-   * the prompt, avoiding a second rewrite.
+   * Expand the video prompt server-side before rendering.
+   *
+   * Supported across all generative video models:
+   * - Wan 3 / Wan 3 Uncensored default to `true` when omitted (preserving
+   *   existing integrations). Pass `false` for literal prompts or after
+   *   client-side Screenwriter expansion.
+   * - All other video models (HappyWan, Seedance, MiniMax H3, LTX, Wan 2.2)
+   *   default to `false` when omitted. Pass `true` to opt into Sogni's AI
+   *   Screenwriter prompt expansion.
    */
   promptExtend?: boolean;
+  /**
+   * Selects who performs prompt expansion when `promptExtend` is enabled:
+   * - `'sogni'` (default): Sogni's model-aware AI Screenwriter.
+   * - `'vendor'`: The upstream provider's native prompt expander, available
+   *   only on models whose provider supports it (currently Wan 3 / Wan 3
+   *   Uncensored). Rejected on models without a native vendor expander.
+   * - Any non-empty Sogni LLM model ID to override the Screenwriter model.
+   */
+  promptExtendModel?: 'sogni' | 'vendor' | (string & {});
   /** Opt into checked image bindings and incomplete-script review for Wan 3 expansion. */
   referenceFidelity?: boolean;
   /** @internal Server-issued render session for an admitted hosted operation. */
