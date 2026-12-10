@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "5.104.0",
+  "version": "5.105.0",
   "engines": {
     "node": ">=22"
   },

@@ -1,3 +1,15 @@
+# [5.105.0](https://github.com/Sogni-AI/sogni-client/compare/v5.104.0...v5.105.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **video:** reject promptExtend on promptless video upscaler models ([1638d56](https://github.com/Sogni-AI/sogni-client/commit/1638d566f77ac1d8d71c35ba5c9dabf085e64bfb))
+
+
+### Features
+
+* **video:** surface unified promptExtend and promptExtendModel options ([248c63b](https://github.com/Sogni-AI/sogni-client/commit/248c63bcb31cf1e6f79d905c4dc9776fb9761c4f))
+
 # [5.104.0](https://github.com/Sogni-AI/sogni-client/compare/v5.103.0...v5.104.0) (2026-12-09)
 
 
