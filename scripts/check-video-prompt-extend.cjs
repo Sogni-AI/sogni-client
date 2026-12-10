@@ -98,4 +98,46 @@ for (const { modelId, vendorExtend, extra } of MODELS) {
   );
 }
 
-console.log(`check-video-prompt-extend passed (${MODELS.length} video models verified).`);
+// Promptless video upscalers reject promptExtend: true and promptExtendModel, while tolerating omitted/false.
+for (const upscaleModelId of [
+  'relayvsr_x2_lightx2v_int8_convrot',
+  'relayvsr_x4_int8_convrot',
+  'flashvsr_v1.1_tiny_long_bf16'
+]) {
+  const upscaleParams = {
+    type: 'video',
+    network: 'fast',
+    tokenType: 'spark',
+    modelId: upscaleModelId,
+    positivePrompt: '',
+    referenceVideo: Buffer.from('mp4'),
+    upscaleResolution: 1080,
+    width: 1920,
+    height: 1080,
+    frames: 48,
+    fps: 24,
+    numberOfMedia: 1
+  };
+  assert.throws(
+    () =>
+      createJobRequestMessage(
+        '00000000-0000-4000-8000-000000000099',
+        { ...upscaleParams, promptExtend: true },
+        VIDEO_OPTIONS
+      ),
+    /promptless and does not support promptExtend/,
+    `${upscaleModelId} must reject promptExtend: true`
+  );
+  assert.throws(
+    () =>
+      createJobRequestMessage(
+        '00000000-0000-4000-8000-000000000099',
+        { ...upscaleParams, promptExtendModel: 'sogni' },
+        VIDEO_OPTIONS
+      ),
+    /promptless and does not support promptExtend/,
+    `${upscaleModelId} must reject promptExtendModel`
+  );
+}
+
+console.log(`check-video-prompt-extend passed (${MODELS.length} video models + 2 upscalers verified).`);

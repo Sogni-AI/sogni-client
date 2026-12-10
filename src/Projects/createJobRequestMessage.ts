@@ -202,16 +202,27 @@ function validateVideoPromptExtendOptions(params: VideoProjectParams): void {
         message: 'promptExtendModel must be a non-empty string when provided.'
       });
     }
-    if (
-      params.promptExtendModel.trim() === VENDOR_PROMPT_EXTEND_MODEL &&
-      !supportsVendorPromptExpansion(params.modelId)
-    ) {
-      throw new ApiError(400, {
-        status: 'error',
-        errorCode: 0,
-        message: `promptExtendModel: "vendor" is not supported for ${params.modelId}. Use promptExtend: true with promptExtendModel: "sogni" (or omit promptExtendModel) for Sogni Screenwriter expansion.`
-      });
-    }
+  }
+  if (
+    isVideoUpscaleModel(params.modelId) &&
+    (params.promptExtend === true || params.promptExtendModel !== undefined)
+  ) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: `${params.modelId} is promptless and does not support promptExtend.`
+    });
+  }
+  if (
+    params.promptExtendModel !== undefined &&
+    params.promptExtendModel.trim() === VENDOR_PROMPT_EXTEND_MODEL &&
+    !supportsVendorPromptExpansion(params.modelId)
+  ) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: `promptExtendModel: "vendor" is not supported for ${params.modelId}. Use promptExtend: true with promptExtendModel: "sogni" (or omit promptExtendModel) for Sogni Screenwriter expansion.`
+    });
   }
 }
 
