@@ -169,12 +169,18 @@ import {
   projectParamsFromRecoveredProject
 } from './Projects/recovery.js';
 import type {
+  AuthMethod,
   Balances,
   LoginOptions,
   Reward,
   RewardCantClaimReason,
+  SsoErrorCode,
+  SsoProvider,
+  SsoSignupData,
+  SsoSignupParams,
   TxHistoryEntry
 } from './Account/types.js';
+import { SSO_ERROR_CODES } from './Account/types.js';
 import type {
   CreateSubscriptionCheckoutOptions,
   SubscriptionCheckoutResult,
@@ -503,10 +509,15 @@ export type {
   ReferenceTaskType,
   // Primitives promoted from deep paths so consumers can import from the
   // package root rather than reaching into `./dist/*`.
+  AuthMethod,
   Balances,
   LoginOptions,
   Reward,
   RewardCantClaimReason,
+  SsoErrorCode,
+  SsoProvider,
+  SsoSignupData,
+  SsoSignupParams,
   TxHistoryEntry,
   CreateSubscriptionCheckoutOptions,
   SubscriptionCheckoutResult,
@@ -642,6 +653,7 @@ export {
   Project,
   PROJECT_LOST_ORIGINAL_CODE,
   SogniTools,
+  SSO_ERROR_CODES,
   SUBSCRIPTION_ERROR_CODES,
   ACCOUNT_RESTORABLE_ERROR_CODE,
   MODEL_CONSENT_REQUIRED_ERROR_CODE,
