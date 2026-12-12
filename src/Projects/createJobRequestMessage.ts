@@ -1392,6 +1392,14 @@ function validateHappywanReferenceAssets(params: VideoProjectParams): void {
       message: `HappyWan ${taskType} requires at least one reference video.`
     });
   }
+  if (taskType === 'extend' && (looseImageCount > 0 || audioCount > 0)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'HappyWan extend accepts reference videos only; remove reference images and audio, or use referenceTaskType="reference".'
+    });
+  }
   if (taskType === 'reference' && !hasLooseReferences) {
     throw new ApiError(400, {
       status: 'error',

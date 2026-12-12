@@ -203,7 +203,45 @@ for (const modelId of MODELS) {
     assert.equal(taskReq.keyFrames[0].referenceTaskType, taskType);
   }
 
+  // Edit still allows optional loose reference images and audio alongside the reference video.
+  const editWithMedia = request(modelId, {
+    referenceVideoUrls: ['https://cdn.example.com/source.mp4'],
+    referenceImageUrls: ['https://cdn.example.com/style.jpg'],
+    referenceAudioUrls: ['https://cdn.example.com/track.mp3'],
+    referenceTaskType: 'edit'
+  });
+  assert.equal(editWithMedia.keyFrames[0].referenceTaskType, 'edit');
+  assert.deepEqual(editWithMedia.keyFrames[0].referenceImageURLs, ['https://cdn.example.com/style.jpg']);
+  assert.deepEqual(editWithMedia.keyFrames[0].referenceAudioURLs, ['https://cdn.example.com/track.mp3']);
+
   // Error cases.
+  assert.throws(
+    () =>
+      request(modelId, {
+        referenceVideoUrls: ['https://cdn.example.com/source.mp4'],
+        referenceImageUrls: ['https://cdn.example.com/style.jpg'],
+        referenceTaskType: 'extend'
+      }),
+    /HappyWan extend accepts reference videos only/
+  );
+  assert.throws(
+    () =>
+      request(modelId, {
+        referenceVideoUrls: ['https://cdn.example.com/source.mp4'],
+        referenceAudioUrls: ['https://cdn.example.com/track.mp3'],
+        referenceTaskType: 'extend'
+      }),
+    /HappyWan extend accepts reference videos only/
+  );
+  assert.throws(
+    () =>
+      request(modelId, {
+        referenceVideoUrls: ['https://cdn.example.com/source.mp4'],
+        referenceAudio: new Blob(['audio'], { type: 'audio/mpeg' }),
+        referenceTaskType: 'extend'
+      }),
+    /HappyWan extend accepts reference videos only/
+  );
   assert.throws(
     () => request(modelId, { referenceTaskType: 'edit' }),
     /edit requires at least one reference video/

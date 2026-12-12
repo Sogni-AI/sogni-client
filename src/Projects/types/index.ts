@@ -555,7 +555,8 @@ export type Wan3TaskType = 'create' | 'edit' | 'extend';
  * creates a new video from loose media references (also the default when loose
  * references are passed without `referenceTaskType`), `edit` transforms a
  * source video (requires at least one reference video), and `extend` continues
- * a source video (requires at least one reference video).
+ * a source video (requires at least one reference video and accepts reference
+ * videos only — no reference images or audio).
  */
 export type HappywanTaskType = 'reference' | 'edit' | 'extend';
 
@@ -697,8 +698,9 @@ export interface VideoProjectParams extends BaseProjectParams {
    * `'edit'`, or `'extend'`.
    *
    * Omit for text-to-video and first/last-frame requests. Loose references
-   * without `referenceTaskType` default to `'reference'`. `'edit'` and
-   * `'extend'` require at least one reference video.
+   * without `referenceTaskType` default to `'reference'`. `'edit'` requires at
+   * least one reference video; `'extend'` requires at least one reference video
+   * and accepts reference videos only (no reference images or audio).
    */
   referenceTaskType?: ReferenceTaskType;
   /**
