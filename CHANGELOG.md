@@ -1,3 +1,10 @@
+## [5.105.1](https://github.com/Sogni-AI/sogni-client/compare/v5.105.0...v5.105.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **video:** reject images and audio for HappyWan extend ([f82d86d](https://github.com/Sogni-AI/sogni-client/commit/f82d86d9a9b54f7eda17f3ad0bdcb5cd27d313aa))
+
 # [5.105.0](https://github.com/Sogni-AI/sogni-client/compare/v5.104.0...v5.105.0) (2026-12-10)
 
 
