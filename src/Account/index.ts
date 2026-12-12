@@ -25,6 +25,9 @@ import {
   Reward,
   RewardRaw,
   RewardsQuery,
+  SsoProvider,
+  SsoSignupData,
+  SsoSignupParams,
   TxHistoryData,
   TxHistoryEntry,
   TxHistoryParams
@@ -48,6 +51,7 @@ import {
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
 import { captureRequestSession } from '../lib/requestSession.js';
 import { MaxUint256, parseEther, pbkdf2, toUtf8Bytes, Wallet } from 'ethers';
+import { decodeToken } from '../lib/utils/index.js';
 import { ApiError, ApiResponse } from '../ApiClient/index.js';
 import CurrentAccount from './CurrentAccount.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
@@ -612,6 +616,11 @@ class AccountApi extends ApiGroup {
     >('/v1/account/login', {
       walletAddress: wallet.address,
       signature,
+      // Lets the server tell "this username is an SSO-native account" (189, with
+      // details.provider) apart from plain bad credentials. Requires a server
+      // whose LoginDto accepts `username` — older servers reject unknown body
+      // fields, so deploy sogni-api before shipping this client version.
+      username,
       ...(resolvedAppSource ? { appSource: resolvedAppSource } : {}),
       rememberMe,
       ...(options?.restoreDeletedAccount ? { restoreDeletedAccount: true } : {})
@@ -792,6 +801,96 @@ class AccountApi extends ApiGroup {
   }
 
   /**
+   * Login with a Google/Apple identity-provider ID token (Sign in with
+   * Google / Sign in with Apple). The session is activated exactly like a
+   * password login.
+   *
+   * Error handling (see `SSO_ERROR_CODES`): a 404 with errorCode 105 means no
+   * account exists for this identity — offer signup and reuse the SAME
+   * `idToken` with {@link ssoSignup}. A 409 with errorCode 186 means the
+   * email belongs to an existing password account — the user should sign in
+   * with their username and password.
+   *
+   * Note: SSO sessions are capability-restricted (no `withdraw()`, approvals,
+   * email changes, or other operations requiring a user wallet signature).
+   * A Google/Apple account has no wallet key of its own; it withdraws only to
+   * a withdrawal address its owner registers, through the Sogni API.
+   *
+   * @example Login with a Google credential
+   * ```typescript
+   * await sogni.account.ssoLogin('google', credential);
+   * ```
+   *
+   * @param provider - `'google'` or `'apple'`
+   * @param idToken - the identity provider's ID token (Google `credential` /
+   * Apple `id_token`)
+   * @param rememberMe - Whether to establish a long-lived session. Default is
+   * false. Only applicable for cookie-based authentication.
+   * @param appSource - Optional client app/source label for login attribution.
+   * Defaults to the SogniClient connection appSource when configured.
+   */
+  async ssoLogin(
+    provider: SsoProvider,
+    idToken: string,
+    rememberMe = false,
+    appSource?: string
+  ): Promise<LoginData> {
+    const resolvedAppSource = appSource?.trim() || this.client.appSource;
+    const res = await this.client.rest.post<ApiResponse<LoginData>>('/v1/account/sso/login', {
+      provider,
+      idToken,
+      ...(resolvedAppSource ? { appSource: resolvedAppSource } : {}),
+      rememberMe
+    });
+    const auth = this.client.auth;
+    if (auth instanceof TokenAuthManager) {
+      await auth.authenticate({ refreshToken: res.data.refreshToken, token: res.data.token });
+    } else if (auth instanceof CookieAuthManager) {
+      // No password-derived wallet here: the session token names the account.
+      auth._setSessionIdentity(decodeToken(res.data.token).walletAddress.toLowerCase());
+      await auth.authenticate();
+    }
+    return res.data;
+  }
+
+  /**
+   * Create a new account from a Google/Apple identity-provider ID token. The
+   * account's email comes from the verified token (no email parameter, no
+   * Turnstile); a username must still be chosen — validate it first with
+   * {@link validateUsername}. Reuse the SAME `idToken` the preceding
+   * {@link ssoLogin} attempt failed with (errorCode 105) — the token is only
+   * consumed by a successful login/signup.
+   *
+   * @example Signup after a 105 login miss
+   * ```typescript
+   * await sogni.account.ssoSignup({ provider: 'google', idToken: credential, username: 'newuser' });
+   * ```
+   */
+  async ssoSignup(params: SsoSignupParams, rememberMe = false): Promise<SsoSignupData> {
+    const { provider, idToken, username, subscribe, referralCode, appSource } = params;
+    const resolvedAppSource = appSource?.trim() || this.client.appSource;
+    const res = await this.client.rest.post<ApiResponse<SsoSignupData>>('/v1/account/sso/signup', {
+      appid: this.client.appId,
+      provider,
+      idToken,
+      username,
+      subscribe: subscribe ? 1 : 0,
+      ...(resolvedAppSource ? { appSource: resolvedAppSource } : {}),
+      referralCode,
+      rememberMe
+    });
+    const auth = this.client.auth;
+    if (auth instanceof TokenAuthManager) {
+      await auth.authenticate({ refreshToken: res.data.refreshToken, token: res.data.token });
+    } else if (auth instanceof CookieAuthManager) {
+      // No password-derived wallet here: the session token names the account.
+      auth._setSessionIdentity(decodeToken(res.data.token).walletAddress.toLowerCase());
+      await auth.authenticate();
+    }
+    return res.data;
+  }
+
+  /**
    * Logout the user and close the WebSocket connection.
    *
    * @example Logout the user
@@ -893,7 +992,11 @@ class AccountApi extends ApiGroup {
     this.currentAccount._update({
       username: data.username,
       email: data.currentEmail,
-      walletAddress: data.walletAddress
+      walletAddress: data.walletAddress,
+      // Session auth grade. Older API servers omit it — default to 'password'
+      // (matches server-side semantics for legacy tokens) rather than leaving
+      // the FE gating blind.
+      auth: data.auth ?? 'password'
     });
   }
 

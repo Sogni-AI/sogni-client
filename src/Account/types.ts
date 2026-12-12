@@ -26,6 +26,67 @@ export interface AccountCreateParams {
   appSource?: string;
 }
 
+/** Identity provider for Sign in with Google / Sign in with Apple. */
+export type SsoProvider = 'google' | 'apple';
+
+/**
+ * How a session or account authenticates. `password` sessions have full
+ * capabilities; `sso-*` sessions are capability-restricted (no `withdraw()`,
+ * approvals, email changes, or other operations requiring a user wallet
+ * signature). A Google/Apple account has no wallet key of its own; it
+ * withdraws only to a withdrawal address its owner registers, through the
+ * Sogni API.
+ */
+export type AuthMethod = 'password' | 'sso-google' | 'sso-apple';
+
+export interface SsoSignupParams {
+  provider: SsoProvider;
+  /** The identity provider's ID token (Google `credential` / Apple `id_token`). */
+  idToken: string;
+  /** Sogni username to create, 4-20 characters. Validate with {@link AccountApi.validateUsername} first. */
+  username: string;
+  subscribe?: boolean;
+  referralCode?: string;
+  /**
+   * Optional client app/source label for signup attribution. Defaults to the
+   * SogniClient connection appSource when configured.
+   */
+  appSource?: string;
+}
+
+export interface SsoSignupData {
+  token: string;
+  refreshToken: string;
+  username: string;
+}
+
+/**
+ * API `errorCode` values the SSO flows return. See the FE integration guide
+ * for the full decision table (notably: 105 at `/sso/login` → offer signup
+ * reusing the SAME id token; 186 → the email belongs to an existing password
+ * account, route the user to password login).
+ */
+export const SSO_ERROR_CODES = {
+  /** Signup: identity already registered (use ssoLogin). */
+  ACCOUNT_ALREADY_EXISTS: 104,
+  /** Login: no account for this identity — offer signup with the same id token. */
+  ACCOUNT_DOESNT_EXIST: 105,
+  /** Signup: email in use. */
+  EMAIL_ALREADY_EXISTS: 141,
+  /** Operation not available to SSO-authenticated sessions. */
+  SSO_RESTRICTED: 184,
+  /** The identity provider token was rejected — restart provider sign-in. */
+  INVALID_IDP_TOKEN: 185,
+  /** Email belongs to an existing password account — sign in with the username and password. */
+  SSO_LINK_REQUIRED: 186,
+  /** Password login named a username owned by an SSO-native account — use `details.provider` sign-in. */
+  SSO_LOGIN_REQUIRED: 189,
+  /** Password signup used an email owned by an SSO account (`details.provider`). */
+  EMAIL_REGISTERED_VIA_SSO: 190
+} as const;
+
+export type SsoErrorCode = (typeof SSO_ERROR_CODES)[keyof typeof SSO_ERROR_CODES];
+
 export interface AccountCreateData {
   token: string;
   refreshToken: string;
@@ -60,6 +121,15 @@ export interface MeData {
   requestedUpdatedEmail: string;
   username: string;
   walletAddress: string;
+  /**
+   * How THIS session authenticated. Capability gates key off the session, so
+   * UI must be gated on this value: when it starts with `sso-`, hide
+   * `withdraw()`, approvals, email editing, and any operation requiring a user
+   * wallet signature. A Google/Apple account has no wallet key of its own; it
+   * withdraws only to a withdrawal address its owner registers, through the
+   * Sogni API. Absent on older API servers — treat as `password`.
+   */
+  auth?: AuthMethod;
 }
 
 export interface BalanceData {

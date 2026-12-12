@@ -1,5 +1,5 @@
 import DataEntity from '../lib/DataEntity.js';
-import { Balances } from './types.js';
+import { AuthMethod, Balances } from './types.js';
 import { SubscriptionEntitlementSnapshot } from './subscription.types.js';
 import { SupernetType } from '../ApiClient/WebSocketClient/types.js';
 /**
@@ -57,6 +57,16 @@ export interface AccountData {
    * substituting another.
    */
   freeSparkUnlockPath?: 'trial' | 'purchase';
+  /**
+   * How THIS session authenticated (`password` | `sso-google` | `sso-apple`).
+   * Capability gates key off the session: when it starts with `sso-`, hide
+   * `withdraw()`, approvals, email editing, and any operation requiring a user
+   * wallet signature. A Google/Apple account has no wallet key of its own; it
+   * withdraws only to a withdrawal address its owner registers, through the
+   * Sogni API. `undefined` until `/v1/account/me` has been fetched; treat as
+   * `password` on older API servers.
+   */
+  auth?: AuthMethod;
 }
 
 function getDefaults(): AccountData {
@@ -83,7 +93,8 @@ function getDefaults(): AccountData {
     email: undefined,
     subscription: undefined,
     freeSparkLocked: undefined,
-    freeSparkUnlockPath: undefined
+    freeSparkUnlockPath: undefined,
+    auth: undefined
   };
 }
 
@@ -138,6 +149,22 @@ class CurrentAccount extends DataEntity<AccountData> {
 
   get email() {
     return this.data.email;
+  }
+
+  /** How this session authenticated. See {@link AccountData.auth}. */
+  get auth() {
+    return this.data.auth;
+  }
+
+  /**
+   * `true` when this session authenticated through Google/Apple sign-in and is
+   * therefore capability-restricted (no `withdraw()`, approvals, email changes,
+   * or other operations requiring a user wallet signature). A Google/Apple
+   * account has no wallet key of its own; it withdraws only to a withdrawal
+   * address its owner registers, through the Sogni API.
+   */
+  get isSsoSession(): boolean {
+    return !!this.data.auth && this.data.auth.startsWith('sso-');
   }
 
   /**

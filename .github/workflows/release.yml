@@ -140,6 +140,8 @@ jobs:
         run: node scripts/check-two-factor.cjs
       - name: Run account permit checks
         run: node scripts/check-account-permits.cjs
+      - name: Run Google and Apple sign-in checks
+        run: node scripts/check-sso-api.cjs
       - name: Run changelog API checks
         run: node scripts/check-changelog-api.cjs
       - name: Release
