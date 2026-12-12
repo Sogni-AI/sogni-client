@@ -27,7 +27,9 @@ Current public API anchors:
 - Socket-native LLM chat uses `sogni.chat.completions.create()`.
 - Durable creative workflows use `sogni.workflows`.
 - Project cost helpers are `sogni.projects.estimateCost()`, `estimateVideoCost()`, and `estimateAudioCost()`.
+- `sogni.projects.assets` manages private subscriber uploads (`upload`, `list`, `remove`, `bind`). Supported servers automatically reuse matching files passed to `projects.create()`; saved IDs do not replace file parameters. Pass `savedUploads: false` to `createInstance()` or `projects.create()` to skip automatic saved uploads and use direct one-off presigned uploads instead.
 - `checkAuth()` is only for cookie-auth browser flows. API-key auth auto-authenticates during `createInstance()`, and token auth uses `login()` or `setTokens()`.
+- Optional media encryption: `createInstance({ mediaEncryption: 'auto' })` encrypts eligible new projects once encryption is available for the account (`sogni.mediaEncryption.available`). Unset, nothing changes. Read results through `job.getResultData()` or `sogni.mediaEncryption.fetchDecrypted()`, which return the media either way. `declareMediaCapability: false` keeps encrypting but has result links serve the media itself.
 - `ChatCompletionResult` is SDK-shaped (`content`, `role`, `finishReason`, `tool_calls`, `usage`, `cost`). Streaming chunks expose `chunk.content` and optional `chunk.tool_calls`.
 
 ## Public Release Security
@@ -71,7 +73,7 @@ Public chat and workflow media rules:
 
 ## Overview
 
-This is the **Sogni SDK for JavaScript/Node.js** - a TypeScript client library for the Sogni Supernet, a DePIN protocol for creative AI inference. The SDK supports image generation (Stable Diffusion, Flux, Z-Image / Z-Image Turbo, Krea 2 Turbo, Krea 2 Identity Edit, Chroma v.46 Flash / v.48 Detail / Chroma1-HD, Qwen image-edit models, GPT Image 2, plus community fine-tunes such as Dark Beast Z-Image Turbo v9, Dark Beast KREA 2, Dark Beast Krea 2 Identity Edit, and One Obsession v22), video generation (WAN 2.2, LTX-2.3, Seedance 2.0, HappyHorse 1.1, MiniMax H3, and MiniMax H3 Turbo), audio generation (ACE-Step 1.5), LLM chat with tool calling, hosted creative tools, durable creative workflows, replay records, and multimodal vision chat (Qwen3.6 35B VLM, default `qwen3.6-35b-a3b-gguf-iq4xs`). The model catalog is discovered dynamically at runtime (`sogni.projects.getAvailableModels()`); model ids listed here are illustrative.
+This is the **Sogni SDK for JavaScript/Node.js** - a TypeScript client library for the Sogni Supernet, a DePIN protocol for creative AI inference. The SDK supports image generation (Stable Diffusion, Flux, Z-Image / Z-Image Turbo, Krea 2 Turbo, Krea 2 Identity Edit, Chroma v.46 Flash / v.48 Detail / Chroma1-HD, Qwen image-edit models, GPT Image 2 and 2.5, Seedream 5.0 Pro and 5.5 (Standard and Uncensored), plus community fine-tunes such as Dark Beast Z-Image Turbo v9, Dark Beast KREA 2, Dark Beast Krea 2 Identity Edit, and One Obsession v22), video generation (WAN 2.2, Wan 3, LTX-2.3, Seedance 2.0 and 2.5, HappyHorse 1.1, MiniMax H3, and MiniMax H3 Turbo), promptless video upscaling (FlashVSR v1.1), audio generation (MiniMax Music 3 by default, ACE-Step 1.5), LLM chat with tool calling, hosted creative tools, durable creative workflows, replay records, and multimodal vision chat (Qwen3.6 35B VLM, default `qwen3.6-35b-a3b-gguf-iq4xs`). The model catalog is discovered dynamically at runtime (`sogni.projects.getAvailableModels()`); model ids listed here are illustrative.
 
 Choosing an image-edit model: pick by what the edit has to preserve, not by step count or quality tier. When a person or character must stay recognisable through the edit — style transfer, makeover, clothing or person swap, face swap, new pose or expression, character sheet — use Krea 2 Identity Edit (`krea2_identity_edit_v1_2`, or `dark_beast_krea2_identity_edit_v1_2` uncensored) with 1-2 context images. For general-purpose editing — photo transforms, in-image text, multi-person changes, combining up to 3 references — use a Qwen image-edit model. A higher-step general-purpose editor does not beat the identity model at a likeness task; it reinterprets the subject instead of preserving it. See `llms.txt` for parameters.
 
@@ -96,12 +98,6 @@ npm run prettier:fix
 # Check formatting
 npm run prettier
 
-# Validate generated hosted-tool validation file is in sync
-npm run check:hosted-tool-validation
-
-# Validate generated hosted-tool manifest is in sync
-npm run check:hosted-tools-manifest
-
 # Build and run chat model-routing checks
 npm run test:chat-routing
 
@@ -111,8 +107,7 @@ npm run docs
 
 Generated artifacts:
 
-- `src/Chat/sogniHostedTools.generated.json` is regenerated with `npm run sync:hosted-tools-manifest`.
-- `src/Chat/hostedToolValidation.generated.ts` is regenerated with `npm run sync:hosted-tool-validation`.
+- `src/Chat/_hostedToolsManifest.generated.ts` (gitignored) is written from `@sogni-ai/sogni-protocol` by `npm run codegen`, which `prepare`, `build` and `watch` run.
 - `docs/` is generated by TypeDoc via `npm run docs`.
 - `dist/` and `dist-esm/` are generated by `npm run build`.
 
@@ -127,12 +122,14 @@ Generated artifacts:
 - `chat: ChatApi` - Unified chat namespace:
   - `chat.completions.create` - Socket-native synchronous chat
   - `chat.hosted.create` - Hosted synchronous chat via `/v1/chat/completions`
-  - `chat.runs.{create, get, cancel, streamEvents}` - Durable hosted chat runs via `/v1/chat/runs` with SSE replay
+  - `chat.runs.{create, get, cancel, confirmCost, streamEvents}` - Durable hosted chat runs via `/v1/chat/runs` with SSE replay; `confirmCost` echoes `waiting.details.costApprovalPreview` as `acceptedCostPreview`
   - `chat.tools` - Tool helpers (build, parse, validate)
 - `workflows: CreativeWorkflowsApi` - Durable explicit creative workflows via `/v1/creative-agent/workflows`
   - `workflows.{start, list, get, events, streamEvents, resume, reseed, cancel}`
   - `workflows.templates.{list, get, create, update, delete, fork}`
 - `replay: ReplayApi` - RunRecord write/list/get via `/v1/replay/records`
+- `changelog: ChangelogApi` - Public platform changelog via `/v1/changelog`, no sign-in needed
+  - `changelog.{list, get, products}`
 - `apiClient: ApiClient` - Internal REST + WebSocket communication
 
 ### Core Entity Hierarchy
@@ -225,13 +222,29 @@ The SDK supports two families of video models with **fundamentally different FPS
 - **Frame calculation**: `duration * 16 + 1` (always uses 16, ignores fps)
 - Example: 5 seconds at 32fps = 81 frames generated → interpolated to 161 output frames
 
-### External-API Partner Models (Seedance 2.0, Happy Horse 1.1)
+### External-API Partner Models (Seedance, Happy Horse, Wan 3)
 
-**Seedance 2.0** (`seedance-2-0` / `-mini` / `-fast`) and **Happy Horse 1.1** (`happyhorse-1.1-t2v` / `-i2v` / `-r2v`) run on partner external APIs, not Sogni GPU workers:
-- **Spark-only** billing, **fixed 24fps**, and **native audio** (no separate audio params to set).
+**Seedance 2.0**, **Happy Horse 1.1**, and **Wan 3** (`wan3.0-video`) run on partner external APIs, not Sogni GPU workers:
+- **Premium Spark-only** billing and provider-owned fixed frame rates: Seedance/Happy Horse use 24fps, while Wan 3 uses 30fps. All can produce native audio; Wan 3 also supports silent output.
 - No local diffusion steps — progress is provider/ETA-derived (still a finite 0-100). Results can arrive as direct hosted URLs, preserved on `job.resultUrl` / `job.getResultUrl()`.
 - **Seedance** accepts image + video + audio references (up to 9 / 3 / 3, 12 total) via `referenceImage*` / `referenceImageUrls` / `referenceVideoUrls` / `referenceAudioUrls`. **Happy Horse** accepts **image-only** references (r2v takes 1-9 images via `referenceImage` / `referenceImageUrls`).
+- **Wan 3** is one fixed-30fps model for 2-30s T2V/I2V/FLF/R2V/A2V/IA2V generation. It accepts up to 10 loose images, 5 videos, and 5 audios, but native frame mode cannot mix with loose references. Video inputs are loose conditioning, not provider-backed edit/extend tasks.
 - Family predicates: `isSeedanceModel()`, `isHappyhorseModel()`, `isExternalApiVideoModel()` in `src/Projects/utils/index.ts`.
+
+### Video Upscaling (FlashVSR)
+
+**Kandinsky ImageSR 2.0** (`KANDINSKY_IMAGESR2_MODEL_ID`, `kandinsky_imagesr2_int8_convrot`) is an opt-in 1x/2x/4x image upscaler: `startingImage` required, `width`/`height` are the SOURCE size (the SDK refuses past 9 tiles at x1, 25 at x2 or 121 at x4, at least 64 px each side, when both are given; timed up to 2048x2048 at x1, x2 and x4), `templateVariant` `x1` (original size), `x2` (default for this id only) or `x4`. Other models refuse `templateVariant` except Pixal3D.
+
+**FlashVSR v1.1** (`FLASHVSR_VIDEO_UPSCALE_MODEL_ID`, `flashvsr_v1.1_tiny_long_bf16`) is a standalone, promptless upscale job, not a generation model:
+- Exactly one `referenceVideo`, `numberOfMedia: 1`, empty prompt; the SDK fixes steps to 1 and seed to 0 and rejects generation controls.
+- Output short edge is `upscaleResolution` (1080 or 1440); the aspect ratio, every frame, the exact (possibly fractional) fps, and the original audio are preserved.
+- Minimal call: `referenceVideo` + `upscaleResolution` + `numberOfMedia: 1` + empty prompt. `frames`, `fps`, `width` and `height` are optional; the server probes the upload and adopts the verified source values, and rejects only values a caller sent that conflict with the source. The SDK sets no frame-count or duration limit: the server enforces the maximum clip length and returns a clear error for a source that is too long. Estimates take the output size, the source's `frames`/`fps`, and `sourceWidth`/`sourceHeight`.
+- `isVideoUpscaleModel()` detects it; `getVideoWorkflowType()` returns `'upscale'`. Hosted chat/workflows expose it as the `upscale_video` tool.
+
+**RelayVSR** (`RELAYVSR_X2_VIDEO_UPSCALE_MODEL_ID`, `RELAYVSR_X4_VIDEO_UPSCALE_MODEL_ID`) takes the same request and adds `upscaleResolution: 2160`:
+- Opt-in by model id; FlashVSR stays the `upscale_video` default. `model: 'relayvsr'` on the hosted tool selects it.
+- X2 takes sources up to 1080x1920 and delivers at most twice their size; X4 takes sources up to 768x1344 and delivers at most four times. Output long edge at most 3840px. The server checks these against the probed source.
+- The SDK refuses `detailPreference`, `processingSpeed` and `seed`, fixes seed to 0, and sends neither option on the wire. `isRelayVsrModel()` detects both; `isVideoUpscaleModel()` covers them.
 
 ### Key Files
 - `src/Projects/utils/index.ts` - `isWanModel()`, `isLtx2Model()`, `calculateVideoFrames()`
@@ -265,9 +278,57 @@ chore: Update example scripts for video generation
 
 **Important:** Changes that only affect the `/examples` folder should typically use `chore:` since they don't affect the published SDK package.
 
+## Python Client Parity
+
+There is a second official client, [`sogni-client-python`](https://github.com/Sogni-AI/sogni-client-python),
+which is a hand-maintained port of this SDK — not a generated artifact. It does
+not update itself when this package publishes.
+
+**Whenever this package publishes a release, port the same change to the Python
+client.** A release here that changes the client contract — model IDs and their
+validation, request/keyframe shape, event or job fields, socket/recovery
+behavior, hosted tool schemas — leaves Python callers on a stale contract until
+someone does. The drift is silent: the Python client keeps working and simply
+does not know about the new surface.
+
+That has already bitten us. The Python client sat at `5.21.3` while this package
+reached `5.27.1`, so it rejected the FastH3 `minimax-h3-fastvideo-int8_*_turbo`
+checkpoints as non-video models after they became the default Turbo engine, and
+it still failed every in-flight project on a socket drop — behavior removed here
+in 5.24.0.
+
+How to port:
+1. Read this repo's `CHANGELOG.md` between the Python client's
+   `pyproject.toml` version and the new one; each entry is one port.
+2. Mirror the change in `sogni-client-python`, matching validation messages and
+   wire field names exactly so both clients fail the same way.
+3. Sync `sogni_client/data/hosted_tools.json` from
+   `src/Chat/_hostedToolsManifest.generated.ts` when tool schemas moved, then
+   re-pin `tests/fixtures/hosted-tool-alias-parity.generated.json`.
+4. Set the Python version to match this package's version and tag `v<version>`.
+
+Not every release needs a port — a `chore:` release or a Node-only change does
+not. Judge by whether the client contract moved.
+
 ## Common Tasks Quick Reference
 
 ### Generate an Image
+
+Ming Image 0.2 Design uses `ming_image_02_design_int8_convrot` (selector
+`ming-image-design`). Use a text prompt, 12 steps and the 1 MP presets.
+For transparent PNG or WebP cutouts, set `transparentBackground: true` and send
+the artist's prompt verbatim. The server supplies the alpha prefix.
+
+MOSS-Image SFT uses `moss_image_sft_int8_convrot` (hosted `moss-image`),
+50 steps, guidance 3, Euler / `sgm_uniform`, 512–2048 px aligned to 16.
+It is text-to-image only; no guide or context images. Preserve JSON layout prompts.
+The fast preset is `moss_image_sft_dmd8_int8_convrot` (hosted `moss-image-8step`):
+exactly 8 steps and guidance 1, with the same sampler/scheduler and bounds.
+Both support compatible Personal LoRAs; the fast preset applies them after DMD.
+Opt-in `moss_image_sft_int8_convrot_steppe_2x` (`MOSS_IMAGE_STEPPE_2X_MODEL_ID`) renders
+the SFT recipe at half size and upscales 2x with Steppe: `width`/`height` are the DELIVERED
+size, only 1024x1024 or 2048x2048 (the SDK refuses others), same LoRAs, no rope scales.
+
 ```javascript
 const project = await sogni.projects.create({
   type: 'image',
@@ -294,11 +355,32 @@ const project = await sogni.projects.create({
 const urls = await project.waitForCompletion();
 ```
 
-### Generate Music (ACE-Step 1.5)
+### Generate Music (MiniMax Music 3, the default)
 ```javascript
 const project = await sogni.projects.create({
   type: 'audio',
-  modelId: 'ace_step_1.5_turbo',  // or 'ace_step_1.5_sft'
+  modelId: 'minimax_music3',
+  positivePrompt:
+    'Global Metadata: upbeat electronic dance music at 128 BPM in C major, building to a euphoric drop. ' +
+    'Vocal Details: none, purely instrumental. ' +
+    'Arrangement: bright synth leads, driving bass, four-on-the-floor kick, rising risers into each chorus.',
+  // An instrumental still needs a skeleton of plain section tags, or it ends early.
+  lyrics: '[Intro]\n[Verse]\n[Chorus]\n[Verse]\n[Chorus]\n[Bridge]\n[Outro]',
+  numberOfMedia: 1,
+  duration: 60, // 10-300 seconds; a ceiling, the song may end earlier
+  steps: 30,
+  outputFormat: 'mp3'
+});
+const urls = await project.waitForCompletion();
+```
+
+MiniMax Music 3 has no `bpm`, `keyscale`, `timesignature`, `language`, `shift`, `composerMode` or `creativity` parameters: write the tempo and key into the prompt. Lyrics use plain section tags on their own lines (`[Intro]`, `[Verse]`, `[Pre-Chorus]`, `[Chorus]`, `[Post-Chorus]`, `[Bridge]`, `[Solo]`, `[Outro]`) with nothing else inside the brackets. `steps` is 10-100 (default 30), `guidance` 1-5 (default 1.7) and `promptStrength` 0-10 (default 1.7).
+
+### Generate Music (ACE-Step 1.5, when named)
+```javascript
+const project = await sogni.projects.create({
+  type: 'audio',
+  modelId: 'ace_step_1.5_xl_turbo',  // or 'ace_step_1.5_xl_sft'
   positivePrompt: 'Upbeat electronic dance music with synth leads',
   numberOfMedia: 1,
   duration: 30,       // 10-600 seconds
@@ -314,21 +396,28 @@ const urls = await project.waitForCompletion();
 ### Audio Model Variants
 | Model ID | Name | Description |
 |----------|------|-------------|
-| `ace_step_1.5_turbo` | Fast & Catchy | Quick generation, best quality sound |
-| `ace_step_1.5_sft` | More Control | More accurate lyrics, less stable |
+| `minimax_music3` | MiniMax Music 3 | Default. Best vocals, lyric adherence and song structure; 10-300 s, duration is a ceiling |
+| `ace_step_1.5_xl_turbo` | ACE-Step 1.5 XL Turbo | Fast, low-cost drafts |
+| `ace_step_1.5_xl_sft` | ACE-Step 1.5 XL SFT | XL quality model with CFG guidance |
+| `ace_step_1.5_turbo` | ACE-Step 1.5 Turbo (legacy) | Legacy fast generation |
+| `ace_step_1.5_sft` | ACE-Step 1.5 SFT (legacy) | Legacy SFT model |
 
 ### Video Workflow Asset Requirements
 | Workflow | Model Pattern | Required Assets |
 |----------|---------------|-----------------|
 | Text-to-Video | `*_t2v*` | None |
 | Image-to-Video | `*_i2v*` | `referenceImage` (and/or `referenceImageEnd`) |
+| First/Last-Frame Video | `*_flf2v*` (MiniMax H3) | `referenceImage` + `referenceImageEnd` |
+| MiniMax H3 intermediate keyframes | every H3 id except `*_t2v*`: `*_i2v*`, `*_flf2v*`, `*_ia2v*`, `*_flfa2v*`, `*_a2v*`, `*_r2v*` (`isMinimaxH3KeyframeModel`, 24 ids) | optional `keyframes: [{ image, frameIndex }]`, up to 8, alongside the workflow's own uploads; `frameIndex` is a 0-based 24 fps frame from 1 to `frames - 2` (pass `frames`: `duration` snaps to the 124 + n*17 grid); images upload to `keyframeImage1..N` in order (r2v references keep their `contextImage` slots); the prompt names each keyframe `<Picture N>` after the workflow's own pictures, lists it in the alignment line (r2v: keyframe entry, `keyframe completion` task, retention entry), describes what it shows, and cuts to a new shot where framing or light changes (see `llms.txt`) |
 | Reference-to-Video | `*_r2v*` (Happy Horse) | 1-9 images via `referenceImage`/`referenceImageUrls` |
 | Video-to-Video | `*_v2v*` (LTX-2.3) | `referenceVideo` + `controlNet` |
 | Sound-to-Video | `*_s2v*` (WAN only) | `referenceImage` + `referenceAudio` |
-| Image+Audio-to-Video | `*_ia2v*` (LTX-2.3) | `referenceImage` + `referenceAudio` |
-| Audio-to-Video | `*_a2v*` (LTX-2.3) | `referenceAudio` |
+| Image+Audio-to-Video | `*_ia2v*` (LTX-2.3, MiniMax H3 FastH3) | `referenceImage` + `referenceAudio` |
+| First/Last-Frame+Audio-to-Video | `*_flfa2v*` (MiniMax H3 FastH3) | `referenceImage` + `referenceImageEnd` + `referenceAudio` |
+| Audio-to-Video | `*_a2v*` (LTX-2.3, MiniMax H3 FastH3) | `referenceAudio` |
 | Animate-Move | `*_animate-move*` | `referenceImage` + `referenceVideo` |
 | Animate-Replace | `*_animate-replace*` | `referenceImage` + `referenceVideo` |
+| Video Upscale | `flashvsr_*`, `relayvsr_*` | exactly one `referenceVideo` (promptless) |
 
 ## LLM Chat — Thinking Models & Tool Calling
 

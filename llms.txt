@@ -1,9 +1,10 @@
 # Sogni SDK - LLM Context Index
 
 > AI-friendly documentation for the Sogni SDK (JavaScript/Node.js)
-> Full documentation: llms-full.txt | TypeScript types: dist/index.d.ts
+> Full documentation: https://sdk-docs.sogni.ai/llms-full.txt (or llms-full.txt) | TypeScript types: dist/index.d.ts
+> Platform docs: https://docs.sogni.ai/llms.txt | Overview: https://www.sogni.ai/llms.txt
 > npm: @sogni-ai/sogni-client | GitHub: https://github.com/Sogni-AI/sogni-client
-> Current package: 4.2.0-alpha.24 | Runtime: Node.js >=22 or modern browser
+> Version: see package.json | Runtime: Node.js >=22 or modern browser
 
 ## Quick Reference
 

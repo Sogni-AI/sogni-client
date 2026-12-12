@@ -66,3 +66,5 @@ jobs:
         run: node scripts/check-image-upload-body.cjs
       - name: Check Seedance 2.5 draft mode
         run: node scripts/check-seedance-draft.cjs
+      - name: Check SDK discovery docs sync
+        run: node scripts/check-llms-docs.mjs
