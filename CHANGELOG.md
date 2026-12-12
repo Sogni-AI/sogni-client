@@ -1,3 +1,18 @@
+# [5.106.0](https://github.com/Sogni-AI/sogni-client/compare/v5.105.1...v5.106.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **account:** report authMethods as updated only when the methods change ([0312cac](https://github.com/Sogni-AI/sogni-client/commit/0312cac23844bbe7db36bcc08ce5a34341196306))
+
+
+### Features
+
+* **account:** add SSO login, signup, and linking for Google/Apple ([66a5770](https://github.com/Sogni-AI/sogni-client/commit/66a5770d1d1100ce738e768b5f9ca4a741a958d3))
+* **account:** name the server's SSO feature switches in the SDK docs ([8887e80](https://github.com/Sogni-AI/sogni-client/commit/8887e80c07475a501a8f37b748d52a400f05d984))
+* **account:** send username on login and type the 189/190 guidance codes ([3570650](https://github.com/Sogni-AI/sogni-client/commit/3570650aeb1cb7c56854ad4e64abe49da7a2e686))
+* **sso:** optional password on ssoSignup ([7e2b7b9](https://github.com/Sogni-AI/sogni-client/commit/7e2b7b9467662c3df057e3bb634d569161b4237e))
+
 ## [5.105.1](https://github.com/Sogni-AI/sogni-client/compare/v5.105.0...v5.105.1) (2026-12-12)
 
 
