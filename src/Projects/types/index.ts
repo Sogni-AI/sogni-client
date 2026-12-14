@@ -1679,6 +1679,8 @@ export type ImageUrlParams = {
     | 'referenceMask';
   startContentType?: string;
   contentType?: string;
+  /** Optional storage override (`'s3'`) when retrying after a blocked R2 upload. */
+  store?: 's3';
 };
 
 /**
@@ -1692,6 +1694,8 @@ export type MediaUrlParams = {
   artifact?: 'lastFrame' | 'seedAudio' | 'speechCaptionsJson' | 'speechCaptionsSrt';
   seedAudioArtifactId?: string;
   contentType?: string;
+  /** Optional storage override (`'s3'`) when retrying after a blocked R2 upload. */
+  store?: 's3';
 };
 
 export interface EstimateRequest {
