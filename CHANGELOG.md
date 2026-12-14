@@ -1,3 +1,10 @@
+# [5.107.0](https://github.com/Sogni-AI/sogni-client/compare/v5.106.0...v5.107.0) (2026-12-14)
+
+
+### Features
+
+* **projects:** fallback blocked R2 direct uploads to AWS S3 ([afa3b2d](https://github.com/Sogni-AI/sogni-client/commit/afa3b2d102ec8c2817a5c4a1b29ff342f086c119))
+
 # [5.106.0](https://github.com/Sogni-AI/sogni-client/compare/v5.105.1...v5.106.0) (2026-12-12)
 
 
