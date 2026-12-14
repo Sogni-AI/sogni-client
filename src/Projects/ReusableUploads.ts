@@ -1,5 +1,6 @@
 import type RestClient from '../lib/RestClient.js';
 import { ApiError, type ApiResponse } from '../ApiClient/index.js';
+import { isNetworkUploadError, isR2UploadUrl } from './uploadFallback.js';
 
 export interface SavedUpload {
   id: string;
@@ -276,19 +277,53 @@ export default class ReusableUploads {
       throw error;
     });
     this.assertSession(session);
-    const prepared = result.data;
+    let prepared = result.data;
     if (prepared.state === 'ready') return prepared;
     if (!prepared.uploadUrl || !prepared.uploadHeaders)
       throw new Error('The saved upload could not be prepared.');
     const body = file instanceof Blob ? file : new Blob([new Uint8Array(file)]);
-    const response = await fetch(prepared.uploadUrl, {
-      method: 'PUT',
-      body,
-      headers: prepared.uploadHeaders,
-      redirect: 'error',
-      credentials: 'omit',
-      signal: AbortSignal.timeout(300000)
-    });
+    const putBytes = (uploadUrl: string, uploadHeaders: Record<string, string>) =>
+      fetch(uploadUrl, {
+        method: 'PUT',
+        body,
+        headers: uploadHeaders,
+        redirect: 'error',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(300000)
+      });
+    let response: Response;
+    try {
+      response = await putBytes(prepared.uploadUrl, prepared.uploadHeaders);
+    } catch (error) {
+      if (!isR2UploadUrl(prepared.uploadUrl) || !isNetworkUploadError(error)) {
+        throw error;
+      }
+      this.assertSession(session);
+      let fallbackResult: ApiResponse<PreparedUpload>;
+      try {
+        fallbackResult = await this.retryBusy(() => {
+          this.assertSession(session);
+          return this.rest.post<ApiResponse<PreparedUpload>>('/v1/assets/prepare', {
+            sha256,
+            bytes,
+            contentType,
+            name,
+            store: 's3'
+          });
+        });
+      } catch {
+        this.assertSession(session);
+        throw error;
+      }
+      this.assertSession(session);
+      const fallback = fallbackResult.data;
+      if (fallback.state === 'ready') return fallback;
+      if (!fallback.uploadUrl || !fallback.uploadHeaders || isR2UploadUrl(fallback.uploadUrl)) {
+        throw error;
+      }
+      prepared = fallback;
+      response = await putBytes(fallback.uploadUrl, fallback.uploadHeaders);
+    }
     this.assertSession(session);
     // A concurrent/retried write-once upload may already have finished. The
     // server still verifies the stored bytes before acknowledging completion.

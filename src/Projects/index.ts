@@ -9,6 +9,7 @@ import {
 } from '../ApiClient/WebSocketClient/requestDelivery.js';
 import ReusableUploads, { type SavedUploadBinding } from './ReusableUploads.js';
 import { captureRequestSession, RequestSessionError } from '../lib/requestSession.js';
+import { isNetworkUploadError, isR2UploadUrl } from './uploadFallback.js';
 import type MediaEncryptionApi from '../MediaEncryption/index.js';
 import type { ProjectMediaEncryption } from '../MediaEncryption/index.js';
 import { MediaEncryptionError } from '../lib/mediaEncryption/index.js';
@@ -2905,19 +2906,43 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     return encryption ? encryption.encrypt(file, contentType) : toFetchBody(file);
   }
 
-  private _putPresignedUpload(
+  private async _putPresignedUpload(
     presignedUrl: string,
     body: BodyInit,
-    headers: Record<string, string>
-  ) {
-    return fetch(presignedUrl, {
-      method: 'PUT',
-      body,
-      headers,
-      redirect: 'error',
-      credentials: 'omit',
-      signal: AbortSignal.timeout(300000)
-    });
+    headers: Record<string, string>,
+    getFallbackUrl?: () => Promise<string>,
+    assertSession?: () => void
+  ): Promise<Response> {
+    const put = (url: string) =>
+      fetch(url, {
+        method: 'PUT',
+        body,
+        headers,
+        redirect: 'error',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(300000)
+      });
+    try {
+      return await put(presignedUrl);
+    } catch (error) {
+      if (!getFallbackUrl || !isR2UploadUrl(presignedUrl) || !isNetworkUploadError(error)) {
+        throw error;
+      }
+      assertSession?.();
+      let fallbackUrl: string;
+      try {
+        fallbackUrl = await getFallbackUrl();
+      } catch (fallbackError) {
+        assertSession?.();
+        if (fallbackError instanceof RequestSessionError) throw fallbackError;
+        throw error;
+      }
+      assertSession?.();
+      if (!fallbackUrl || isR2UploadUrl(fallbackUrl)) {
+        throw error;
+      }
+      return put(fallbackUrl);
+    }
   }
 
   private async _processImageAssets(project: Project, data: ImageProjectParams) {
@@ -3612,19 +3637,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'startingImage' }))
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: 'startingImage',
+      type: 'startingImage' as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3647,19 +3675,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'cnImage' }))
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: 'cnImage',
+      type: 'cnImage' as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3708,17 +3739,24 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     )
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: `contextImage${imageIndex}`,
+      type: `contextImage${imageIndex}` as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const body = await this._uploadBody(projectId, file, contentType);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
-    const res = await this._putPresignedUpload(presignedUrl, body, headers);
+    const res = await this._putPresignedUpload(
+      presignedUrl,
+      body,
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
+    );
     assertSession();
     if (!res.ok) {
       throw new ApiError(res.status, {
@@ -3749,14 +3787,17 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const contentType = getFileContentType(file);
     if (await this._bindSavedUpload(file, contentType, { projectId, type })) return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({ imageId, jobId: projectId, type, contentType });
+    const uploadParams = { imageId, jobId: projectId, type, contentType };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3787,19 +3828,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'referenceImage' }))
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: 'referenceImage',
+      type: 'referenceImage' as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3826,19 +3870,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'referenceMask' }))
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: 'referenceMask',
+      type: 'referenceMask' as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3865,19 +3912,22 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'referenceImageEnd' }))
       return imageId;
     assertSession();
-    const presignedUrl = await this.uploadUrl({
+    const uploadParams = {
       imageId,
       jobId: projectId,
-      type: 'referenceImageEnd',
+      type: 'referenceImageEnd' as const,
       contentType
-    });
+    };
+    const presignedUrl = await this.uploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) headers['Content-Type'] = contentType;
     assertSession();
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.uploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3904,12 +3954,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'referenceAudio', id }))
       return;
     assertSession();
-    const presignedUrl = await this.mediaUploadUrl({
+    const uploadParams = {
       jobId: projectId,
-      type: 'referenceAudio',
+      type: 'referenceAudio' as const,
       id,
       contentType
-    });
+    };
+    const presignedUrl = await this.mediaUploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) {
       headers['Content-Type'] = contentType;
@@ -3918,7 +3969,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.mediaUploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
@@ -3943,12 +3996,13 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'referenceVideo', id }))
       return;
     assertSession();
-    const presignedUrl = await this.mediaUploadUrl({
+    const uploadParams = {
       jobId: projectId,
-      type: 'referenceVideo',
+      type: 'referenceVideo' as const,
       id,
       contentType
-    });
+    };
+    const presignedUrl = await this.mediaUploadUrl(uploadParams);
     const headers: Record<string, string> = {};
     if (contentType) {
       headers['Content-Type'] = contentType;
@@ -3957,7 +4011,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const res = await this._putPresignedUpload(
       presignedUrl,
       await this._uploadBody(projectId, file, contentType),
-      headers
+      headers,
+      () => this.mediaUploadUrl({ ...uploadParams, store: 's3' }),
+      assertSession
     );
     assertSession();
     if (!res.ok) {
