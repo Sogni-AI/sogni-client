@@ -1,3 +1,10 @@
+# [5.108.0](https://github.com/Sogni-AI/sogni-client/compare/v5.107.0...v5.108.0) (2026-12-15)
+
+
+### Features
+
+* **audio:** add opt-in fullText voice-clone conditioning ([05d1826](https://github.com/Sogni-AI/sogni-client/commit/05d1826a4c69f0a47846b8b25228387e0bf9d90b))
+
 # [5.107.0](https://github.com/Sogni-AI/sogni-client/compare/v5.106.0...v5.107.0) (2026-12-14)
 
 
