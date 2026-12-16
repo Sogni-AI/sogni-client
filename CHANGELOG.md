@@ -1,3 +1,15 @@
+# [5.109.0](https://github.com/Sogni-AI/sogni-client/compare/v5.108.0...v5.109.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **models:** add dark-beast-krea V2 edit aliases and example notes ([3da7599](https://github.com/Sogni-AI/sogni-client/commit/3da75991a89da425357ee463ff7a33d0791429be))
+
+
+### Features
+
+* **models:** add Krea 2 Identity & General Edit V2 and Dark Beast V2 ([6a86ca6](https://github.com/Sogni-AI/sogni-client/commit/6a86ca66117afb96d52a39a733e6bfa69941254a))
+
 # [5.108.0](https://github.com/Sogni-AI/sogni-client/compare/v5.107.0...v5.108.0) (2026-12-15)
 
 
