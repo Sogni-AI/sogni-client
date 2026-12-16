@@ -1118,6 +1118,102 @@ export const MODELS = {
       defaultComfySampler: 'euler',
       defaultComfyScheduler: 'simple'
     },
+    'krea-identity-edit-v2': {
+      id: 'krea2_identity_edit_v2',
+      name: 'Krea 2 Identity Edit V2',
+      description:
+        'V2 likeness-preserving Krea 2 edit LoRA (8 steps, guidance 1, 1-2 references, refBoost 2). Best for person restaging, poses, lighting, outfits, character sheets, and 2-ref scene+person compositions.',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      defaultSteps: 8,
+      minSteps: 8,
+      maxSteps: 12,
+      supportsGuidance: true,
+      defaultGuidance: 1.0,
+      minGuidance: 1.0,
+      maxGuidance: 1.0,
+      supportsContextImages: true,
+      maxContextImages: 2,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
+    },
+    'krea-general-edit-v2': {
+      id: 'krea2_general_edit_v2',
+      name: 'Krea 2 General Edit V2',
+      description:
+        'V2 instruction-based Krea 2 edit LoRA (8 steps, guidance 1, 1-2 references, refBoost 4). Best for removals, recolors, relighting, background/season swaps, restyling, and product shots.',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      defaultSteps: 8,
+      minSteps: 8,
+      maxSteps: 12,
+      supportsGuidance: true,
+      defaultGuidance: 1.0,
+      minGuidance: 1.0,
+      maxGuidance: 1.0,
+      supportsContextImages: true,
+      maxContextImages: 2,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
+    },
+    'dark-beast-krea2-identity-edit-v2': {
+      id: 'dark_beast_krea2_identity_edit_v2',
+      name: 'Dark Beast Krea 2 Identity Edit V2',
+      description:
+        'Uncensored V2 Dark Beast Krea 2 identity-edit LoRA (8 steps, guidance 1, 1-2 references, refBoost 2). Best for uncensored identity restaging, horror, stylized portraits, and character sheets.',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      defaultSteps: 8,
+      minSteps: 8,
+      maxSteps: 12,
+      supportsGuidance: true,
+      defaultGuidance: 1.0,
+      minGuidance: 1.0,
+      maxGuidance: 1.0,
+      supportsContextImages: true,
+      maxContextImages: 2,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
+    },
+    'dark-beast-krea2-general-edit-v2': {
+      id: 'dark_beast_krea2_general_edit_v2',
+      name: 'Dark Beast Krea 2 General Edit V2',
+      description:
+        'Uncensored V2 Dark Beast Krea 2 general-edit LoRA (8 steps, guidance 1, 1-2 references, refBoost 4). Best for uncensored instruction edits, wardrobe removal, and dark restyling.',
+      defaultWidth: 1024,
+      defaultHeight: 1024,
+      minWidth: 512,
+      minHeight: 512,
+      maxWidth: 2048,
+      maxHeight: 2048,
+      defaultSteps: 8,
+      minSteps: 8,
+      maxSteps: 12,
+      supportsGuidance: true,
+      defaultGuidance: 1.0,
+      minGuidance: 1.0,
+      maxGuidance: 1.0,
+      supportsContextImages: true,
+      maxContextImages: 2,
+      isComfyModel: true,
+      defaultComfySampler: 'euler',
+      defaultComfyScheduler: 'simple'
+    },
     'krea-identity-edit': {
       id: 'krea2_identity_edit_v1_2',
       name: 'Krea 2 Identity Edit LoRA v1.2',
@@ -3641,7 +3737,7 @@ export async function promptControlNetType(options, modelConfig) {
 }
 
 /**
- * Prompt for context images (Qwen Image Edit and Krea 2 Identity Edit)
+ * Prompt for context images (Qwen Image Edit and Krea 2 Identity/General Edit)
  * @param {Object} options - Current options object
  * @param {number} maxImages - Maximum number of context images supported
  * @returns {Promise<Object>} Updated options

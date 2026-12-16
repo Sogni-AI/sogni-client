@@ -1369,7 +1369,7 @@ export interface ImageProjectParams
    * GPT Image 2 supports up to 16 context images.
    * Seedream 5.0 Pro and Seedream 5.5 support up to 10 context images.
    * Qwen Image Edit supports up to 3 context images.
-   * Krea 2 Identity Edit supports up to 2 context images.
+   * Krea 2 Identity Edit and General Edit support up to 2 context images.
    * Legacy Flux Kontext matching supports up to 2 context images.
    */
   contextImages?: InputMedia[];

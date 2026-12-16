@@ -15,8 +15,12 @@ const SILENT_LOGGER = { info() {}, warn() {}, error() {}, debug() {} };
 const KREA2_MODEL_IDS = [
   'krea2_turbo_fp8_scaled',
   'krea2_identity_edit_v1_2',
+  'krea2_identity_edit_v2',
+  'krea2_general_edit_v2',
   'dark_beast_krea2_fp8',
   'dark_beast_krea2_identity_edit_v1_2',
+  'dark_beast_krea2_identity_edit_v2',
+  'dark_beast_krea2_general_edit_v2',
   'krea2_identity_edit_sogni_v0_3_alpha'
 ];
 
@@ -201,7 +205,7 @@ async function main() {
     min: 'Cooler & Darker',
     max: 'Warmer & Golden'
   });
-  assert.equal(warmLight.modelIds.length, 5);
+  assert.equal(warmLight.modelIds.length, KREA2_MODEL_IDS.length);
 
   // Maturity flags survive so a client can gate them.
   const mysticX = krea2.loras.find((lora) => lora.loraId === 'krea2-mystic-x');
@@ -264,6 +268,10 @@ async function main() {
   // Capability check replaces a hard-coded model list.
   assert.equal(await projects.supportsLoras('krea2_turbo_fp8_scaled'), true);
   assert.equal(await projects.supportsLoras('dark_beast_krea2_identity_edit_v1_2'), true);
+  assert.equal(await projects.supportsLoras('krea2_identity_edit_v2'), true);
+  assert.equal(await projects.supportsLoras('krea2_general_edit_v2'), true);
+  assert.equal(await projects.supportsLoras('dark_beast_krea2_identity_edit_v2'), true);
+  assert.equal(await projects.supportsLoras('dark_beast_krea2_general_edit_v2'), true);
   assert.equal(await projects.supportsLoras('minimax-h3-fl2va-fp8_t2v'), true);
   assert.equal(await projects.supportsLoras('flux1-schnell-fp8'), false);
 

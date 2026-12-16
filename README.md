@@ -2513,7 +2513,9 @@ MOSS ids behave exactly as before.
 | `z_image_bf16`                        | **Z-Image** - High quality 20-step generation            | Detailed, high quality image output                                                                          |
 | `krea2_turbo_fp8_scaled`              | **Krea 2 Turbo** - Fast 8-step, strong in-image text     | Text-heavy images and fast iteration, up to 2K                                                               |
 | `flux3_image_klein_sd_int8_convrot`   | **FLUX 3 Image Klein** - Black Forest Labs, 16-step      | Text-to-image, image-to-image and edits from 1-10 reference images, up to 4096px (4K)                        |
-| `krea2_identity_edit_v1_2`            | **Krea 2 Identity Edit LoRA v1.2** - Identity editing    | Preserve a subject across edits with 1-2 reference images                                                    |
+| `krea2_identity_edit_v2`              | **Krea 2 Identity Edit V2** - 8-step identity editing    | Person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person (1-2 refs, 512-2048px)      |
+| `krea2_general_edit_v2`               | **Krea 2 General Edit V2** - 8-step instruction editing  | Instruction edits: removals, recolors, relight, background/season swap, restyle, product shots (1-2 refs)    |
+| `krea2_identity_edit_v1_2`            | **Krea 2 Identity Edit LoRA v1.2** - Identity editing    | Previous v1.2 likeness-preserving Krea 2 edit LoRA with 1-2 reference images (still callable)                |
 | `chroma1-hd_fp8_scaled`               | **Chroma1-HD** - Final high-res Chroma (uncensored)      | Highest-fidelity Chroma output, LoRA-capable                                                                 |
 | `qwen_image_edit_2511_fp8_lightning`  | **Qwen Image Edit Lightning** - Fast 4-step editing      | Rapid reference-based image generation                                                                       |
 | `qwen_image_edit_2511_fp8`            | **Qwen Image Edit** - High quality 20-step editing       | Professional image editing with context awareness                                                            |
@@ -2531,7 +2533,9 @@ MOSS ids behave exactly as before.
 | `seedance-2-0-mini-uncensored`        | **Seedance 2.0 Mini Uncensored** - Seedance 2.0 Mini, uncensored | Same as Seedance 2.0 Mini; accept the same one-time agreement in a Sogni app first (error 4103 until then) |
 | `dark_beast_z_image_turbo_v9_bf16`    | **Dark Beast Z-Image Turbo v9** - Community (uncensored) | Uncensored, fast Z-Image fine-tune (2K output needs a 24GB+ VRAM worker)                                     |
 | `dark_beast_krea2_fp8`                | **Dark Beast KREA 2** - Community (uncensored)           | Uncensored Krea 2 fine-tune (2K output needs a 24GB+ VRAM worker)                                            |
-| `dark_beast_krea2_identity_edit_v1_2` | **Dark Beast Krea 2 Identity Edit** - Community          | Uncensored identity-preserving Krea 2 edit LoRA with 1-2 reference images                                    |
+| `dark_beast_krea2_identity_edit_v2`   | **Dark Beast Krea 2 Identity Edit V2** - Community       | Uncensored 8-step identity restaging, horror, stylized portraits, character sheets (1-2 refs, 512-2048px)    |
+| `dark_beast_krea2_general_edit_v2`    | **Dark Beast Krea 2 General Edit V2** - Community        | Uncensored 8-step instruction edits, wardrobe removal, dark restyling (1-2 refs, 512-2048px)                 |
+| `dark_beast_krea2_identity_edit_v1_2` | **Dark Beast Krea 2 Identity Edit v1.2** - Community     | Previous v1.2 uncensored identity-preserving Krea 2 edit LoRA with 1-2 reference images (still callable)     |
 | `one_obsession_v22_fp16`              | **One Obsession v22** - Community (Illustrious/anime)    | Anime/illustration checkpoint, LoRA-capable                                                                  |
 | `qwen3.6-35b-a3b-gguf-iq4xs`          | **Qwen3.6 35B VLM** - LLM chat, tool calling & vision    | Latest model with 262,144 native context length, reasoning, tool calling, and multimodal image understanding |
 
