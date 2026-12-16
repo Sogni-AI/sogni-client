@@ -400,9 +400,11 @@ const EDIT_IMAGE_MODEL_SELECTORS: Record<string, string> = {
   'krea-2-general-edit-lora-v2': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
   'dark-beast-krea2-identity-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
   'dark-beast-krea-2-identity-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  'dark-beast-krea-identity-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
   'dark-beast-krea-2-identity-edit-lora-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
   'dark-beast-krea2-general-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
   'dark-beast-krea-2-general-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark-beast-krea-general-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
   'dark-beast-krea2-general-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
   'dark-beast-krea-2-general-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
   'dark-beast-krea-2-general-edit-lora-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2

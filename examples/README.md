@@ -309,13 +309,17 @@ The workflow examples showcase these powerful new models:
 | `z_image_bf16`                       | Z-Image           | Image        | High quality 20-step generation with detailed output                               |
 | `krea2_turbo_fp8_scaled`             | Krea 2 Turbo      | Image        | Fast 8-step text-to-image + image-to-image, crisp in-image text, up to 2K          |
 | `flux3_image_klein_sd_int8_convrot`  | FLUX 3 Image Klein | Image + Edit | Black Forest Labs 16-step text-to-image, image-to-image and 1-10 reference edits, up to 4096px (4K) |
-| `krea2_identity_edit_v1_2`           | Krea 2 Identity Edit | Image Edit | Identity-preserving edits with 1-2 reference images                                |
+| `krea2_identity_edit_v2`             | Krea 2 Identity Edit V2 | Image Edit | Fast 8-step identity-preserving restaging, poses, lighting, outfits, and character sheets (1-2 refs, up to 2K) |
+| `krea2_general_edit_v2`              | Krea 2 General Edit V2 | Image Edit | Fast 8-step instruction-based edits: removals, recolors, relight, background swaps, and restyle (1-2 refs, up to 2K) |
+| `krea2_identity_edit_v1_2`           | Krea 2 Identity Edit v1.2 | Image Edit | Previous v1.2 identity-preserving edits with 1-2 reference images                  |
 | `chroma1-hd_fp8_scaled`              | Chroma1-HD        | Image        | Final high-res Chroma (uncensored, LoRA-capable)                                   |
 | `qwen_image_edit_2511_fp8_lightning` | Qwen Lightning    | Image Edit   | Fast 4-step reference-based generation                                             |
 | `qwen_image_edit_2511_fp8`           | Qwen Image Edit   | Image Edit   | High-quality 20-step image editing with context                                    |
 | `dark_beast_z_image_turbo_v9_bf16`   | Dark Beast Z-Image Turbo v9 | Image | Community Z-Image Turbo fine-tune (uncensored, fast; 2K needs 24GB VRAM)            |
 | `dark_beast_krea2_fp8`               | Dark Beast KREA 2 | Image        | Community Krea 2 fine-tune (uncensored; 2K needs 24GB VRAM)                         |
-| `dark_beast_krea2_identity_edit_v1_2` | Dark Beast Krea 2 Identity Edit | Image Edit | Community identity edit LoRA with 1-2 reference images                   |
+| `dark_beast_krea2_identity_edit_v2`   | Dark Beast Krea 2 Identity Edit V2 | Image Edit | Uncensored 8-step community identity restaging, stylized portraits, and character sheets (1-2 refs, up to 2K) |
+| `dark_beast_krea2_general_edit_v2`    | Dark Beast Krea 2 General Edit V2 | Image Edit | Uncensored 8-step community instruction edits, dark restyling, and wardrobe edits (1-2 refs, up to 2K) |
+| `dark_beast_krea2_identity_edit_v1_2` | Dark Beast Krea 2 Identity Edit v1.2 | Image Edit | Previous v1.2 community identity edit LoRA with 1-2 reference images       |
 | `one_obsession_v22_fp16`             | One Obsession v22 | Image        | Community Illustrious/anime checkpoint (LoRA-capable)                              |
 | `seedance-2-0`                       | Seedance 2.0      | Video        | External API multimodal video at 24fps                                             |
 | `seedance-2-0-mini`                  | Seedance 2.0 Mini | Video        | Fastest, lower-cost 720p-capped external API multimodal video at 24fps             |
@@ -426,13 +430,16 @@ FLUX 3 Image Klein, or Qwen Image Edit.
 ```bash
 node workflow_image_edit.mjs                                    # Interactive mode
 node workflow_image_edit.mjs "portrait in this style" --context ref.jpg
+node workflow_image_edit.mjs "cinematic editorial portrait" --context person.jpg --model krea-identity-edit-v2
+node workflow_image_edit.mjs "replace the background with a snowy pine forest" --context photo.jpg --model krea-general-edit-v2
+node workflow_image_edit.mjs "place the person in this cafe" --context person.jpg --context2 cafe.jpg --model krea-identity-edit-v2
 node workflow_image_edit.mjs "modern artwork" --context ref1.jpg --context2 ref2.jpg
 ```
 
 **Options:**
 
 - `--context` - Reference image 1 (required)
-- `--context2` / `--context3` - Additional reference images (optional; Krea identity models support up to 2)
+- `--context2` / `--context3` - Additional reference images (optional; Krea 2 Identity & General Edit models support up to 2)
 - `--model` - Model key (see the table above; `--help` lists the full menu)
 - `--width` / `--height` - Output dimensions
 - `--batch` - Number of images
@@ -444,7 +451,7 @@ node workflow_image_edit.mjs "modern artwork" --context ref1.jpg --context2 ref2
 - `--output` - Output directory (default: ./output)
 
 **How It Works:**
-Provide 1-3 reference images that represent the style or content you want. The model uses these to guide generation of new images matching your prompt.
+Provide 1-3 reference images (1-2 for Krea 2 Identity/General Edit, up to 10 for FLUX 3 Image Klein) that represent the subject, scene, or style you want. Use `krea-identity-edit-v2` (or uncensored `dark-beast-krea2-identity-edit-v2`) to preserve a person's likeness across new poses, outfits, lighting, or 2-reference scene+person compositions, and `krea-general-edit-v2` (or `dark-beast-krea2-general-edit-v2`) for instruction-based edits such as object removal, recoloring, relighting, background swaps, and restyling (8 steps, 512-2048px). Legacy `krea-identity-edit` and `dark-beast-krea2-identity-edit` remain available for v1.2 runs.
 
 ---
 

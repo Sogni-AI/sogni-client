@@ -1621,9 +1621,13 @@ for (const [alias, expected] of [
   ['krea 2 general edit v2', PREFERRED_MODEL_IDS.image.krea2GeneralEditV2],
   ['krea-general-edit', PREFERRED_MODEL_IDS.image.krea2GeneralEditV2],
   ['dark-beast-krea2-identity-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
+  ['dark-beast-krea-identity-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
   ['dark beast krea2 identity edit v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
+  ['dark beast krea identity edit v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
   ['dark-beast-krea2-general-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2],
-  ['dark beast krea2 general edit', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2]
+  ['dark-beast-krea-general-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2],
+  ['dark beast krea2 general edit', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2],
+  ['dark beast krea general edit v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2]
 ]) {
   assert.equal(resolveHostedToolModelSelector('edit_image', { model: alias }), expected, alias);
 }
