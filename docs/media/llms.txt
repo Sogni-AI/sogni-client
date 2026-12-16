@@ -1224,8 +1224,7 @@ Import the helper from `@sogni-ai/sogni-client` and give it the exact `positiveP
 For reference-to-video estimates, supply `referenceImageCount`, `referenceVideoCount`,
 and `referenceVideoDurationSeconds` for the assets the job will actually submit.
 MiniMax H3 keyframe pricing: the first two keyframes are included; each extra keyframe adds output time at the job's per-second rate, 0.75 s on FastH3 and 0.3 s on every other tier, FastH3 Reference included (an 8 s FastH3 clip with 8 keyframes: 32 + 18 = 50 Spark). Pass `keyframeCount` (or the job's `keyframes`) to `estimateVideoCost` to quote it.
-MiniMax H3 bills reference-video duration at the full resolution-tier input rate ($0.05/s at 480p or $0.08/s at 544/768p), even with Turbo output
-(on the two-stage Reference ids, $0.08/s at every output class, 2K included);
+MiniMax H3 bills reference-video duration at the tier's own base output rate (at 544/768p and every two-stage class, 2K included: $0.08/s Standard, $0.05/s Balanced/Prism, $0.03/s LightX2V Turbo/FastH3 Reference; at 480p: $0.05/s Standard, $0.03/s Balanced/Prism/FastH3 Reference, $0.02/s LightX2V Turbo);
 unrelated models ignore these fields. Quote MiniMax H3 two-stage output with the `_2stage` model ID and the canvas the job renders (672x384, 960x544 or 1344x768). For a FlashVSR or RelayVSR upscale estimate, pass the output `width`/`height`, the
 source's `frames` and `fps`, `steps: 1`, and `sourceWidth`/`sourceHeight`; the job itself is charged from the
 verified uploaded source.
