@@ -13,7 +13,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_image",
       "sdkToolName": "generate_image",
-      "hostedSchemaSha256": "1f4d04243f12ce896c5351d72af2a309de15dc350714e954fdf9502a30e0c4ea",
+      "hostedSchemaSha256": "f2b392e6a4ab16f16028ac4aedd92ebf987b496412791860f55ad05fac16c142",
       "hostedRequired": [
         "prompt"
       ],
@@ -57,7 +57,7 @@
       "executionMode": "direct",
       "hostedToolName": "edit_image",
       "sdkToolName": "edit_image",
-      "hostedSchemaSha256": "266b0b233386b5bfc8a8fafd6b144002a565bb8c4dcf2cbd0c2fe6d4d81c0afc",
+      "hostedSchemaSha256": "adcc8a108ae69c2dcaf433906c6605750382571a67ef03d6b27e629fe3a042a0",
       "hostedRequired": [
         "prompt"
       ],
@@ -100,7 +100,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_video",
       "sdkToolName": "generate_video",
-      "hostedSchemaSha256": "836a5d3a3974599090c273d624a1a089276fcd51e4bb90c0a47a297da4ff264b",
+      "hostedSchemaSha256": "7ca4606c8b81e974ac9f640090995872712e561ac86a2f6c3ceb30808605d9d0",
       "hostedRequired": [
         "prompt"
       ],
@@ -153,7 +153,7 @@
       "executionMode": "direct",
       "hostedToolName": "animate_photo",
       "sdkToolName": "animate_photo",
-      "hostedSchemaSha256": "59128bd6bd42f4e056081198f470530e3bbae38b3feb1feed301230b61917f46",
+      "hostedSchemaSha256": "10cee94cd01ffdddd6ffd0ce00b3fabd4d67349abd072e5a7c0bda5867f4034d",
       "hostedRequired": [
         "prompt"
       ],
@@ -204,7 +204,7 @@
       "executionMode": "direct",
       "hostedToolName": "sound_to_video",
       "sdkToolName": "sound_to_video",
-      "hostedSchemaSha256": "891261415d1b859343fb2c611c6020ec6a8b0a26915780a6e86c78ca79f52bd2",
+      "hostedSchemaSha256": "2feda9342328414fd9fbc7185a8d2245296221b45952ecea56641af38ba47e83",
       "hostedRequired": [
         "prompt"
       ],
@@ -250,7 +250,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "0379f6562ceab24d29941328449709bd633eef684561008c2e69e24ef7ead78b",
+      "hostedSchemaSha256": "4b364164caabdb0a7cca95529c3e8653d976562ea3c7221d5df568d50e667b79",
       "hostedRequired": [
         "prompt"
       ],
