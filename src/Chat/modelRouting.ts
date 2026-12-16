@@ -14,7 +14,7 @@ import {
 } from '../Projects/utils/index.js';
 import {
   isFlux3ImageKleinModel,
-  isKreaIdentityEditModel,
+  isKrea2EditModel,
   isQwenImageEditModel,
   isSeedreamModel,
   MING_IMAGE_DESIGN_MODEL_ID,
@@ -126,6 +126,10 @@ export const PREFERRED_MODEL_IDS = {
     flux3ImageKlein: 'flux3_image_klein_sd_int8_convrot',
     krea2IdentityEdit: 'krea2_identity_edit_v1_2',
     darkBeastKrea2IdentityEdit: 'dark_beast_krea2_identity_edit_v1_2',
+    krea2IdentityEditV2: 'krea2_identity_edit_v2',
+    krea2GeneralEditV2: 'krea2_general_edit_v2',
+    darkBeastKrea2IdentityEditV2: 'dark_beast_krea2_identity_edit_v2',
+    darkBeastKrea2GeneralEditV2: 'dark_beast_krea2_general_edit_v2',
     rtxVsr: 'rtx_vsr_pro'
   },
   video: {
@@ -382,7 +386,26 @@ const EDIT_IMAGE_MODEL_SELECTORS: Record<string, string> = {
   'dark-beast-krea-2-identity-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
   'dark-beast-krea2-identity-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
   'dark-beast-krea-2-identity-edit-lora': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
-  'dark-beast-krea-2-identity-edit-lora-v1-2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit
+  'dark-beast-krea-2-identity-edit-lora-v1-2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
+  'krea-identity-edit-v2': PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  'krea-2-identity-edit-v2': PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  'krea2-identity-edit-v2': PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  'krea-2-identity-edit-lora-v2': PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  'krea-general-edit-v2': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea-2-general-edit-v2': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea2-general-edit-v2': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea-general-edit': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea-2-general-edit': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea2-general-edit': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'krea-2-general-edit-lora-v2': PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  'dark-beast-krea2-identity-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  'dark-beast-krea-2-identity-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  'dark-beast-krea-2-identity-edit-lora-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  'dark-beast-krea2-general-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark-beast-krea-2-general-edit-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark-beast-krea2-general-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark-beast-krea-2-general-edit': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark-beast-krea-2-general-edit-lora-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2
 };
 
 const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -779,7 +802,7 @@ export function isEditImageModel(modelId: string): boolean {
     modelId === MING_IMAGE_DESIGN_MODEL_ID ||
     isSeedreamModel(modelId) ||
     isQwenImageEditModel(modelId) ||
-    isKreaIdentityEditModel(modelId) ||
+    isKrea2EditModel(modelId) ||
     isFlux3ImageKleinModel(modelId)
   );
 }

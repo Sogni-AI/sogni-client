@@ -282,12 +282,16 @@ The full catalog is dynamic — enumerate it at runtime with
 | `z_image_bf16` | Z-Image — high quality 20-50 step |
 | `krea2_turbo_fp8_scaled` | Krea 2 Turbo — few-step, strong in-image text, up to 2K |
 | `flux3_image_klein_sd_int8_convrot` | FLUX 3 Image Klein (Black Forest Labs) — 16-step text-to-image, `startingImage`, and edits from 1-10 optional `contextImages`; 256-4096px (4K included), guidance fixed at 1, no negative prompt; write full scene captions |
-| `krea2_identity_edit_v1_2` | Krea 2 Identity Edit LoRA v1.2 — best for transforming a person or character while keeping their likeness; 1-2 reference images |
+| `krea2_identity_edit_v2` | Krea 2 Identity Edit V2 — 8-step, guidance 1, 1-2 reference images (512-2048px, refBoost 2); best for person restaging, poses, lighting, outfits, character sheets, and 2-ref scene+person |
+| `krea2_general_edit_v2` | Krea 2 General Edit V2 — 8-step, guidance 1, 1-2 reference images (512-2048px, refBoost 4); best for instruction-based edits (removals, recolors, relight, background/season swap, restyle, product shots) |
+| `krea2_identity_edit_v1_2` | Krea 2 Identity Edit LoRA v1.2 — previous 10-step identity-preserving Krea 2 edit LoRA; 1-2 reference images (still callable) |
 | `chroma-v.46-flash_fp8` | Chroma v.46 Flash — fast, high quality |
 | `chroma-v48-detail-svd_fp8` | Chroma v.48 Detail — high detail |
 | `chroma1-hd_fp8_scaled` | Chroma1-HD — final high-res Chroma (uncensored, LoRA-capable) |
 | `flux1-schnell-fp8` | Flux.1 [schnell] — 1-5 step |
-| `dark_beast_krea2_identity_edit_v1_2` | Dark Beast Krea 2 Identity Edit — community identity edit LoRA with 1-2 reference images |
+| `dark_beast_krea2_identity_edit_v2` | Dark Beast Krea 2 Identity Edit V2 — uncensored 8-step community identity edit LoRA (1-2 refs, 512-2048px, refBoost 2) for uncensored identity restaging, horror, stylized portraits, character sheets |
+| `dark_beast_krea2_general_edit_v2` | Dark Beast Krea 2 General Edit V2 — uncensored 8-step community general edit LoRA (1-2 refs, 512-2048px, refBoost 4) for uncensored instruction edits, wardrobe removal, dark restyling |
+| `dark_beast_krea2_identity_edit_v1_2` | Dark Beast Krea 2 Identity Edit v1.2 — previous 10-step community identity edit LoRA with 1-2 reference images (still callable) |
 | `qwen_image_2512_fp8` / `_lightning` | Qwen Image 2512 — text rendering |
 | `gpt-image-2` | GPT Image 2 — OpenAI partner (premium, Spark-only) |
 | `seedream-5-0-pro` | Seedream 5.0 Pro. Filtered generation and edits with 1–10 references, up to 4,194,304 pixels. Supports the same layer options as 5.0 Pro Uncensored. Fast network, Premium Spark. |
@@ -298,7 +302,9 @@ The full catalog is dynamic — enumerate it at runtime with
 Community fine-tunes (uncensored; pass the id directly):
 `dark_beast_z_image_turbo_v9_bf16` (fast Z-Image fine-tune, 2K needs 24GB VRAM),
 `dark_beast_krea2_fp8` (Krea 2 fine-tune, 2K needs 24GB VRAM),
-`dark_beast_krea2_identity_edit_v1_2` (Krea 2 identity edit LoRA),
+`dark_beast_krea2_identity_edit_v2` (Krea 2 identity edit V2 LoRA, 8-step),
+`dark_beast_krea2_general_edit_v2` (Krea 2 general edit V2 LoRA, 8-step),
+`dark_beast_krea2_identity_edit_v1_2` (Krea 2 identity edit v1.2 LoRA),
 `one_obsession_v22_fp16` (Illustrious/anime, LoRA-capable).
 
 ### Choosing an image-edit model
@@ -306,13 +312,19 @@ Community fine-tunes (uncensored; pass the id directly):
 Pick by what the edit has to preserve, not by step count or quality tier.
 
 - **A person or character whose likeness must survive the edit** — use
-  `krea2_identity_edit_v1_2` (or `dark_beast_krea2_identity_edit_v1_2` for
-  uncensored) with 1-2 `contextImages`, `steps: 10`, and `guidance: 1`. This is
-  the right model for style transfers, makeovers, clothing or person swaps, face
-  swaps, new poses or expressions, and character sheets.
-- **Everything else** — use `qwen_image_edit_2511_fp8_lightning` (fast) or
-  `qwen_image_edit_2511_fp8`: general-purpose photo transforms, in-image text
-  edits, multi-person changes, and combining up to 3 reference images.
+  `krea2_identity_edit_v2` (or `dark_beast_krea2_identity_edit_v2` for
+  uncensored) with 1-2 `contextImages`, `steps: 8`, and `guidance: 1` (512-2048px;
+  v1.2 `krea2_identity_edit_v1_2` and `dark_beast_krea2_identity_edit_v1_2` with
+  `steps: 10` remain callable). Best for person restaging, poses, lighting,
+  outfits, character sheets, and 2-ref scene+person compositions.
+- **Instruction-based image edits (1-2 references)** — use
+  `krea2_general_edit_v2` (or `dark_beast_krea2_general_edit_v2` for uncensored)
+  with 1-2 `contextImages`, `steps: 8`, and `guidance: 1` (512-2048px). Best for
+  removals, recolors, relighting, background or season swaps, restyling,
+  product shots, and wardrobe removal / dark restyling on Dark Beast.
+- **In-image text or 3-reference edits** — use `qwen_image_edit_2511_fp8_lightning`
+  (fast) or `qwen_image_edit_2511_fp8`: general-purpose photo transforms,
+  in-image text edits, multi-person changes, and combining up to 3 reference images.
 - **Compositions from up to 10 references** — `flux3_image_klein_sd_int8_convrot`
   (FLUX 3 Image Klein) takes 1-10 `contextImages`. Describe the whole result as a
   full scene caption and name references in order (the first image, the second

@@ -677,20 +677,27 @@ RECOMMENDED MODELS:
 | z_image_bf16 | Quality | 20 | 3 | High quality Z-Image generation |
 | krea2_turbo_fp8_scaled | Fast | 8 | 1 | Distilled few-step, strong in-image text, up to 2K |
 | flux3_image_klein_sd_int8_convrot | Generate + Edit | 16 | 1 (fixed) | FLUX 3 Image Klein: text-to-image, startingImage, and 1-10 optional context images; up to 4096px (4K); no negative prompt |
-| krea2_identity_edit_v1_2 | Edit | 10 | 1 | Best for transforming a person/character while keeping their likeness; 1-2 context images |
+| krea2_identity_edit_v2 | Edit | 8 | 1 | V2 identity editing (refBoost 2): person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person; 1-2 context images, 512-2048px |
+| krea2_general_edit_v2 | Edit | 8 | 1 | V2 instruction editing (refBoost 4): removals, recolors, relight, background/season swap, restyle, product shots; 1-2 context images, 512-2048px |
+| krea2_identity_edit_v1_2 | Edit | 10 | 1 | Previous v1.2 identity-preserving Krea 2 edit LoRA (still callable); 1-2 context images |
 | chroma1-hd_fp8_scaled | Quality | 26 | 3.8 | Final high-res Chroma (uncensored, LoRA-capable) |
 | qwen_image_edit_2511_fp8_lightning | Edit | 4 | 1 | Fast general-purpose editing; multi-image context |
 | coreml-cyberrealistic_v70_768 | SD 1.5 | 20-40 | 7.5 | Photorealistic |
 
 CHOOSING AN IMAGE-EDIT MODEL: pick by what the edit has to preserve, not by step
 count or quality tier. If a person or character has to stay recognisable through
-the edit — style transfer, makeover, clothing or person swap, face swap, new pose
-or expression, character sheet — use krea2_identity_edit_v1_2 (or
-dark_beast_krea2_identity_edit_v1_2 for uncensored). For everything else — photo
-transforms, in-image text edits, multi-person changes, combining up to 3
-references — use a qwen_image_edit_2511 variant. A higher-step general-purpose
-editor does not beat the identity model at a likeness task; it reinterprets the
-subject instead of preserving it.
+the edit — person restaging, poses, lighting, outfits, character sheets, 2-ref
+scene+person — use krea2_identity_edit_v2 (or dark_beast_krea2_identity_edit_v2
+for uncensored; v1.2 krea2_identity_edit_v1_2 and
+dark_beast_krea2_identity_edit_v1_2 remain callable) with 1-2 context images,
+8 steps, guidance 1. For instruction-based edits — removals, recolors, relight,
+background/season swap, restyle, product shots, wardrobe edits — use
+krea2_general_edit_v2 (or dark_beast_krea2_general_edit_v2 for uncensored) with
+1-2 context images, 8 steps, guidance 1. For in-image text edits or combining
+up to 3 references, use a qwen_image_edit_2511 variant; for 1-10 references or
+4K, use flux3_image_klein_sd_int8_convrot. A higher-step general-purpose editor
+does not beat the identity model at a likeness task; it reinterprets the subject
+instead of preserving it.
 
 IMAGE UPSCALE (KANDINSKY IMAGESR 2.0): opt-in modelId kandinsky_imagesr2_int8_convrot (KANDINSKY_IMAGESR2_MODEL_ID). startingImage required, no prompt. width and height are the SOURCE image's pixels (min 64 per edge; at most 9 tiles at x1, 25 at x2 or 121 at x4, timed up to 2048x2048 at x1, x2 and x4; sources past the tile rule are refused, never clamped). templateVariant is 'x2' (default when omitted, this id only) 'x1' (enhance at the original size) or 'x4'. The quote is the Socket's; offer it only when sogni.projects.waitForModels() lists it.
 
@@ -739,7 +746,9 @@ COMMUNITY FINE-TUNES (uncensored; discover with sogni.projects.getAvailableModel
 |----------|------|-------|----------|-------|
 | dark_beast_z_image_turbo_v9_bf16 | Ultra-fast | 8 | 1 | Community Z-Image Turbo fine-tune (2K needs 24GB VRAM) |
 | dark_beast_krea2_fp8 | Fast | 16 | 1 | Community Krea 2 fine-tune (2K needs 24GB VRAM) |
-| dark_beast_krea2_identity_edit_v1_2 | Edit | 10 | 1 | Community Krea 2 identity edit LoRA with 1-2 context images |
+| dark_beast_krea2_identity_edit_v2 | Edit | 8 | 1 | Uncensored V2 identity restaging / horror / stylized / character sheets (refBoost 2); 1-2 context images, 512-2048px |
+| dark_beast_krea2_general_edit_v2 | Edit | 8 | 1 | Uncensored V2 instruction edits / wardrobe removal / dark restyling (refBoost 4); 1-2 context images, 512-2048px |
+| dark_beast_krea2_identity_edit_v1_2 | Edit | 10 | 1 | Previous v1.2 community Krea 2 identity edit LoRA with 1-2 context images (still callable) |
 | one_obsession_v22_fp16 | Quality | 28 | 6 | Community Illustrious/anime checkpoint, LoRA-capable |
 
 ================================================================================ 5. VIDEO GENERATION - WAN 2.2 MODELS

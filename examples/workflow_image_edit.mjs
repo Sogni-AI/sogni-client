@@ -3,7 +3,7 @@
  * Image Generation Workflow (with Reference Images)
  *
  * This script generates images using reference/context images to guide the generation.
- * Works with Qwen Image Edit, Krea 2 Identity Edit and FLUX 3 Image Klein models that support context-based generation.
+ * Works with Qwen Image Edit, Krea 2 Identity/General Edit and FLUX 3 Image Klein models that support context-based generation.
  *
  * Prerequisites:
  * - Set SOGNI_API_KEY or SOGNI_USERNAME/SOGNI_PASSWORD in .env file (or will prompt)
@@ -181,7 +181,7 @@ function showHelp() {
 Image Generation Workflow (with Reference Images)
 
 This workflow generates new images using reference images to guide the style/content.
-Works with Qwen Image Edit, Krea 2 Identity Edit, FLUX 3 Image Klein, and Flux models that support context-based generation.
+Works with Qwen Image Edit, Krea 2 Identity/General Edit, FLUX 3 Image Klein, and Flux models that support context-based generation.
 
 Usage:
   node workflow_image_edit.mjs                                    # Interactive mode
@@ -191,21 +191,31 @@ Usage:
 Choosing a model - pick by INTENT, not by step count:
 
   Editing a person or character and their likeness must survive?
-    -> krea-identity-edit
-  Anything else?
-    -> qwen-lightning (fast) or qwen (higher quality)
+    -> krea-identity-edit-v2 (or dark-beast-krea2-identity-edit-v2 uncensored)
+  Instruction-based edit (remove, recolor, relight, background/season swap, restyle, product shot)?
+    -> krea-general-edit-v2 (or dark-beast-krea2-general-edit-v2 uncensored)
+  Multi-image (3+ refs), in-image text, or 4K composition?
+    -> flux-3-klein (1-10 refs) or qwen-lightning / qwen (1-3 refs)
 
   "High quality" on a general-purpose editor does not beat a likeness-preserving
   one at a likeness task. Pick on what the edit has to preserve, not on step count
   or quality tier.
 
 Available Models:
-  krea-identity-edit - Krea 2 Identity Edit LoRA v1.2 (1-2 refs)
-                   BEST FOR transforming a person or character while keeping
-                   their likeness: style transfers, makeovers, clothes/person
-                   swaps, face swaps, new poses or expressions, character sheets.
-  dark-beast-krea2-identity-edit - Dark Beast Krea 2 Identity Edit
-                   Same identity-preserving strengths, community tune, allows NSFW.
+  krea-identity-edit-v2 - Krea 2 Identity Edit V2 (8-step, 1-2 refs)
+                   BEST FOR person restaging, poses, lighting, outfits, character
+                   sheets, and 2-ref scene+person while preserving likeness.
+  krea-general-edit-v2  - Krea 2 General Edit V2 (8-step, 1-2 refs)
+                   BEST FOR instruction-based edits: removals, recolors, relight,
+                   background/season swaps, restyle, and product shots.
+  dark-beast-krea2-identity-edit-v2 - Dark Beast Krea 2 Identity Edit V2 (8-step)
+                   Uncensored identity restaging, horror, stylized, character sheets.
+  dark-beast-krea2-general-edit-v2  - Dark Beast Krea 2 General Edit V2 (8-step)
+                   Uncensored instruction edits, wardrobe removal, dark restyling.
+  krea-identity-edit - Krea 2 Identity Edit LoRA v1.2 (10-step, 1-2 refs)
+                   Previous v1.2 identity-preserving Krea 2 edit LoRA (still available).
+  dark-beast-krea2-identity-edit - Dark Beast Krea 2 Identity Edit v1.2 (10-step)
+                   Previous v1.2 uncensored identity-preserving Krea 2 edit LoRA.
   qwen-lightning - Qwen Image Edit 2511 Lightning (fast, 4-step, default)
                    BEST FOR fast general-purpose editing: transform photos, edit
                    text, multi-person changes, combine up to 3 images.

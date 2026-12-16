@@ -347,8 +347,11 @@ node workflow_text_to_image.mjs "A detailed oil painting of a harbor at dawn" --
 # Qwen Image Edit Lightning - quick reference-based generation
 node workflow_image_edit.mjs "portrait" --context test-assets/placeholder.jpg --model qwen-lightning
 
-# Krea 2 Identity Edit - preserve an identity from one or two references
-node workflow_image_edit.mjs "cinematic editorial portrait" --context person.jpg --model krea-identity-edit
+# Krea 2 Identity Edit V2 - preserve an identity from one or two references
+node workflow_image_edit.mjs "cinematic editorial portrait" --context person.jpg --model krea-identity-edit-v2
+
+# Krea 2 General Edit V2 - instruction-based image edits from one or two references
+node workflow_image_edit.mjs "replace the background with a snowy pine forest" --context photo.jpg --model krea-general-edit-v2
 
 ```
 
@@ -402,16 +405,20 @@ node workflow_text_to_image.mjs "A neon sign that reads OPEN" --model chroma-hd
 
 #### `workflow_image_edit.mjs`
 
-Generate images from reference images with Qwen Image Edit, or preserve a
-person's likeness with Krea 2 Identity Edit.
+Generate images from reference images with Krea 2 Identity/General Edit V2,
+FLUX 3 Image Klein, or Qwen Image Edit.
 
 **Available Models:**
 | Model | Description | Best For |
 |-------|-------------|----------|
-| `qwen-lightning` | Qwen Image Edit Lightning (4-step) | Fast reference-based generation |
-| `qwen` | Qwen Image Edit (20-step) | High-quality image editing |
-| `krea-identity-edit` | Krea 2 Identity Edit LoRA v1.2 (10-step) | Identity-preserving edits with 1-2 references |
-| `dark-beast-krea2-identity-edit` | Dark Beast Krea 2 Identity Edit (10-step) | Community identity-preserving edits |
+| `krea-identity-edit-v2` | Krea 2 Identity Edit V2 (8-step) | Person restaging, poses, lighting, outfits, character sheets, 2-ref scene+person |
+| `krea-general-edit-v2` | Krea 2 General Edit V2 (8-step) | Instruction edits: removals, recolors, relight, background/season swap, restyle, product shots |
+| `dark-beast-krea2-identity-edit-v2` | Dark Beast Krea 2 Identity Edit V2 (8-step) | Uncensored identity restaging, horror, stylized portraits, character sheets |
+| `dark-beast-krea2-general-edit-v2` | Dark Beast Krea 2 General Edit V2 (8-step) | Uncensored instruction edits, wardrobe removal, dark restyling |
+| `krea-identity-edit` | Krea 2 Identity Edit LoRA v1.2 (10-step) | Previous v1.2 identity-preserving edits with 1-2 references |
+| `dark-beast-krea2-identity-edit` | Dark Beast Krea 2 Identity Edit v1.2 (10-step) | Previous v1.2 community identity-preserving edits |
+| `qwen-lightning` | Qwen Image Edit Lightning (4-step) | Fast reference-based generation (up to 3 refs) |
+| `qwen` | Qwen Image Edit (20-step) | High-quality image editing (up to 3 refs) |
 | `flux-3-klein` | FLUX 3 Image Klein (16-step) | Edits and compositions from 1-10 references |
 
 **Usage:**

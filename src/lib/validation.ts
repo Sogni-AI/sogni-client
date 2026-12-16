@@ -382,7 +382,14 @@ const EXTENDED_IMAGE_SIZE_MODEL_IDS = new Set([
 
 const KREA_IDENTITY_EDIT_MODEL_IDS = new Set([
   'krea2_identity_edit_v1_2',
-  'dark_beast_krea2_identity_edit_v1_2'
+  'dark_beast_krea2_identity_edit_v1_2',
+  'krea2_identity_edit_v2',
+  'dark_beast_krea2_identity_edit_v2'
+]);
+
+const KREA_GENERAL_EDIT_MODEL_IDS = new Set([
+  'krea2_general_edit_v2',
+  'dark_beast_krea2_general_edit_v2'
 ]);
 
 const QWEN_IMAGE_MODEL_IDS = new Set([
@@ -403,6 +410,14 @@ export function isQwenImageEditModel(modelId: string): boolean {
 
 export function isKreaIdentityEditModel(modelId: string): boolean {
   return KREA_IDENTITY_EDIT_MODEL_IDS.has(modelId);
+}
+
+export function isKreaGeneralEditModel(modelId: string): boolean {
+  return KREA_GENERAL_EDIT_MODEL_IDS.has(modelId);
+}
+
+export function isKrea2EditModel(modelId: string): boolean {
+  return isKreaIdentityEditModel(modelId) || isKreaGeneralEditModel(modelId);
 }
 
 /** FLUX 3 Image Klein renders text-to-image, start-image and edits from 1-10 references. */
@@ -515,7 +530,7 @@ function getCustomImageSizeBounds(modelId?: string): { min: number; max: number 
   if (modelId === 'rtx_vsr_pro') {
     return { min: 512, max: RTX_VSR_MAX_EDGE };
   }
-  if (modelId && KREA_IDENTITY_EDIT_MODEL_IDS.has(modelId)) {
+  if (modelId && isKrea2EditModel(modelId)) {
     return { min: 512, max: 2048 };
   }
   if (isGptImageModel(modelId)) {
@@ -643,7 +658,7 @@ export function isComfyModel(modelId: string): boolean {
  * - Seedream: 10 images
  * - FLUX 3 Image Klein: 10 images (optional)
  * - Qwen Image Edit: 3 images
- * - Krea 2 Identity Edit: 2 images
+ * - Krea 2 Identity Edit and General Edit: 2 images
  * - Legacy Flux Kontext matching: 2 images
  * - Ming Image 0.2 Design: 1 image
  * - Default: 3 images
@@ -664,7 +679,7 @@ export function getMaxContextImages(modelId: string): number {
   if (QWEN_IMAGE_MODEL_IDS.has(modelId)) {
     return 3;
   }
-  if (isKreaIdentityEditModel(modelId)) {
+  if (isKrea2EditModel(modelId)) {
     return 2;
   }
   if (modelId.includes('kontext')) {

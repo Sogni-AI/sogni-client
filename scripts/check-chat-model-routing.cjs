@@ -46,6 +46,9 @@ const {
 const {
   getMaxContextImages,
   isComfyModel,
+  isKrea2EditModel,
+  isKreaGeneralEditModel,
+  isKreaIdentityEditModel,
   validateCustomImageSize
 } = require('../dist/lib/validation.js');
 const { SogniTools } = require('../dist/Chat/tools.js');
@@ -1556,6 +1559,74 @@ assert.equal(
 );
 assert.equal(isEditImageModel(PREFERRED_MODEL_IDS.image.krea2IdentityEdit), true);
 assert.equal(isEditImageModel(PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit), true);
+assert.equal(PREFERRED_MODEL_IDS.image.krea2IdentityEdit, 'krea2_identity_edit_v1_2');
+assert.equal(
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
+  'dark_beast_krea2_identity_edit_v1_2'
+);
+assert.equal(PREFERRED_MODEL_IDS.image.krea2IdentityEditV2, 'krea2_identity_edit_v2');
+assert.equal(PREFERRED_MODEL_IDS.image.krea2GeneralEditV2, 'krea2_general_edit_v2');
+assert.equal(
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  'dark_beast_krea2_identity_edit_v2'
+);
+assert.equal(
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2,
+  'dark_beast_krea2_general_edit_v2'
+);
+for (const modelId of [
+  PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2,
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2
+]) {
+  assert.equal(isComfyModel(modelId), true, modelId);
+  assert.equal(isEditImageModel(modelId), true, modelId);
+  assert.equal(isKrea2EditModel(modelId), true, modelId);
+  assert.equal(getMaxContextImages(modelId), 2, modelId);
+  assert.equal(validateCustomImageSize(512, { modelId, propertyName: 'Width' }), 512, modelId);
+  assert.equal(validateCustomImageSize(2048, { modelId, propertyName: 'Width' }), 2048, modelId);
+  assert.throws(
+    () => validateCustomImageSize(511, { modelId, propertyName: 'Width' }),
+    /Width must greater or equal 512/
+  );
+  assert.throws(
+    () => validateCustomImageSize(2049, { modelId, propertyName: 'Width' }),
+    /Width must be less or equal 2048/
+  );
+}
+for (const idModel of [
+  PREFERRED_MODEL_IDS.image.krea2IdentityEdit,
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit,
+  PREFERRED_MODEL_IDS.image.krea2IdentityEditV2,
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2
+]) {
+  assert.equal(isKreaIdentityEditModel(idModel), true, idModel);
+  assert.equal(isKreaGeneralEditModel(idModel), false, idModel);
+}
+for (const genModel of [
+  PREFERRED_MODEL_IDS.image.krea2GeneralEditV2,
+  PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2
+]) {
+  assert.equal(isKreaIdentityEditModel(genModel), false, genModel);
+  assert.equal(isKreaGeneralEditModel(genModel), true, genModel);
+}
+for (const [alias, expected] of [
+  ['krea-identity-edit', PREFERRED_MODEL_IDS.image.krea2IdentityEdit],
+  ['krea2-identity-edit', PREFERRED_MODEL_IDS.image.krea2IdentityEdit],
+  ['dark-beast-krea2-identity-edit', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEdit],
+  ['krea-identity-edit-v2', PREFERRED_MODEL_IDS.image.krea2IdentityEditV2],
+  ['krea 2 identity edit v2', PREFERRED_MODEL_IDS.image.krea2IdentityEditV2],
+  ['krea-general-edit-v2', PREFERRED_MODEL_IDS.image.krea2GeneralEditV2],
+  ['krea 2 general edit v2', PREFERRED_MODEL_IDS.image.krea2GeneralEditV2],
+  ['krea-general-edit', PREFERRED_MODEL_IDS.image.krea2GeneralEditV2],
+  ['dark-beast-krea2-identity-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
+  ['dark beast krea2 identity edit v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2IdentityEditV2],
+  ['dark-beast-krea2-general-edit-v2', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2],
+  ['dark beast krea2 general edit', PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2]
+]) {
+  assert.equal(resolveHostedToolModelSelector('edit_image', { model: alias }), expected, alias);
+}
 assert.equal(isEditImageModel('qwen_image_edit_2511_fp8'), true);
 assert.equal(isEditImageModel('qwen_image_edit_2511_fp8_lightning'), true);
 // FLUX 3 Image Klein: one Comfy model for generate_image and edit_image, 1-10 references, 256-4096px.
