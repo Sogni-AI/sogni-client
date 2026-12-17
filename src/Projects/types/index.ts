@@ -569,8 +569,13 @@ export type Wan3Ratio = 'adaptive' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
 /** Aspect ratios accepted by HappyWan and HappyWan Prime. */
 export type HappywanRatio = Wan3Ratio | '21:9';
 
+/** Opt-in seamless edge-wrapping for supported ComfyUI DiT models (`true` for both axes, or `{ x, y }`). */
+export type SeamlessTilingOption = boolean | { x?: boolean; y?: boolean };
+
 export interface VideoProjectParams extends BaseProjectParams {
   type: 'video';
+  /** MiniMax H3 only (1-stage): opt-in seamless edge-wrapping along X/Y. Omitted/false preserves existing behavior. */
+  seamlessTiling?: SeamlessTilingOption;
   /** Track one selected object across an uploaded video, preserving every source frame. */
   sam3VideoPrompt?: Sam3VideoPrompt;
   /**
@@ -1325,6 +1330,12 @@ export interface ImageProjectParams
   mossRopeScaleX?: number;
   /** MOSS only: vertical spatial scaling, 0–100; 1 is neutral. */
   mossRopeScaleY?: number;
+  /**
+   * Opt-in seamless edge-wrapping along X and/or Y for supported ComfyUI DiT image models
+   * (Krea 2, FLUX.1/Chroma, FLUX.3 Klein, MOSS Image SFT/DMD8, Qwen Image, Z-Image).
+   * Pass `true` for both axes or `{ x?: boolean; y?: boolean }`. Omitted/false preserves existing behavior.
+   */
+  seamlessTiling?: SeamlessTilingOption;
   /**
    * Number of previews to generate. Note that previews affect project cost
    */

@@ -1778,6 +1778,78 @@ function normalizeSam3Prompt(
   };
 }
 
+const SEAMLESS_TILING_IMAGE_MODELS = new Set([
+  // Krea 2
+  'krea2_turbo_fp8_scaled',
+  'dark_beast_krea2_fp8',
+  'krea2_identity_edit_v1_2',
+  'krea2_identity_edit_sogni_v0_3_alpha',
+  'dark_beast_krea2_identity_edit_v1_2',
+  'krea2_identity_edit_v2',
+  'krea2_general_edit_v2',
+  'dark_beast_krea2_identity_edit_v2',
+  'dark_beast_krea2_general_edit_v2',
+  // FLUX.1 / Chroma
+  'flux1-schnell-fp8',
+  'chroma-v.46-flash_fp8',
+  'chroma-v48-detail-svd_fp8',
+  'chroma1-hd_fp8_scaled',
+  // FLUX.3 Klein
+  'flux3_image_klein_sd_int8_convrot',
+  // MOSS Image (non-Steppe)
+  'moss_image_sft_int8_convrot',
+  'moss_image_sft_dmd8_int8_convrot',
+  // Qwen Image
+  'qwen_image_2512_fp8',
+  'qwen_image_2512_fp8_lightning',
+  'qwen_image_edit_2511_fp8',
+  'qwen_image_edit_2511_fp8_lightning',
+  // Z-Image
+  'z_image_bf16',
+  'z_image_turbo_bf16',
+  'dark_beast_z_image_turbo_v9_bf16'
+]);
+
+function applySeamlessTilingParam(
+  keyFrame: Record<string, any>,
+  modelId: string,
+  seamlessTiling: ImageProjectParams['seamlessTiling']
+) {
+  if (seamlessTiling === undefined) return;
+  let tileX = false;
+  let tileY = false;
+  if (typeof seamlessTiling === 'boolean') {
+    tileX = seamlessTiling;
+    tileY = seamlessTiling;
+  } else if (seamlessTiling && typeof seamlessTiling === 'object' && !Array.isArray(seamlessTiling)) {
+    const unknown = Object.keys(seamlessTiling).filter((k) => k !== 'x' && k !== 'y');
+    if (unknown.length > 0) {
+      throw new Error(
+        `seamlessTiling only accepts boolean x and y axes (unexpected: ${unknown.join(', ')})`
+      );
+    }
+    if (seamlessTiling.x !== undefined && typeof seamlessTiling.x !== 'boolean') {
+      throw new Error('seamlessTiling.x must be a boolean');
+    }
+    if (seamlessTiling.y !== undefined && typeof seamlessTiling.y !== 'boolean') {
+      throw new Error('seamlessTiling.y must be a boolean');
+    }
+    tileX = Boolean(seamlessTiling.x);
+    tileY = Boolean(seamlessTiling.y);
+  } else {
+    throw new Error('seamlessTiling must be a boolean or an object with boolean x and/or y');
+  }
+  if (!tileX && !tileY) return;
+  const supported =
+    SEAMLESS_TILING_IMAGE_MODELS.has(modelId) ||
+    (isMinimaxH3Model(modelId) && !modelId.endsWith('_2stage'));
+  if (!supported) {
+    throw new Error(`seamlessTiling is not supported by model ${modelId}`);
+  }
+  if (tileX) keyFrame.seamlessTileX = true;
+  if (tileY) keyFrame.seamlessTileY = true;
+}
+
 function applyImageParams(
   inputKeyframe: Record<string, any>,
   params: ImageProjectParams,
@@ -1804,6 +1876,7 @@ function applyImageParams(
     }
     if (value !== 1) keyFrame[name] = value;
   }
+  applySeamlessTilingParam(keyFrame, params.modelId, params.seamlessTiling);
   for (let index = 1; index <= 16; index += 1) {
     keyFrame[`hasContextImage${index}`] = !!contextImages[index - 1];
   }
@@ -2548,6 +2621,7 @@ function applyVideoParams(
   if (params.outpaintPosition !== undefined) {
     keyFrame.outpaintPosition = params.outpaintPosition;
   }
+  applySeamlessTilingParam(keyFrame, params.modelId, params.seamlessTiling);
 
   keyFrame.comfySampler = validateSampler(params.sampler, options);
   keyFrame.comfyScheduler = validateScheduler(params.scheduler, options);
