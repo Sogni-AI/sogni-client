@@ -59,6 +59,7 @@ import {
   isWanAnimateModel,
   isSeedanceModel,
   isSeedance25Model,
+  isSeedance26Model,
   isHappyhorseModel,
   isWan3Model,
   isWan3EnhancedModel,
@@ -233,15 +234,17 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
       ? 'Video outputFormat must be mp4 or mov.'
       : params.outputFormat === 'mov' &&
           !isSeedance25Model(params.modelId) &&
+          !isSeedance26Model(params.modelId) &&
           !isHappywanModel(params.modelId)
-        ? 'MOV output is supported only by Seedance 2.5 and HappyWan.'
+        ? 'MOV output is supported only by Seedance 2.5, Seedance 2.6, and HappyWan.'
         : params.returnLastFrame !== undefined && typeof params.returnLastFrame !== 'boolean'
           ? 'returnLastFrame must be a boolean.'
           : params.returnLastFrame === true &&
               !isSeedance25Model(params.modelId) &&
+              !isSeedance26Model(params.modelId) &&
               !isMinimaxH3Model(params.modelId) &&
               !isHappywanModel(params.modelId)
-            ? 'Last-frame export is supported only by Seedance 2.5, MiniMax H3, and HappyWan.'
+            ? 'Last-frame export is supported only by Seedance 2.5, Seedance 2.6, MiniMax H3, and HappyWan.'
             : undefined;
   if (exportError) {
     throw new ApiError(400, { status: 'error', errorCode: 0, message: exportError });
@@ -435,20 +438,32 @@ function validateSeedanceDraftFinalize(params: VideoProjectParams): void {
 }
 
 export function validateSeedanceFlashSize(modelId: string, width?: number, height?: number): void {
+  if (!width || !height) return;
+  const pixels = width * height;
   // Seedance uses pixel-area bands across aspect ratios, including square and 21:9.
   if (
     (modelId === 'seedance-2-5-flash' || modelId === 'seedance-2-5-flash-uncensored') &&
-    width &&
-    height &&
-    width * height >= (1280 * 720 + 1920 * 1080) / 2
+    pixels >= (1280 * 720 + 1920 * 1080) / 2
   ) {
     throw new Error('Seedance 2.5 Flash supports 480p and 720p.');
+  }
+  if (isSeedance26Model(modelId)) {
+    const isSub720p = pixels < (864 * 496 + 1280 * 720) / 2 && Math.min(width, height) < 720;
+    const is26Flash =
+      modelId === 'seedance-2-6-flash' || modelId === 'seedance-2-6-flash-uncensored';
+    if (is26Flash) {
+      if (isSub720p || pixels >= (1920 * 1080 + 3840 * 2160) / 2) {
+        throw new Error('Seedance 2.6 Flash supports 720p and 1080p.');
+      }
+    } else if (isSub720p) {
+      throw new Error('Seedance 2.6 supports 720p, 1080p, and 4K.');
+    }
   }
 }
 
 function validateSeedanceTaskType(params: VideoProjectParams): void {
   const taskType = params.seedanceTaskType;
-  const isSeedance25 = isSeedance25Model(params.modelId);
+  const supportsTaskType = isSeedance25Model(params.modelId) || isSeedance26Model(params.modelId);
   if (taskType !== undefined && !new Set(['reference', 'edit', 'extend']).has(taskType as string)) {
     throw new ApiError(400, {
       status: 'error',
@@ -456,14 +471,14 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
       message: 'seedanceTaskType must be reference, edit, or extend.'
     });
   }
-  if (taskType !== undefined && !isSeedance25) {
+  if (taskType !== undefined && !supportsTaskType) {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'seedanceTaskType is supported only by Seedance 2.5.'
+      message: 'seedanceTaskType is supported only by Seedance 2.5 and Seedance 2.6.'
     });
   }
-  if (!isSeedance25) return;
+  if (!supportsTaskType) return;
 
   const hasFrameInput = Boolean(params.referenceImage || params.referenceImageEnd);
   const hasReferenceVideo =
@@ -1045,7 +1060,12 @@ const SEEDANCE_REFERENCE_LIMITS_BY_MODEL: Record<
   'seedance-2-5-flash': { images: 10, videos: 5, audios: 5, assets: 20 },
   'seedance-2-5-flash-uncensored': { images: 10, videos: 5, audios: 5, assets: 20 },
   // Seedance 2.5 Uncensored: the same model and limits as Seedance 2.5.
-  'seedance-2-5-uncensored': { images: 30, videos: 10, audios: 10, assets: 50 }
+  'seedance-2-5-uncensored': { images: 30, videos: 10, audios: 10, assets: 50 },
+  'seedance-2-6': { images: 30, videos: 10, audios: 10, assets: 50 },
+  'seedance-2-6-flash': { images: 10, videos: 5, audios: 5, assets: 20 },
+  'seedance-2-6-flash-uncensored': { images: 10, videos: 5, audios: 5, assets: 20 },
+  // Seedance 2.6 Uncensored: the same model and limits as Seedance 2.6.
+  'seedance-2-6-uncensored': { images: 30, videos: 10, audios: 10, assets: 50 }
 };
 
 function seedanceReferenceLimits(modelId: string): {
@@ -1113,6 +1133,7 @@ function validateSeedanceReferenceAssets(params: VideoProjectParams): void {
   }
   if (
     !isSeedance25Model(params.modelId) &&
+    !isSeedance26Model(params.modelId) &&
     audioCount > 0 &&
     imageCount === 0 &&
     videoCount === 0
@@ -1452,8 +1473,8 @@ function getMaxVideoDuration(modelId: string): number {
   if (isHappywanModel(modelId)) {
     return 45;
   }
-  if (isSeedance25Model(modelId)) {
-    // Seedance 2.5 renders up to 30s in a single call; 2.0/Mini cap at 15s.
+  if (isSeedance25Model(modelId) || isSeedance26Model(modelId)) {
+    // Seedance 2.5 and 2.6 render up to 30s in a single call; 2.0/Mini cap at 15s.
     return 30;
   }
   if (isWan3Model(modelId)) {

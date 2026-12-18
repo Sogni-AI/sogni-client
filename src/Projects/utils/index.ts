@@ -39,7 +39,11 @@ const SEEDANCE_VIDEO_MODEL_IDS = new Set([
   'seedance-2-5',
   'seedance-2-5-flash',
   'seedance-2-5-flash-uncensored',
-  'seedance-2-5-uncensored'
+  'seedance-2-5-uncensored',
+  'seedance-2-6',
+  'seedance-2-6-flash',
+  'seedance-2-6-flash-uncensored',
+  'seedance-2-6-uncensored'
 ]);
 const HAPPYHORSE_VIDEO_MODEL_IDS = new Set([
   'happyhorse-1.1-t2v',
@@ -399,6 +403,8 @@ export function isLtx2Model(modelId: string): boolean {
  *   Uncensored) is Mini under its own id, with Mini's limits.
  * - Seedance 2.5 and 2.5 Uncensored support 4–30 seconds up to 4K.
  * - Seedance 2.5 Flash supports 4–30 seconds at 480p and 720p.
+ * - Seedance 2.6 and 2.6 Uncensored support 4–30 seconds at 720p, 1080p, and 4K (no 480p).
+ * - Seedance 2.6 Flash and 2.6 Flash Uncensored support 4–30 seconds at 720p and 1080p (no 480p, no 4K).
  */
 export function isSeedanceModel(modelId: string): boolean {
   return SEEDANCE_VIDEO_MODEL_IDS.has(modelId);
@@ -411,6 +417,16 @@ export function isSeedance25Model(modelId: string): boolean {
     modelId === 'seedance-2-5-uncensored' ||
     modelId === 'seedance-2-5-flash' ||
     modelId === 'seedance-2-5-flash-uncensored'
+  );
+}
+
+/** Seedance 2.6 models share the 30-second ceiling, 720p default (no 480p), task types and output formats. */
+export function isSeedance26Model(modelId: string): boolean {
+  return (
+    modelId === 'seedance-2-6' ||
+    modelId === 'seedance-2-6-uncensored' ||
+    modelId === 'seedance-2-6-flash' ||
+    modelId === 'seedance-2-6-flash-uncensored'
   );
 }
 

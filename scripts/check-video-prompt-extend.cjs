@@ -20,6 +20,22 @@ const MODELS = [
   { modelId: 'happywan-prime-uncensored', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'seedance-2-5', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'seedance-2-5-uncensored', vendorExtend: false, extra: { duration: 5 } },
+  { modelId: 'seedance-2-6', vendorExtend: false, extra: { duration: 5, width: 1280, height: 720 } },
+  {
+    modelId: 'seedance-2-6-uncensored',
+    vendorExtend: false,
+    extra: { duration: 5, width: 1280, height: 720 }
+  },
+  {
+    modelId: 'seedance-2-6-flash',
+    vendorExtend: false,
+    extra: { duration: 5, width: 1280, height: 720 }
+  },
+  {
+    modelId: 'seedance-2-6-flash-uncensored',
+    vendorExtend: false,
+    extra: { duration: 5, width: 1280, height: 720 }
+  },
   { modelId: 'seedance-2-0', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'minimax-h3-fl2va-fp8_t2v', vendorExtend: false, extra: { frames: 124 } },
   { modelId: 'minimax-h3-fastvideo-int8_t2v_turbo', vendorExtend: false, extra: { frames: 124 } },

@@ -515,6 +515,10 @@ Seedance models are external API-backed Spark-only video models at fixed 24fps. 
 | `seedance-2-5-flash` | Flash video with provider moderation | 24fps, 4–30s, 480p or 720p |
 | `seedance-2-5-flash-uncensored` | Flash video with the shared likeness agreement | 24fps, 4–30s, 480p or 720p |
 | `seedance-2-5-uncensored` | Same as `seedance-2-5` (Uncensored)    | 24fps, 4-30s, 4K     |
+| `seedance-2-6`        | Optional image, video, and audio refs (30/10/10, 50 total) | 24fps, 4-30s, 720p/1080p/4K (no 480p; default 720p) |
+| `seedance-2-6-flash`  | Flash video (10/5/5, 20 total) | 24fps, 4-30s, 720p or 1080p (no 480p/4K) |
+| `seedance-2-6-flash-uncensored` | Flash video with the shared likeness agreement | 24fps, 4-30s, 720p or 1080p (no 480p/4K) |
+| `seedance-2-6-uncensored` | Same as `seedance-2-6` (Uncensored) | 24fps, 4-30s, 720p/1080p/4K (no 480p) |
 | `seedance-2-0-mini-uncensored` | Same as `seedance-2-0-mini` (Uncensored) | 24fps, 4-15s, 720p |
 
 ```javascript

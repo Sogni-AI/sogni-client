@@ -36,6 +36,8 @@ const {
   isMinimaxH3Model,
   isMinimaxH3ReferenceModel,
   isMinimaxH3TurboModel,
+  isSeedance25Model,
+  isSeedance26Model,
   isSeedanceModel,
   isVideoModel,
   isWanModel,
@@ -1959,6 +1961,77 @@ for (const nearMiss of [
   'seedance2-5-spicy'
 ]) {
   assert.equal(isSeedanceModel(nearMiss), false, `${nearMiss} must not be a Seedance model`);
+  assert.equal(isVideoModel(nearMiss), false, `${nearMiss} must not be a video model`);
+}
+// Seedance 2.6 family (Standard, Uncensored, Flash, Flash Uncensored): each
+// resolves to its own canonical model id across every hosted video tool,
+// defaults to 720p (1280x720 at 24fps), and supports all 2.5/2.6 workflows.
+// Note: hosted tool schema enum checks for seedance2-6* wait until
+// @sogni-ai/sogni-protocol publishes the Seedance 2.6 selectors.
+for (const [selector, canonicalId, keys] of [
+  [
+    'seedance2-6',
+    'seedance-2-6',
+    ['seedance26T2v', 'seedance26I2v', 'seedance26V2v', 'seedance26Ia2v']
+  ],
+  [
+    'seedance2-6-uncensored',
+    'seedance-2-6-uncensored',
+    [
+      'seedance26UncensoredT2v',
+      'seedance26UncensoredI2v',
+      'seedance26UncensoredV2v',
+      'seedance26UncensoredIa2v'
+    ]
+  ],
+  [
+    'seedance2-6-flash',
+    'seedance-2-6-flash',
+    ['seedance26FlashT2v', 'seedance26FlashI2v', 'seedance26FlashV2v', 'seedance26FlashIa2v']
+  ],
+  [
+    'seedance2-6-flash-uncensored',
+    'seedance-2-6-flash-uncensored',
+    [
+      'seedance26FlashUncensoredT2v',
+      'seedance26FlashUncensoredI2v',
+      'seedance26FlashUncensoredV2v',
+      'seedance26FlashUncensoredIa2v'
+    ]
+  ]
+]) {
+  const routes = [
+    ['generate_video', {}, keys[0]],
+    ['generate_video', { referenceImageIndices: [-1] }, keys[1]],
+    ['video_to_video', {}, keys[2]],
+    ['sound_to_video', {}, keys[3]]
+  ];
+  for (const [toolName, args, preferredKey] of routes) {
+    assert.equal(PREFERRED_MODEL_IDS.video[preferredKey], canonicalId);
+    for (const videoModel of [selector, canonicalId]) {
+      assert.equal(
+        resolveHostedToolModelSelector(toolName, { ...args, videoModel }),
+        canonicalId,
+        `${toolName} must resolve ${videoModel} to ${canonicalId}`
+      );
+    }
+  }
+  assert.equal(isSeedanceModel(canonicalId), true);
+  assert.equal(isSeedance26Model(canonicalId), true);
+  assert.equal(isSeedance25Model(canonicalId), false);
+  assert.equal(isVideoModel(canonicalId), true);
+  assert.deepEqual(getVideoDefaults(canonicalId), { width: 1280, height: 720, fps: 24 });
+  for (const workflow of ['t2v', 'i2v', 'flf2v', 'r2v', 'ia2v', 'v2v']) {
+    assert.deepEqual(
+      filterVideoModelsByWorkflow([{ id: canonicalId, media: 'video' }], [workflow]),
+      [canonicalId],
+      `${canonicalId} must support the Seedance 2.6 ${workflow} workflow`
+    );
+  }
+}
+for (const nearMiss of ['seedance2-6', 'seedance-2-6-ultra', 'seedance-2-6-spicy']) {
+  assert.equal(isSeedanceModel(nearMiss), false, `${nearMiss} must not be a Seedance model`);
+  assert.equal(isSeedance26Model(nearMiss), false, `${nearMiss} must not be a Seedance 2.6 model`);
   assert.equal(isVideoModel(nearMiss), false, `${nearMiss} must not be a video model`);
 }
 // Seedance 2.0 Mini Uncensored resolves to its own model id on every Seedance
