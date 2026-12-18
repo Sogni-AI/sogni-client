@@ -1,3 +1,10 @@
+# [5.110.0](https://github.com/Sogni-AI/sogni-client/compare/v5.109.0...v5.110.0) (2026-12-18)
+
+
+### Features
+
+* **projects:** add opt-in seamlessTiling option for supported models ([#51](https://github.com/Sogni-AI/sogni-client/issues/51)) ([f214257](https://github.com/Sogni-AI/sogni-client/commit/f2142578ff97d4497f8baa55d75c54ea79bc7d31))
+
 # [5.109.0](https://github.com/Sogni-AI/sogni-client/compare/v5.108.0...v5.109.0) (2026-12-16)
 
 
