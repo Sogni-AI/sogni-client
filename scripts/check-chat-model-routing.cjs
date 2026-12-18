@@ -191,6 +191,53 @@ const scaledMoss = createJobRequestMessage(
 ).keyFrames[0];
 assert.equal(scaledMoss.mossRopeScaleX, 0.5);
 assert.equal(scaledMoss.mossRopeScaleY, 0);
+// Seamless tiling: omitted/false stays absent on the wire; true or {x, y} sets seamlessTileX/Y
+assert.equal(mossRequest.keyFrames[0].seamlessTileX, undefined);
+assert.equal(mossRequest.keyFrames[0].seamlessTileY, undefined);
+assert.equal(
+  createJobRequestMessage('moss-tile-off', { ...mossParams, seamlessTiling: false }, mossOptions)
+    .keyFrames[0].seamlessTileX,
+  undefined
+);
+const tiledBoth = createJobRequestMessage(
+  'moss-tile-both',
+  { ...mossParams, seamlessTiling: true },
+  mossOptions
+).keyFrames[0];
+assert.equal(tiledBoth.seamlessTileX, true);
+assert.equal(tiledBoth.seamlessTileY, true);
+const tiledXOnly = createJobRequestMessage(
+  'moss-tile-x',
+  { ...mossParams, seamlessTiling: { x: true } },
+  mossOptions
+).keyFrames[0];
+assert.equal(tiledXOnly.seamlessTileX, true);
+assert.equal(tiledXOnly.seamlessTileY, undefined);
+assert.throws(
+  () =>
+    createJobRequestMessage(
+      'moss-tile-bad',
+      { ...mossParams, seamlessTiling: { z: true } },
+      mossOptions
+    ),
+  /unexpected: z/
+);
+for (const unsupportedModelId of [
+  'moss_image_sft_int8_convrot_steppe_2x',
+  'chroma-v.46-flash_fp8',
+  'chroma-v48-detail-svd_fp8',
+  'chroma1-hd_fp8_scaled',
+]) {
+  assert.throws(
+    () =>
+      createJobRequestMessage(
+        `unsupported-tile-${unsupportedModelId}`,
+        { ...mossParams, modelId: unsupportedModelId, seamlessTiling: true },
+        mossOptions
+      ),
+    /not supported by model/
+  );
+}
 for (const value of [-1, 101, NaN, Infinity, '0.5', null]) {
   assert.throws(
     () =>
