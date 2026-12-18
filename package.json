@@ -122,6 +122,8 @@
     "test:uuid": "npm run build && node scripts/check-uuid.cjs",
     "test:account-permits": "npm run build && node scripts/check-account-permits.cjs",
     "test:account-login": "npm run build && node scripts/check-account-login.cjs",
+    "test:account-password": "npm run build && node scripts/check-account-password.cjs",
+    "test:account-first-change": "npm run build && node scripts/check-account-first-change.cjs",
     "test:project-timeouts": "npm run build && node scripts/check-project-timeouts.cjs",
     "test:project-recovery": "npm run build && node scripts/check-project-recovery.cjs",
     "test:project-admission-recovery": "npm run build && node scripts/check-project-admission-recovery.cjs",

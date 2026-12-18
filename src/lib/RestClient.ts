@@ -204,6 +204,31 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
     return this.request<T>(this.formatUrl(path), { method: 'DELETE' });
   }
 
+  /**
+   * POST to a route a ticket in the body authorizes, not the session. The browser's cookies go
+   * along (the API knows the device by its cookie), no credential header does, and the answer
+   * never acts on the session: a 401 here is the ticket's, and the request outlives a sign-in
+   * change. A redirect is refused, so the ticket in the body never goes anywhere else.
+   * @internal
+   */
+  async postTicket<T = JSONValue>(path: string, body: Record<string, unknown>): Promise<T> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetchWithCredentials(this.formatUrl(path), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        credentials: 'include',
+        redirect: 'error',
+        signal: controller.signal
+      });
+      return (await this.processResponse(response)) as T;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   post<T = JSONValue>(
     path: string,
     body: Record<string, unknown> = {},

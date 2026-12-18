@@ -16,12 +16,19 @@ import {
   AccountCreateData,
   AccountCreateParams,
   Balances,
+  ChangePasswordParams,
   ClaimOptions,
   FullBalances,
   LoginData,
+  LoginMethod,
   LoginOptions,
   MeData,
   Nonce,
+  PasswordCredential,
+  PasswordCredentialOptions,
+  PASSWORD_ERROR_CODES,
+  PasswordResetCheck,
+  ResetPasswordParams,
   Reward,
   RewardRaw,
   RewardsQuery,
@@ -32,6 +39,31 @@ import {
   TxHistoryEntry,
   TxHistoryParams
 } from './types.js';
+import {
+  checkLeakedPassword,
+  LeakCheck,
+  makePasswordProof,
+  newPasswordProblems,
+  PasswordKdf,
+  PasswordRuleError
+} from './password.js';
+import {
+  checkFirstChangeItems,
+  FinishMovingConfirmParams,
+  FinishMovingPrepared,
+  FinishMovingStatus,
+  FirstChangeConfirmed,
+  FirstChangePrepared,
+  FirstChangePreview,
+  FirstChangeProgress,
+  FirstChangeProofsParams,
+  FirstChangeResignParams,
+  FirstChangeSignItem,
+  FirstChangeSignJob,
+  FirstChangeStarted,
+  FirstChangeStartParams,
+  FirstChangeTicket
+} from './firstChange.js';
 import {
   CreateSubscriptionCheckoutOptions,
   SubscriptionCheckoutResult,
@@ -138,6 +170,123 @@ function permitInteger(value: unknown): number | undefined {
 
 function factorProof(value: string | TwoFactorProof): TwoFactorProof {
   return typeof value === 'string' ? { code: value.trim().toUpperCase() } : value;
+}
+
+/** A sign-in's answer: a session, or the second step it asks for first. */
+type SignInAnswer = LoginData & { requires2FA?: boolean; tempToken?: string } & EmailedSignInCode;
+
+/** The numbers of a new password as the API takes them back, and nothing else. */
+function kdfFields({ algorithm, iterations, salt }: PasswordKdf): PasswordKdf {
+  return { algorithm, iterations, salt };
+}
+
+/**
+ * The first password change started in this tab: its tickets, bound to the change they are for,
+ * and what signing again needs.
+ */
+interface FirstChangeTickets {
+  /** Kept before the start, so a lost answer can be looked up. */
+  proofTicket?: string;
+  /** Kept once the change started: it reads the progress and claims the final session. */
+  progressTicket?: string;
+  /** The change the progress ticket is for. */
+  changeId?: string;
+  /** The new wallet the person confirmed: every answer about the change must name it. */
+  newWallet?: string;
+  /** Whose old wallet signs again while the change runs: the username, and the wallet it makes. */
+  username?: string;
+  oldWallet?: string;
+  /** What the person confirmed, which a round of signing again is checked against. */
+  confirm?: FirstChangeConfirmed;
+}
+const FIRST_CHANGE_TICKETS_KEY = 'sogni.firstPasswordChange';
+const TICKET_FIELDS = [
+  'proofTicket',
+  'progressTicket',
+  'changeId',
+  'newWallet',
+  'username',
+  'oldWallet'
+] as const;
+
+/** The tab's sessionStorage, where there is one: kept across a reload, gone with the tab. */
+function webStorage(): Storage | undefined {
+  try {
+    return globalThis.sessionStorage ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A kept record read back: only its fields of the right type. */
+function parseTickets(stored: string | null | undefined): FirstChangeTickets {
+  let kept: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(stored || '{}');
+    if (parsed && typeof parsed === 'object') kept = parsed as Record<string, unknown>;
+  } catch {
+    // Unreadable: nothing is kept.
+  }
+  const tickets: FirstChangeTickets = {};
+  for (const field of TICKET_FIELDS) {
+    const value = kept[field];
+    if (typeof value === 'string') tickets[field] = value;
+  }
+  const confirm = kept.confirm as FirstChangeConfirmed | undefined;
+  if (
+    confirm &&
+    typeof confirm === 'object' &&
+    confirm.usdc &&
+    typeof confirm.usdc === 'object' &&
+    Array.isArray(confirm.nfts) &&
+    confirm.nfts.every((nft) => !!nft && typeof nft === 'object')
+  ) {
+    tickets.confirm = confirm;
+  }
+  return tickets;
+}
+
+/** The wallet a session token names, or '' when it names none. */
+function tokenWallet(token: string): string {
+  try {
+    const wallet = decodeToken(token).walletAddress;
+    return typeof wallet === 'string' ? wallet : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The old wallet's signatures of checked items, in their order: on this device only. */
+async function signFirstChangeJobs(
+  key: Wallet,
+  jobs: FirstChangeSignJob[]
+): Promise<Array<{ id: string; signature: string } | { id: string; signedTransaction: string }>> {
+  const signatures: Array<
+    { id: string; signature: string } | { id: string; signedTransaction: string }
+  > = [];
+  for (const job of jobs) {
+    signatures.push(
+      'typedData' in job
+        ? {
+            id: job.id,
+            signature: await key.signTypedData(
+              job.typedData.domain,
+              job.typedData.types,
+              job.typedData.message
+            )
+          }
+        : { id: job.id, signedTransaction: await key.signTransaction(job.transaction) }
+    );
+  }
+  return signatures;
+}
+
+/** A ticket a first-change route no longer takes: spent, ended, or of another device. */
+function ticketEnded(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.payload?.errorCode === PASSWORD_ERROR_CODES.PASSWORD_CHANGE_TICKET_INVALID
+  );
 }
 
 class AccountApi extends ApiGroup {
@@ -553,7 +702,33 @@ class AccountApi extends ApiGroup {
       auth._setSessionIdentity(wallet.address.toLowerCase());
       await auth.authenticate();
     }
+    this.writeFirstChangeTickets(null);
     return res.data;
+  }
+
+  /**
+   * How `username` signs in: `{ method: 'password', kdf }` for an account that made its first
+   * password change and signs in with its stored password, `{ method: 'signature' }` for every
+   * other name. `login()` asks by itself; use this where a page must prove the password another
+   * way. A server without the route answers as for `signature`.
+   *
+   * @param username - Sogni account username
+   */
+  async getLoginMethod(username: string): Promise<LoginMethod> {
+    try {
+      const res = await this.client.rest.post<ApiResponse<LoginMethod>>(
+        '/v1/account/login/method',
+        { username }
+      );
+      const data = res.data;
+      return data?.method === 'password'
+        ? { method: 'password', kdf: data.kdf }
+        : { method: 'signature' };
+    } catch (error) {
+      // An API without the route: the SDK can reach production before the API does.
+      if (error instanceof ApiError && error.status === 404) return { method: 'signature' };
+      throw error;
+    }
   }
 
   /**
@@ -595,7 +770,9 @@ class AccountApi extends ApiGroup {
    * `appSource` on that call so the session lasts as long as first requested. A deleted account
    * that can be restored makes `login()` throw an `ApiError` with
    * `payload.errorCode === ACCOUNT_RESTORABLE_ERROR_CODE` (196) and `details.deletedAt` (Unix
-   * seconds).
+   * seconds). An account that signs in with a stored password may ask for the code emailed after
+   * too many wrong passwords (`ApiError`, errorCode 214, `details.reason` `'password-tries'`):
+   * repeat the call with `emailCode`.
    */
   async login(
     username: string,
@@ -604,16 +781,31 @@ class AccountApi extends ApiGroup {
     appSource?: string,
     options?: LoginOptions
   ): Promise<LoginData> {
+    const resolvedAppSource = appSource?.trim() || this.client.appSource;
+    const signIn = await this.getLoginMethod(username);
+    if (signIn.method === 'password') {
+      const passwordProof = await makePasswordProof(password, signIn.kdf);
+      const res = await this.client.rest.post<ApiResponse<SignInAnswer>>(
+        '/v1/account/login/password',
+        {
+          username,
+          passwordProof,
+          ...(resolvedAppSource ? { appSource: resolvedAppSource } : {}),
+          rememberMe,
+          ...(options?.restoreDeletedAccount ? { restoreDeletedAccount: true } : {}),
+          ...(options?.emailCode ? { emailCode: options.emailCode } : {})
+        }
+      );
+      // No wallet is known here: the session's token names the account.
+      return this.finishSignIn(res.data);
+    }
     const wallet = this.getWallet(username, password);
     const nonce = await this.getNonce(wallet.address);
     const signature = await this.eip712.signTypedData(wallet, 'authentication', {
       walletAddress: wallet.address,
       nonce
     });
-    const resolvedAppSource = appSource?.trim() || this.client.appSource;
-    const res = await this.client.rest.post<
-      ApiResponse<LoginData & { requires2FA?: boolean; tempToken?: string } & EmailedSignInCode>
-    >('/v1/account/login', {
+    const res = await this.client.rest.post<ApiResponse<SignInAnswer>>('/v1/account/login', {
       walletAddress: wallet.address,
       signature,
       // Lets the server tell "this username is an SSO-native account" (189, with
@@ -625,30 +817,62 @@ class AccountApi extends ApiGroup {
       rememberMe,
       ...(options?.restoreDeletedAccount ? { restoreDeletedAccount: true } : {})
     });
-    if (res.data.requires2FA) {
-      if (!res.data.tempToken)
-        throw new Error('Unable to start verification. Please sign in again.');
-      throw new TwoFactorRequiredError(res.data.tempToken, wallet.address, res.data.username, {
-        twoFactorMethod: res.data.twoFactorMethod,
-        emailCodeSentTo: res.data.emailCodeSentTo,
-        emailCodeSent: res.data.emailCodeSent
+    return this.finishSignIn(res.data, wallet.address);
+  }
+
+  /** The second step a sign-in asks for, or the session it began. */
+  private async finishSignIn(data: SignInAnswer, walletAddress?: string): Promise<LoginData> {
+    if (data.requires2FA) {
+      if (!data.tempToken) throw new Error('Unable to start verification. Please sign in again.');
+      throw new TwoFactorRequiredError(data.tempToken, walletAddress, data.username, {
+        twoFactorMethod: data.twoFactorMethod,
+        emailCodeSentTo: data.emailCodeSentTo,
+        emailCodeSent: data.emailCodeSent
       });
     }
-    await this.acceptLogin(res.data, wallet.address);
-    return res.data;
+    await this.acceptLogin(data, walletAddress);
+    return data;
   }
 
   private async acceptLogin(
     data: Pick<LoginData, 'token' | 'refreshToken'>,
-    walletAddress: string
+    walletAddress?: string
   ) {
     const auth = this.client.auth;
     if (auth instanceof TokenAuthManager) {
       await auth.authenticate({ refreshToken: data.refreshToken, token: data.token });
     } else if (auth instanceof CookieAuthManager) {
-      auth._setSessionIdentity(walletAddress.toLowerCase());
+      // A sign-in with a stored password knows no wallet: the session's token names the account.
+      const identity = walletAddress ?? decodeToken(data.token).walletAddress;
+      auth._setSessionIdentity(identity.toLowerCase());
       await auth.authenticate();
     }
+    // A new sign-in in this tab forgets the tickets of a change started before it. Nothing else
+    // does but a sign-out: the session the change ends while it runs keeps them.
+    this.writeFirstChangeTickets(null);
+  }
+
+  /**
+   * Pass the human check a sign-in asked for (an `ApiError` with status 429 and
+   * `details.humanCheck`), then sign in again. Names the account the way it signs in.
+   *
+   * @param username - Sogni account username
+   * @param password - The password the sign-in used
+   * @param turnstileToken - The Cloudflare Turnstile token of the check
+   */
+  async loginHumanCheck(
+    username: string,
+    password: string,
+    turnstileToken: string
+  ): Promise<{ required: boolean }> {
+    const signIn = await this.getLoginMethod(username);
+    const res = await this.client.rest.post<ApiResponse<{ required: boolean }>>(
+      '/v1/account/login-human-check',
+      signIn.method === 'password'
+        ? { username, turnstileToken }
+        : { walletAddress: this.getWallet(username, password).address, turnstileToken }
+    );
+    return res.data;
   }
 
   /** Complete the sign-in requested by a TwoFactorRequiredError. Keep the challenge in memory. */
@@ -693,14 +917,15 @@ class AccountApi extends ApiGroup {
     username: string,
     password: string,
     name: string,
-    proof?: TwoFactorProof
+    proof?: TwoFactorProof,
+    options?: PasswordCredentialOptions
   ): Promise<{
     setupId: string;
     options: PublicKeyCredentialCreationOptionsJSON;
     backupCodes?: string[];
     originVerified?: boolean;
   }> {
-    const signature = await this.twoFactorSignature(username, password);
+    const credential = await this.passwordCredential(username, password, options);
     const res = await this.client.rest.post<
       ApiResponse<{
         setupId: string;
@@ -709,7 +934,7 @@ class AccountApi extends ApiGroup {
         originVerified?: boolean;
       }>
     >('/v1/account/2fa/passkeys/registration-options', {
-      signature,
+      ...credential,
       name,
       ...(proof ? { proof } : {})
     });
@@ -724,39 +949,63 @@ class AccountApi extends ApiGroup {
     username: string,
     password: string,
     credentialId: string,
-    proof: string | TwoFactorProof
+    proof: string | TwoFactorProof,
+    options?: PasswordCredentialOptions
   ): Promise<void> {
-    const signature = await this.twoFactorSignature(username, password);
+    const credential = await this.passwordCredential(username, password, options);
     await this.client.rest.post('/v1/account/2fa/passkeys/remove', {
-      signature,
+      ...credential,
       credentialId,
       ...factorProof(proof)
     });
   }
 
-  private async twoFactorSignature(username: string, password: string): Promise<string> {
+  /**
+   * The owner's password as proof, for a request that asks for it besides the session, such as a
+   * two-factor change. An account whose password makes its wallet signs a fresh sign-in nonce
+   * (`{ signature }`); an account that signs in with a stored password sends the password's
+   * one-way value (`{ passwordProof }`, with `passwordTriesCode` when given). Spread the result into
+   * the request body. Needs the signed-in account (`currentAccount.walletAddress`).
+   *
+   * @param username - Sogni account username
+   * @param password - The account's password
+   * @param options - `passwordTriesCode`: the code emailed after too many wrong passwords
+   */
+  async passwordCredential(
+    username: string,
+    password: string,
+    options: PasswordCredentialOptions = {}
+  ): Promise<PasswordCredential> {
     const wallet = this.getWallet(username, password);
-    if (wallet.address.toLowerCase() !== this.currentAccount.walletAddress?.toLowerCase()) {
-      throw new Error('Incorrect password. Please try again.');
+    if (wallet.address.toLowerCase() === this.currentAccount.walletAddress?.toLowerCase()) {
+      const nonce = await this.getNonce(wallet.address);
+      const signature = await this.eip712.signTypedData(wallet, 'authentication', {
+        walletAddress: wallet.address,
+        nonce
+      });
+      return { signature };
     }
-    const nonce = await this.getNonce(wallet.address);
-    return this.eip712.signTypedData(wallet, 'authentication', {
-      walletAddress: wallet.address,
-      nonce
-    });
+    // No password makes the wallet of an account with a stored password.
+    const signIn = await this.getLoginMethod(username);
+    if (signIn.method !== 'password') throw new Error('Incorrect password. Please try again.');
+    const passwordProof = await makePasswordProof(password, signIn.kdf);
+    return options.passwordTriesCode
+      ? { passwordProof, passwordTriesCode: options.passwordTriesCode }
+      : { passwordProof };
   }
 
   async setupTwoFactor(
     username: string,
     password: string,
-    proof?: TwoFactorProof
+    proof?: TwoFactorProof,
+    options?: PasswordCredentialOptions
   ): Promise<{
     setupId: string;
     secret: string;
     qrData: string;
     backupCodes: string[];
   }> {
-    const signature = await this.twoFactorSignature(username, password);
+    const credential = await this.passwordCredential(username, password, options);
     const res = await this.client.rest.post<
       ApiResponse<{
         setupId: string;
@@ -764,7 +1013,7 @@ class AccountApi extends ApiGroup {
         qrData: string;
         backupCodes: string[];
       }>
-    >('/v1/account/2fa/setup', { signature, ...(proof ? { proof } : {}) });
+    >('/v1/account/2fa/setup', { ...credential, ...(proof ? { proof } : {}) });
     return res.data;
   }
 
@@ -775,11 +1024,12 @@ class AccountApi extends ApiGroup {
   async disableTwoFactor(
     username: string,
     password: string,
-    proof: string | TwoFactorProof
+    proof: string | TwoFactorProof,
+    options?: PasswordCredentialOptions
   ): Promise<void> {
-    const signature = await this.twoFactorSignature(username, password);
+    const credential = await this.passwordCredential(username, password, options);
     await this.client.rest.post('/v1/account/2fa/disable', {
-      signature,
+      ...credential,
       ...factorProof(proof)
     });
   }
@@ -787,17 +1037,619 @@ class AccountApi extends ApiGroup {
   async regenerateTwoFactorBackupCodes(
     username: string,
     password: string,
-    proof: string | TwoFactorProof
+    proof: string | TwoFactorProof,
+    options?: PasswordCredentialOptions
   ): Promise<string[]> {
-    const signature = await this.twoFactorSignature(username, password);
+    const credential = await this.passwordCredential(username, password, options);
     const res = await this.client.rest.post<ApiResponse<{ backupCodes: string[] }>>(
       '/v1/account/2fa/backup-codes',
       {
-        signature,
+        ...credential,
         ...factorProof(proof)
       }
     );
     return res.data.backupCodes;
+  }
+
+  /**
+   * The rules every new password must pass, checked on this device: 12 to 128 characters, no
+   * username in it, not the account's password from before its first password change (when
+   * `oldWalletAddress` is given), and not in the public Have I Been Pwned list of leaked passwords
+   * (only the first 5 characters of its SHA-1 leave the device). Throws a
+   * {@link PasswordRuleError} naming the broken rule. When the list of leaked passwords cannot be
+   * reached, that rule is skipped and `leakCheck` is `unavailable`: tell the person.
+   *
+   * @param username - Sogni account username
+   * @param newPassword - The new password as typed
+   * @param oldWalletAddress - `currentAccount.oldWalletAddress`, when the account has one; at the
+   * first password change, the account's own `currentAccount.walletAddress`
+   */
+  async checkNewPassword(
+    username: string,
+    newPassword: string,
+    oldWalletAddress?: string | null
+  ): Promise<{ leakCheck: LeakCheck }> {
+    const [problem] = newPasswordProblems(newPassword, username);
+    if (problem) throw new PasswordRuleError(problem);
+    if (oldWalletAddress) {
+      // The old wallet came from the bytes as typed, on a keyboard that may compose accents or
+      // not: try the new password as typed, as it is stored (NFC), and decomposed (NFD).
+      const forms = Array.from(
+        new Set([newPassword, newPassword.normalize('NFC'), newPassword.normalize('NFD')])
+      );
+      const old = oldWalletAddress.toLowerCase();
+      if (forms.some((form) => this.getWallet(username, form).address.toLowerCase() === old)) {
+        throw new PasswordRuleError('old-password');
+      }
+    }
+    const leak = await checkLeakedPassword(newPassword);
+    if (leak === 'leaked') throw new PasswordRuleError('leaked');
+    return { leakCheck: leak };
+  }
+
+  /**
+   * Change the password of an account that signs in with a stored password, signed in. The new
+   * password must pass {@link checkNewPassword}, whose `leakCheck` the answer carries. This device
+   * stays signed in; the other devices are signed out, as `otherSessionsEnded` confirms.
+   *
+   * The API's refusals arrive as an `ApiError`: a wrong current password (400), a second factor
+   * needed (403, errorCode 211: call again with `proof`), the code emailed after too many wrong
+   * passwords (403, errorCode 214, `details.reason` `'password-tries'`: call again with
+   * `emailCode`), or a wait (429, `retryAfter`).
+   */
+  async changePassword({
+    currentPassword,
+    newPassword,
+    proof,
+    emailCode
+  }: ChangePasswordParams): Promise<{ otherSessionsEnded: boolean; leakCheck: LeakCheck }> {
+    const { username, oldWalletAddress } = await this.signedInAccount();
+    const signIn = await this.getLoginMethod(username);
+    if (signIn.method !== 'password') {
+      throw new Error(
+        'This account has no stored password yet: it makes its first change instead.'
+      );
+    }
+    const { leakCheck } = await this.checkNewPassword(username, newPassword, oldWalletAddress);
+    const currentPasswordProof = await makePasswordProof(currentPassword, signIn.kdf);
+    const res = await this.withNewPasswordKdf(signIn.kdf, async (kdf) =>
+      this.client.rest.post<ApiResponse<{ otherSessionsEnded: boolean }>>(
+        '/v1/account/password/change',
+        {
+          currentPasswordProof,
+          newPasswordProof: await makePasswordProof(newPassword, kdf),
+          newPasswordKdf: kdfFields(kdf),
+          ...(proof ? { proof: factorProof(proof) } : {}),
+          ...(emailCode ? { emailCode } : {})
+        }
+      )
+    );
+    return { ...res.data, leakCheck };
+  }
+
+  /**
+   * Ask for a code to reset a forgotten password. The answer is the same for every name; when the
+   * account can reset its password, the code goes to its email address. Only an account that signs
+   * in with a stored password can reset it.
+   *
+   * @param identifier - The username, or the account's email address
+   */
+  async forgotPassword(identifier: string): Promise<void> {
+    await this.client.rest.post('/v1/account/password/forgot', { identifier });
+  }
+
+  /**
+   * Check a reset code before asking for the new password. A right code answers the username, the
+   * numbers of the new password and the second factors the reset asks for. A wrong or expired code
+   * throws an `ApiError` (403, errorCode 214, `details.invalidCode`). Spends nothing.
+   */
+  async checkPasswordReset(identifier: string, code: string): Promise<PasswordResetCheck> {
+    const res = await this.client.rest.post<ApiResponse<PasswordResetCheck>>(
+      '/v1/account/password/reset/check',
+      { identifier, code }
+    );
+    return res.data;
+  }
+
+  /**
+   * The passkey challenge for a reset's second factor, for a right code. Pass the signed answer as
+   * the reset's `proof`, `{ challengeId, assertion }`.
+   */
+  async getPasswordResetPasskeyOptions(
+    identifier: string,
+    code: string
+  ): Promise<{
+    challengeId: string;
+    options: PublicKeyCredentialRequestOptionsJSON;
+    originVerified?: boolean;
+  }> {
+    const res = await this.client.rest.post<
+      ApiResponse<{
+        challengeId: string;
+        options: PublicKeyCredentialRequestOptionsJSON;
+        originVerified?: boolean;
+      }>
+    >('/v1/account/password/reset/passkey-options', { identifier, code });
+    return res.data;
+  }
+
+  /**
+   * Set a new password with the code from {@link forgotPassword}. The new password must pass
+   * {@link checkNewPassword}, whose `leakCheck` the answer carries. Every device is signed out,
+   * this one included; API keys keep working.
+   * Wait a few seconds before signing in with the new password: a sign-in right after a reset can
+   * still be refused.
+   *
+   * The API's refusals arrive as an `ApiError`: a wrong or expired code (403, errorCode 214), a
+   * second factor needed (403, errorCode 211: call again with `proof`; the code still works), or a
+   * temporary failure (503: try again; the code still works).
+   */
+  async resetPassword({
+    identifier,
+    code,
+    newPassword,
+    proof
+  }: ResetPasswordParams): Promise<{ sessionsEnded: boolean; leakCheck: LeakCheck }> {
+    const { username, kdf } = await this.checkPasswordReset(identifier, code);
+    const { leakCheck } = await this.checkNewPassword(username, newPassword);
+    const res = await this.withNewPasswordKdf(kdf, async (numbers) =>
+      this.client.rest.post<ApiResponse<{ sessionsEnded: boolean }>>('/v1/account/password/reset', {
+        identifier,
+        code,
+        newPasswordProof: await makePasswordProof(newPassword, numbers),
+        newPasswordKdf: kdfFields(numbers),
+        ...(proof ? { proof: factorProof(proof) } : {})
+      })
+    );
+    return { ...res.data, leakCheck };
+  }
+
+  /**
+   * Whether this account can make its first password change now: an older account whose password
+   * makes its wallet moves to a new wallet, which its new password signs in to. `refusals` lists
+   * every reason it cannot start now; `started` names a change already saved; `proofs` says what
+   * {@link proveFirstChange} will ask for; `newPasswordKdf` goes to {@link startFirstChange}.
+   */
+  async getFirstChangePreview(): Promise<FirstChangePreview> {
+    const res = await this.client.rest.get<ApiResponse<FirstChangePreview>>(
+      '/v1/account/password/first-change'
+    );
+    return res.data;
+  }
+
+  /**
+   * Prove the first password change: the old password, as a signature of the wallet it makes over
+   * a fresh nonce (the password never leaves this device, and a wrong one is refused here before
+   * the API counts it), the code emailed to the account, and a second factor when two-factor is
+   * on. The API asks for what is missing as an `ApiError`: errorCode 211 (call again with `proof`),
+   * then 214 (call again with `emailCode`; with `details.reason` `'password-tries'`, with
+   * `passwordTriesCode`). Resolves to the ticket the next steps take.
+   */
+  async proveFirstChange({
+    oldPassword,
+    emailCode,
+    proof,
+    passwordTriesCode,
+    sendEmailCode
+  }: FirstChangeProofsParams): Promise<FirstChangeTicket> {
+    const { username } = await this.signedInAccount();
+    const credential = await this.passwordCredential(username, oldPassword);
+    if (!('signature' in credential)) {
+      throw new Error(
+        'This account already has its own password: change it with changePassword().'
+      );
+    }
+    const res = await this.client.rest.post<ApiResponse<FirstChangeTicket>>(
+      '/v1/account/password/first-change/proofs',
+      {
+        signature: credential.signature,
+        ...(emailCode ? { emailCode } : {}),
+        ...(proof ? { proof: factorProof(proof) } : {}),
+        ...(passwordTriesCode ? { passwordTriesCode } : {}),
+        ...(sendEmailCode === false ? { sendEmailCode: false } : {})
+      }
+    );
+    return res.data;
+  }
+
+  /**
+   * The new wallet, what moves to it, and every item the old wallet must sign, each checked on
+   * this device before it is shown (see {@link startFirstChange}). An item that does not match is
+   * refused with an `ApiError` naming it in `details.item` and `details.field`. Show `confirm`
+   * before the person confirms.
+   */
+  async prepareFirstChange(ticket: string): Promise<FirstChangePrepared> {
+    const { walletAddress } = await this.signedInAccount();
+    const res = await this.client.rest.post<ApiResponse<FirstChangePrepared>>(
+      '/v1/account/password/first-change/prepare',
+      { ticket }
+    );
+    checkFirstChangeItems(res.data.toSign, walletAddress, this.permitNetwork, {
+      mode: 'start',
+      newWallet: res.data.newWallet,
+      confirm: res.data.confirm
+    });
+    return res.data;
+  }
+
+  /**
+   * Sign and start the first password change. The new password must pass
+   * {@link checkNewPassword}, and must not be the old one. Every item is checked again: the chain,
+   * the contract, the spender or recipient, the amount and the deadline, for the old wallet and the
+   * new wallet of `prepared`; one that does not match refuses them all and nothing is signed. The
+   * old wallet then signs exactly those items, on this device: neither the old password nor its key
+   * is sent. Once started, the change always finishes, and this device's session ends while it runs.
+   *
+   * The progress ticket is kept in this tab (sessionStorage in a browser: it survives a reload and
+   * goes with the tab), bound to this change, with what the person confirmed. So
+   * {@link getFirstChangeProgress}, {@link resignFirstChange} and {@link finishFirstChange} work after
+   * a reload. Only a sign-out or a new sign-in in this tab forgets it; the session the change ends
+   * while it runs does not. When the start's answer is lost, the change is looked up by its ticket.
+   */
+  async startFirstChange({
+    ticket,
+    prepared,
+    oldPassword,
+    newPassword,
+    newPasswordKdf
+  }: FirstChangeStartParams): Promise<FirstChangeStarted & { leakCheck: LeakCheck }> {
+    const { username, walletAddress } = await this.signedInAccount();
+    const oldWallet = this.getWallet(username, oldPassword);
+    if (oldWallet.address.toLowerCase() !== walletAddress.toLowerCase()) {
+      throw new Error('Incorrect password. Please try again.');
+    }
+    // The new password is stored in NFC: the old one, as typed or in NFC, is not a new password.
+    const stored = newPassword.normalize('NFC');
+    if (stored === oldPassword || stored === oldPassword.normalize('NFC')) {
+      throw new PasswordRuleError('old-password');
+    }
+    const jobs = checkFirstChangeItems(prepared.toSign, oldWallet.address, this.permitNetwork, {
+      mode: 'start',
+      newWallet: prepared.newWallet,
+      confirm: prepared.confirm
+    });
+    const { leakCheck } = await this.checkNewPassword(username, newPassword, oldWallet.address);
+    // Made first, so the new password's numbers are checked before anything is signed or kept.
+    const firstProof = await makePasswordProof(newPassword, newPasswordKdf);
+    const signatures = await signFirstChangeJobs(oldWallet, jobs);
+    const { usdc, nfts, usdcTo, payoutWallet } = prepared.confirm;
+    const change: FirstChangeTickets = {
+      newWallet: prepared.newWallet,
+      username,
+      oldWallet: oldWallet.address,
+      confirm: { usdc, nfts, usdcTo, payoutWallet }
+    };
+    // Kept before the start: a lost answer is looked up with it, also after a reload.
+    this.writeFirstChangeTickets({ proofTicket: ticket, ...change });
+    let started: FirstChangeStarted;
+    // A start sent without an answer: only then may the change have started.
+    let lost = false;
+    try {
+      const res = await this.withNewPasswordKdf(newPasswordKdf, async (kdf) => {
+        const newPasswordProof =
+          kdf === newPasswordKdf ? firstProof : await makePasswordProof(newPassword, kdf);
+        return this.client.rest
+          .post<ApiResponse<FirstChangeStarted>>('/v1/account/password/first-change/start', {
+            ticket,
+            prepareId: prepared.prepareId,
+            newPasswordProof,
+            newPasswordKdf: kdfFields(kdf),
+            signatures
+          })
+          .catch((error) => {
+            lost = !(error instanceof ApiError && error.status < 500);
+            throw error;
+          });
+      });
+      started = res.data;
+    } catch (error) {
+      // A refusal, or a failure on this device, saved nothing; a lost answer, its receipt says.
+      if (!lost) {
+        this.writeFirstChangeTickets(null);
+        throw error;
+      }
+      started = await this.firstChangeReceipt(ticket, prepared.newWallet).catch(() => {
+        throw error;
+      });
+    }
+    this.sameChange(started, change);
+    this.writeFirstChangeTickets({
+      ...change,
+      progressTicket: started.progressTicket,
+      changeId: started.changeId
+    });
+    return { ...started, leakCheck };
+  }
+
+  /**
+   * The steps of the first password change started in this tab, read with its progress ticket:
+   * no session is needed (the change ends this device's session), and nothing here ends one. Works
+   * after a reload. When `canSignIn` turns true, {@link finishFirstChange} signs this device in.
+   * An answer about another change is refused, and the tickets forgotten.
+   */
+  async getFirstChangeProgress(): Promise<FirstChangeProgress> {
+    const kept = await this.keptChange();
+    const progress = await this.firstChangeTicketPost<FirstChangeProgress>(
+      '/v1/account/password/first-change/progress',
+      { progressTicket: kept.progressTicket }
+    );
+    return this.sameChange(progress, kept);
+  }
+
+  /**
+   * Sign this device in to the new wallet once the first password change is done (`canSignIn`):
+   * only the device that started the change can, within a day. A change still running answers
+   * errorCode 247: keep reading the progress. Elsewhere, sign in with the new password. A session
+   * of another wallet than the change's new wallet is refused.
+   *
+   * @param rememberMe - Whether to establish a long-lived session. Default is false.
+   */
+  async finishFirstChange(rememberMe = false): Promise<LoginData> {
+    const kept = await this.keptChange();
+    const session = await this.firstChangeTicketPost<LoginData>(
+      '/v1/account/password/first-change/session',
+      { progressTicket: kept.progressTicket, rememberMe }
+    );
+    // The ticket is spent. The token names the new wallet: the session's account changes.
+    this.sameChange({ newWallet: tokenWallet(session.token) }, { newWallet: kept.newWallet });
+    this.writeFirstChangeTickets(null);
+    await this.acceptLogin(session);
+    return session;
+  }
+
+  /**
+   * Sign again for the old wallet while the first password change runs: a progress answer with a
+   * `resign` round names instructions of the old wallet that can no longer be used. The old
+   * password is asked again (this device keeps no key), and the round is checked against what the
+   * person confirmed at the start, kept in this tab (also after a reload): everything to the new
+   * wallet, Base USDC where the confirm showed, no handover, and a USDC amount at most the one
+   * confirmed (the balance may have fallen). The old wallet signs exactly its items. Only the device
+   * that started the change can (errorCode 244, which forgets the tickets); a round that is over
+   * answers 246, and its items stay in the old wallet for finish moving.
+   */
+  async resignFirstChange({
+    oldPassword,
+    round
+  }: FirstChangeResignParams): Promise<{ resignId: string; accepted: boolean }> {
+    const kept = await this.keptChange();
+    const { username, oldWallet, confirm } = kept;
+    if (!username || !oldWallet || !confirm) {
+      throw new Error('No password change was started on this device.');
+    }
+    const key = this.getWallet(username, oldPassword);
+    if (key.address.toLowerCase() !== oldWallet.toLowerCase()) {
+      throw new Error('Incorrect password. Please try again.');
+    }
+    const jobs = checkFirstChangeItems(round?.items, key.address, this.permitNetwork, {
+      mode: 'resign',
+      newWallet: kept.newWallet,
+      confirm
+    });
+    return this.firstChangeTicketPost<{ resignId: string; accepted: boolean }>(
+      '/v1/account/password/first-change/resign',
+      {
+        progressTicket: kept.progressTicket,
+        resignId: round.id,
+        signatures: await signFirstChangeJobs(key, jobs)
+      }
+    );
+  }
+
+  /**
+   * What finish moving has to do, signed in to the account after its first password change: the
+   * items the change left in the old wallet, and the last round of finish moving.
+   */
+  async getFinishMoving(): Promise<FinishMovingStatus> {
+    const res = await this.client.rest.get<ApiResponse<FinishMovingStatus>>(
+      '/v1/account/password/first-change/finish'
+    );
+    return res.data;
+  }
+
+  /**
+   * Finish moving, first step, signed in to the account after its first password change: what
+   * the old wallet still holds that needs its key, every item checked (to the new wallet; Base
+   * USDC to the payout wallet the API names, else the new wallet; no handover), each with a `text`
+   * in plain words. Show every item, then pass the answer and the old password to
+   * {@link confirmFinishMoving}: nothing is signed here. Resolves to null when nothing needs the
+   * old key. A round being sent answers 242 (`finish-running`).
+   */
+  async prepareFinishMoving(): Promise<FinishMovingPrepared | null> {
+    const { walletAddress } = await this.signedInAccount();
+    const res = await this.client.rest.post<
+      ApiResponse<{
+        finishId: string | null;
+        oldWallet: string;
+        toSign: FirstChangeSignItem[];
+        payoutWallet?: string | null;
+      }>
+    >('/v1/account/password/first-change/finish/prepare', {});
+    const { finishId, oldWallet, toSign } = res.data;
+    if (!finishId || !toSign?.length) return null;
+    const payoutWallet = res.data.payoutWallet ?? null;
+    const jobs = checkFirstChangeItems(toSign, oldWallet, this.permitNetwork, {
+      mode: 'finish',
+      newWallet: walletAddress,
+      confirm: null,
+      payoutWallet
+    });
+    return {
+      finishId,
+      oldWallet,
+      payoutWallet,
+      items: jobs.map(({ id, text }) => ({ id, text })),
+      toSign
+    };
+  }
+
+  /**
+   * Finish moving, second step, once the person has seen every item of `prepared`: the old
+   * password makes the old wallet's key on this device, and its wallet must be `prepared.oldWallet`.
+   * The items are checked again as at the first step, and the old wallet signs exactly those. A
+   * round replaced meanwhile answers 246: prepare again.
+   */
+  async confirmFinishMoving({
+    prepared,
+    oldPassword
+  }: FinishMovingConfirmParams): Promise<{ finishId: string; state: string }> {
+    const { username, walletAddress } = await this.signedInAccount();
+    const key = this.getWallet(username, oldPassword);
+    if (key.address.toLowerCase() !== String(prepared.oldWallet).toLowerCase()) {
+      throw new Error('Incorrect password. Please try again.');
+    }
+    const jobs = checkFirstChangeItems(prepared.toSign, key.address, this.permitNetwork, {
+      mode: 'finish',
+      newWallet: walletAddress,
+      confirm: null,
+      payoutWallet: prepared.payoutWallet
+    });
+    const started = await this.client.rest.post<ApiResponse<{ finishId: string; state: string }>>(
+      '/v1/account/password/first-change/finish/start',
+      { finishId: prepared.finishId, signatures: await signFirstChangeJobs(key, jobs) }
+    );
+    return started.data;
+  }
+
+  /**
+   * The change started in this tab, with its progress ticket. A start whose answer was lost is
+   * looked up first, by its proof ticket.
+   */
+  private async keptChange(): Promise<
+    FirstChangeTickets & { progressTicket: string; newWallet: string }
+  > {
+    const { proofTicket, ...change } = this.readFirstChangeTickets();
+    const { progressTicket, changeId, newWallet } = change;
+    // A ticket is used only with the change it is bound to.
+    if (progressTicket && changeId && newWallet) return { ...change, progressTicket, newWallet };
+    if (!proofTicket || !newWallet) {
+      throw new Error('No password change was started on this device.');
+    }
+    const started = await this.firstChangeReceipt(proofTicket, newWallet);
+    const kept = {
+      ...change,
+      progressTicket: started.progressTicket,
+      changeId: started.changeId,
+      newWallet
+    };
+    this.writeFirstChangeTickets(kept);
+    return kept;
+  }
+
+  /** The change a proof ticket started, read without a session: it must be for `newWallet`. */
+  private async firstChangeReceipt(ticket: string, newWallet: string): Promise<FirstChangeStarted> {
+    const started = await this.firstChangeTicketPost<FirstChangeStarted>(
+      '/v1/account/password/first-change/receipt',
+      { ticket }
+    );
+    return this.sameChange(started, { newWallet });
+  }
+
+  /**
+   * An answer about the change kept in this tab must be about that change: its new wallet, and
+   * its id once known. Another is refused, and the tickets are forgotten.
+   */
+  private sameChange<T extends { changeId?: string; newWallet?: string }>(
+    answer: T,
+    kept: Pick<FirstChangeTickets, 'changeId' | 'newWallet'>
+  ): T {
+    const wallet = answer?.newWallet;
+    if (
+      !kept.newWallet ||
+      typeof wallet !== 'string' ||
+      wallet.toLowerCase() !== kept.newWallet.toLowerCase() ||
+      (kept.changeId !== undefined && answer.changeId !== kept.changeId)
+    ) {
+      this.writeFirstChangeTickets(null);
+      throw new Error('The answer is about another password change than the one started here.');
+    }
+    return answer;
+  }
+
+  /** A first-change route a ticket authorizes. A ticket it no longer takes is forgotten. */
+  private async firstChangeTicketPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
+    try {
+      const res = await this.client.rest.postTicket<ApiResponse<T>>(path, body);
+      return res.data;
+    } catch (error) {
+      if (ticketEnded(error)) this.writeFirstChangeTickets(null);
+      throw error;
+    }
+  }
+
+  /** This page's copy of the kept record, for a page without sessionStorage. */
+  private firstChangeTickets: string | null = null;
+
+  private readFirstChangeTickets(): FirstChangeTickets {
+    let stored: string | null | undefined;
+    try {
+      stored = webStorage()?.getItem(FIRST_CHANGE_TICKETS_KEY);
+    } catch {
+      // Unreadable: this page's own copy.
+    }
+    return parseTickets(stored || this.firstChangeTickets);
+  }
+
+  private writeFirstChangeTickets(tickets: FirstChangeTickets | null): void {
+    const kept = tickets ? JSON.stringify(tickets) : null;
+    this.firstChangeTickets = kept;
+    try {
+      const storage = webStorage();
+      if (kept) storage?.setItem(FIRST_CHANGE_TICKETS_KEY, kept);
+      else storage?.removeItem(FIRST_CHANGE_TICKETS_KEY);
+    } catch {
+      // Storage refused (a private window): this page keeps its own copy.
+    }
+  }
+
+  /**
+   * Send a new password made with `kdf`. When the API answers that the account takes other numbers
+   * (409, `details.reason` `'password-kdf'`), make it again with those and send it once more:
+   * nothing was spent.
+   */
+  private async withNewPasswordKdf<T>(
+    kdf: PasswordKdf,
+    send: (kdf: PasswordKdf) => Promise<T>
+  ): Promise<T> {
+    try {
+      return await send(kdf);
+    } catch (error) {
+      const details = error instanceof ApiError && error.status === 409 ? error.details : undefined;
+      if (details?.reason !== 'password-kdf' || !details.kdf) throw error;
+      return send(details.kdf as PasswordKdf);
+    }
+  }
+
+  /** The signed-in account's username, wallet and old wallet address, read from the API when not loaded. */
+  private async signedInAccount(): Promise<{
+    username: string;
+    walletAddress: string;
+    oldWalletAddress: string | null;
+  }> {
+    const { username, walletAddress, oldWalletAddress } = this.currentAccount;
+    if (username && walletAddress && oldWalletAddress !== undefined) {
+      return { username, walletAddress, oldWalletAddress };
+    }
+    const me = await this.me();
+    return {
+      username: me.username,
+      walletAddress: me.walletAddress,
+      oldWalletAddress: me.oldWalletAddress ?? null
+    };
+  }
+
+  /**
+   * Withdrawals, deposits and token approvals need the wallet's own signature, which an account
+   * that signs in with a stored password does not make on the device. Refuse them for it at once.
+   */
+  private async refuseWithoutWalletKey(): Promise<void> {
+    const username = this.currentAccount.username;
+    if (username && (await this.getLoginMethod(username)).method === 'password') {
+      throw new ApiError(400, {
+        status: 'error',
+        message: 'Not available yet for this account.',
+        errorCode: 0
+      });
+    }
   }
 
   /**
@@ -850,6 +1702,7 @@ class AccountApi extends ApiGroup {
       auth._setSessionIdentity(decodeToken(res.data.token).walletAddress.toLowerCase());
       await auth.authenticate();
     }
+    this.writeFirstChangeTickets(null);
     return res.data;
   }
 
@@ -887,6 +1740,7 @@ class AccountApi extends ApiGroup {
       auth._setSessionIdentity(decodeToken(res.data.token).walletAddress.toLowerCase());
       await auth.authenticate();
     }
+    this.writeFirstChangeTickets(null);
     return res.data;
   }
 
@@ -905,12 +1759,15 @@ class AccountApi extends ApiGroup {
       await this.client.rest.post('/v1/account/logout');
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        this.writeFirstChangeTickets(null);
         this.client.logger.warn('Failed to logout, probably already logged out');
         return;
       } else {
         throw e;
       }
     }
+    // Signed out: this tab forgets the tickets of a password change.
+    this.writeFirstChangeTickets(null);
     assertSession();
     this.client.auth.clear();
   }
@@ -996,7 +1853,9 @@ class AccountApi extends ApiGroup {
       // Session auth grade. Older API servers omit it — default to 'password'
       // (matches server-side semantics for legacy tokens) rather than leaving
       // the FE gating blind.
-      auth: data.auth ?? 'password'
+      auth: data.auth ?? 'password',
+      // Older API servers omit it, and they have no account that changed its password.
+      oldWalletAddress: data.oldWalletAddress ?? null
     });
   }
 
@@ -1208,6 +2067,7 @@ class AccountApi extends ApiGroup {
       provider
     };
     if (walletAddress !== this.currentAccount.walletAddress) {
+      await this.refuseWithoutWalletKey();
       throw new ApiError(400, {
         status: 'error',
         message: 'Incorrect password',
@@ -1309,6 +2169,7 @@ class AccountApi extends ApiGroup {
     const weiAmount = parsePositiveTokenAmount(amount);
     const wallet = this.getWallet(this.currentAccount.username!, password);
     if (wallet.address !== this.currentAccount.walletAddress) {
+      await this.refuseWithoutWalletKey();
       throw new ApiError(400, {
         status: 'error',
         message: 'Incorrect password',
@@ -1357,6 +2218,7 @@ class AccountApi extends ApiGroup {
   ): Promise<void> {
     const expected = this.permitProvider(provider);
     const wallet = this.getWallet(this.currentAccount.username!, password);
+    if (wallet.address !== this.currentAccount.walletAddress) await this.refuseWithoutWalletKey();
     const permitR = await this.client.rest.post<{ data: Record<string, any> }>(
       '/v1/contract/token/approve/permit',
       {

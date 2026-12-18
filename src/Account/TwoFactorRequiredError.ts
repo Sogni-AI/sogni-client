@@ -21,7 +21,11 @@ export default class TwoFactorRequiredError extends Error {
 
   constructor(
     public readonly tempToken: string,
-    public readonly walletAddress: string,
+    /**
+     * The wallet the sign-in signed for. Undefined after a sign-in with a stored password: the
+     * session's token names the account.
+     */
+    public readonly walletAddress: string | undefined,
     public readonly username: string,
     emailed: EmailedSignInCode = {}
   ) {

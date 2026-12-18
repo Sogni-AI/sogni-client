@@ -51,6 +51,7 @@ async function check(Auth) {
     socket: Object.assign(new EventEmitter(), { isConnected: false }),
     rest: { async post(path, body) {
       requests.push({ path, body });
+      if (path === '/v1/account/login/method') return { data: { method: 'signature' } };
       if (path === '/v1/account/login') return { data: {
         requires2FA: true, tempToken: 'pending', username: 'artist', token: '', refreshToken: ''
       } };
@@ -78,7 +79,7 @@ async function check(Auth) {
     return true;
   });
   assert.deepEqual(sessions, [], 'pending sign-in cannot create a session');
-  assert.equal(requests[0].body.rememberMe, true);
+  assert.equal(requests.find(request => request.path === '/v1/account/login').body.rememberMe, true);
   fail = true;
   await assert.rejects(account.verifyTwoFactorLogin(challenge, '123456'));
   assert.deepEqual(sessions, [], 'rejected code cannot create a session');
@@ -361,6 +362,7 @@ async function checkEmailCode() {
     logger: { info() {}, warn() {}, error() {}, debug() {} },
     socket: Object.assign(new EventEmitter(), { isConnected: false }),
     rest: { async post(path) {
+      if (path === '/v1/account/login/method') return { data: { method: 'signature' } };
       if (path === '/v1/account/login') return { data };
       throw new Error(`Unexpected endpoint ${path}`);
     } }

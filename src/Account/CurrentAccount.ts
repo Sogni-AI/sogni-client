@@ -67,6 +67,11 @@ export interface AccountData {
    * `password` on older API servers.
    */
   auth?: AuthMethod;
+  /**
+   * The wallet address the account had before its first password change, or `null` when it has
+   * not made one. `undefined` until `/v1/account/me` has been fetched.
+   */
+  oldWalletAddress?: string | null;
 }
 
 function getDefaults(): AccountData {
@@ -94,7 +99,8 @@ function getDefaults(): AccountData {
     subscription: undefined,
     freeSparkLocked: undefined,
     freeSparkUnlockPath: undefined,
-    auth: undefined
+    auth: undefined,
+    oldWalletAddress: undefined
   };
 }
 
@@ -154,6 +160,11 @@ class CurrentAccount extends DataEntity<AccountData> {
   /** How this session authenticated. See {@link AccountData.auth}. */
   get auth() {
     return this.data.auth;
+  }
+
+  /** The address before the first password change. See {@link AccountData.oldWalletAddress}. */
+  get oldWalletAddress() {
+    return this.data.oldWalletAddress;
   }
 
   /**

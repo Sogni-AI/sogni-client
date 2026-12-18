@@ -92,6 +92,10 @@ async function runLogin(loginResponse, call) {
   globalThis.fetch = async (url, init) => {
     const { pathname } = new URL(url);
     requests.push({ pathname, method: init.method, body: init.body });
+    // Every account here signs in with a wallet signature, as before stored passwords.
+    if (pathname === '/v1/account/login/method') {
+      return jsonResponse(200, { status: 'success', data: { method: 'signature' } });
+    }
     if (pathname === '/v1/account/nonce') {
       return jsonResponse(200, { status: 'success', data: { nonce: 'nonce-1' } });
     }
@@ -103,6 +107,8 @@ async function runLogin(loginResponse, call) {
       (value) => ({ value }),
       (error) => ({ error })
     );
+    assert.equal(requests[0].pathname, '/v1/account/login/method', 'login() asks how to sign in first');
+    assert.equal(requests[0].body, JSON.stringify({ username: USERNAME }));
     const logins = requests.filter((request) => request.pathname === '/v1/account/login');
     assert.equal(logins.length, 1, 'login() sends exactly one login request');
     assert.equal(logins[0].method, 'POST');

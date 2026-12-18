@@ -1,5 +1,7 @@
 import { TokenType } from '../types/token.js';
 import type { BillingMode } from '../Projects/types/index.js';
+import type { TwoFactorProof } from './index.js';
+import type { PasswordKdf } from './password.js';
 
 export type TransactionPaymentModel =
   | 'subscription'
@@ -87,6 +89,102 @@ export const SSO_ERROR_CODES = {
 
 export type SsoErrorCode = (typeof SSO_ERROR_CODES)[keyof typeof SSO_ERROR_CODES];
 
+/**
+ * API `errorCode` values of accounts that change their password: sign-in with a stored password,
+ * and the first password change of an older account. They arrive as an `ApiError`.
+ */
+export const PASSWORD_ERROR_CODES = {
+  /**
+   * HTTP 400: a wallet signature named an account that now signs in with its new password.
+   * `login()` routes such accounts by itself; other clients must be updated.
+   */
+  PASSWORD_SIGN_IN_REQUIRED: 240,
+  /**
+   * HTTP 503: the account is being moved to its new password. Try again in a few minutes; this
+   * is not a sign-out.
+   */
+  ACCOUNT_BEING_MOVED: 241,
+  /** HTTP 409: the first password change was refused; `details.reason` says why. */
+  PASSWORD_CHANGE_REFUSED: 242,
+  /** HTTP 503: the first password change is not available right now. Try again later. */
+  PASSWORD_CHANGE_UNAVAILABLE: 243,
+  /** HTTP 403: a ticket of the first password change is no longer valid. Confirm again. */
+  PASSWORD_CHANGE_TICKET_INVALID: 244,
+  /** HTTP 400: a signature made for the first password change was not accepted. */
+  PASSWORD_CHANGE_SIGNATURE_INVALID: 245,
+  /** HTTP 409: what was prepared for the first password change changed. Prepare and sign again. */
+  PASSWORD_CHANGE_STALE: 246,
+  /** HTTP 409: the first password change is still running. Keep reading its progress. */
+  PASSWORD_CHANGE_NOT_DONE: 247
+} as const;
+
+export type PasswordErrorCode = (typeof PASSWORD_ERROR_CODES)[keyof typeof PASSWORD_ERROR_CODES];
+
+/**
+ * How a username signs in (`sogni.account.getLoginMethod()`): with the stored password of an
+ * account that made its first password change, made into a one-way value with `kdf`; or with the
+ * wallet signature every other account signs in with.
+ */
+export type LoginMethod = { method: 'password'; kdf: PasswordKdf } | { method: 'signature' };
+
+/**
+ * The owner's password as proof, for a request that asks for it besides the session
+ * (`sogni.account.passwordCredential()`): a wallet signature over a fresh sign-in nonce, or the
+ * one-way value of a stored password. Spread it into the request body.
+ */
+export type PasswordCredential =
+  | { signature: string }
+  | { passwordProof: string; passwordTriesCode?: string };
+
+export interface PasswordCredentialOptions {
+  /**
+   * The code emailed after too many wrong passwords, asked for by an `ApiError` with
+   * `payload.errorCode` 214 and `details.reason` `'password-tries'`. Sent only for an account that
+   * signs in with a stored password.
+   */
+  passwordTriesCode?: string;
+}
+
+/** `sogni.account.changePassword()` */
+export interface ChangePasswordParams {
+  currentPassword: string;
+  newPassword: string;
+  /**
+   * A current second factor, when the account has two-factor authentication on: a code, or a
+   * passkey's answer to `getTwoFactorPasskeyOptions()`.
+   */
+  proof?: string | TwoFactorProof;
+  /**
+   * The code emailed after too many wrong passwords, asked for by an `ApiError` with
+   * `payload.errorCode` 214 and `details.reason` `'password-tries'`.
+   */
+  emailCode?: string;
+}
+
+/** What a right reset code answers (`sogni.account.checkPasswordReset()`). */
+export interface PasswordResetCheck {
+  /** The account's username: a reset can name the account by its email address. */
+  username: string;
+  /** The numbers the new password is made with. */
+  kdf: PasswordKdf;
+  /** The second factors the reset asks for: one of them is needed when either is true. */
+  twoFactor: { authenticator: boolean; passkeys: boolean };
+}
+
+/** `sogni.account.resetPassword()` */
+export interface ResetPasswordParams {
+  /** The username, or the account's email address, as given to `forgotPassword()`. */
+  identifier: string;
+  /** The code from the email. Spaces and dashes are fine. */
+  code: string;
+  newPassword: string;
+  /**
+   * A current second factor, when `checkPasswordReset()` says the account has one: a code, or a
+   * passkey's answer to `getPasswordResetPasskeyOptions()`.
+   */
+  proof?: string | TwoFactorProof;
+}
+
 export interface AccountCreateData {
   token: string;
   refreshToken: string;
@@ -107,6 +205,13 @@ export interface LoginOptions {
    * It changes nothing for an account that has not been deleted.
    */
   restoreDeletedAccount?: boolean;
+  /**
+   * The code emailed after too many wrong passwords, for an account that signs in with a stored
+   * password. `login()` asks for it by throwing an `ApiError` with `payload.errorCode` 214 and
+   * `details.reason` `'password-tries'`; repeat the sign-in with the code. Spaces and dashes are
+   * fine. Not sent for other accounts.
+   */
+  emailCode?: string;
 }
 
 export interface MeData {
@@ -130,6 +235,11 @@ export interface MeData {
    * Sogni API. Absent on older API servers — treat as `password`.
    */
   auth?: AuthMethod;
+  /**
+   * The wallet address the account had before its first password change, or `null` when it has
+   * not made one. Absent on older API servers.
+   */
+  oldWalletAddress?: string | null;
 }
 
 export interface BalanceData {

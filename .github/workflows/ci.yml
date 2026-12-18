@@ -60,6 +60,8 @@ jobs:
           node scripts/check-rest-error-retry-after.cjs
           node scripts/check-rest-redirects.cjs
           node scripts/check-account-login.cjs
+          node scripts/check-account-password.cjs
+          node scripts/check-account-first-change.cjs
           node scripts/check-account-permits.cjs
           node scripts/check-two-factor.cjs
           node scripts/check-sso-api.cjs
