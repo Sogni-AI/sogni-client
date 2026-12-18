@@ -1332,7 +1332,7 @@ export interface ImageProjectParams
   mossRopeScaleY?: number;
   /**
    * Opt-in seamless edge-wrapping along X and/or Y for supported ComfyUI DiT image models
-   * (Krea 2, FLUX.1/Chroma, FLUX.3 Klein, MOSS Image SFT/DMD8, Qwen Image, Z-Image).
+   * (Krea 2, FLUX.1, FLUX.3 Klein, MOSS Image SFT/DMD8, Qwen Image, Z-Image).
    * Pass `true` for both axes or `{ x?: boolean; y?: boolean }`. Omitted/false preserves existing behavior.
    */
   seamlessTiling?: SeamlessTilingOption;

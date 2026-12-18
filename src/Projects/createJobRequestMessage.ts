@@ -1789,11 +1789,8 @@ const SEAMLESS_TILING_IMAGE_MODELS = new Set([
   'krea2_general_edit_v2',
   'dark_beast_krea2_identity_edit_v2',
   'dark_beast_krea2_general_edit_v2',
-  // FLUX.1 / Chroma
+  // FLUX.1 (Chroma uses comfy/ldm/chroma/model.py without torus attention)
   'flux1-schnell-fp8',
-  'chroma-v.46-flash_fp8',
-  'chroma-v48-detail-svd_fp8',
-  'chroma1-hd_fp8_scaled',
   // FLUX.3 Klein
   'flux3_image_klein_sd_int8_convrot',
   // MOSS Image (non-Steppe)

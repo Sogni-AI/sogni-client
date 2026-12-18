@@ -222,15 +222,22 @@ assert.throws(
     ),
   /unexpected: z/
 );
-assert.throws(
-  () =>
-    createJobRequestMessage(
-      'unsupported-tile',
-      { ...mossParams, modelId: 'moss_image_sft_int8_convrot_steppe_2x', seamlessTiling: true },
-      mossOptions
-    ),
-  /not supported by model/
-);
+for (const unsupportedModelId of [
+  'moss_image_sft_int8_convrot_steppe_2x',
+  'chroma-v.46-flash_fp8',
+  'chroma-v48-detail-svd_fp8',
+  'chroma1-hd_fp8_scaled',
+]) {
+  assert.throws(
+    () =>
+      createJobRequestMessage(
+        `unsupported-tile-${unsupportedModelId}`,
+        { ...mossParams, modelId: unsupportedModelId, seamlessTiling: true },
+        mossOptions
+      ),
+    /not supported by model/
+  );
+}
 for (const value of [-1, 101, NaN, Infinity, '0.5', null]) {
   assert.throws(
     () =>
