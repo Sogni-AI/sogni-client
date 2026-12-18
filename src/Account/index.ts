@@ -45,7 +45,8 @@ import {
   makePasswordProof,
   newPasswordProblems,
   PasswordKdf,
-  PasswordRuleError
+  PasswordRuleError,
+  typedSpellings
 } from './password.js';
 import {
   checkFirstChangeItems,
@@ -1059,6 +1060,14 @@ class AccountApi extends ApiGroup {
    * {@link PasswordRuleError} naming the broken rule. When the list of leaked passwords cannot be
    * reached, that rule is skipped and `leakCheck` is `unavailable`: tell the person.
    *
+   * The old password is known here only by the address of the wallet it made, from its bytes as
+   * typed, so it is recognised in the spellings of the new password this device can try: as typed,
+   * all composed (NFC), all decomposed (NFD), and every mix of composed and decomposed accented
+   * characters while there are at most 32. An old password typed in another spelling of the same
+   * characters (more accented characters mixed, or a character partly composed) is not recognised,
+   * and the stored password, which is kept in NFC, would then accept it again: the guarantee for an
+   * account whose only record of its old password is that address is this narrower one.
+   *
    * @param username - Sogni account username
    * @param newPassword - The new password as typed
    * @param oldWalletAddress - `currentAccount.oldWalletAddress`, when the account has one; at the
@@ -1073,12 +1082,13 @@ class AccountApi extends ApiGroup {
     if (problem) throw new PasswordRuleError(problem);
     if (oldWalletAddress) {
       // The old wallet came from the bytes as typed, on a keyboard that may compose accents or
-      // not: try the new password as typed, as it is stored (NFC), and decomposed (NFD).
-      const forms = Array.from(
-        new Set([newPassword, newPassword.normalize('NFC'), newPassword.normalize('NFD')])
-      );
+      // not: try the spellings of the new password such a keyboard could have typed.
       const old = oldWalletAddress.toLowerCase();
-      if (forms.some((form) => this.getWallet(username, form).address.toLowerCase() === old)) {
+      if (
+        typedSpellings(newPassword).some(
+          (spelling) => this.getWallet(username, spelling).address.toLowerCase() === old
+        )
+      ) {
         throw new PasswordRuleError('old-password');
       }
     }
@@ -1140,15 +1150,17 @@ class AccountApi extends ApiGroup {
 
   /**
    * Check a reset code before asking for the new password. A right code answers the username, the
-   * numbers of the new password and the second factors the reset asks for. A wrong or expired code
-   * throws an `ApiError` (403, errorCode 214, `details.invalidCode`). Spends nothing.
+   * numbers of the new password, the second factors the reset asks for, and the account's wallet
+   * address before its first password change (`oldWalletAddress`, or `null`). A wrong or expired
+   * code throws an `ApiError` (403, errorCode 214, `details.invalidCode`). Spends nothing.
    */
   async checkPasswordReset(identifier: string, code: string): Promise<PasswordResetCheck> {
     const res = await this.client.rest.post<ApiResponse<PasswordResetCheck>>(
       '/v1/account/password/reset/check',
       { identifier, code }
     );
-    return res.data;
+    // Older API servers do not send it.
+    return { ...res.data, oldWalletAddress: res.data.oldWalletAddress ?? null };
   }
 
   /**
@@ -1175,7 +1187,8 @@ class AccountApi extends ApiGroup {
 
   /**
    * Set a new password with the code from {@link forgotPassword}. The new password must pass
-   * {@link checkNewPassword}, whose `leakCheck` the answer carries. Every device is signed out,
+   * {@link checkNewPassword}, with the old wallet address the code check names, whose `leakCheck`
+   * the answer carries. Every device is signed out,
    * this one included; API keys keep working.
    * Wait a few seconds before signing in with the new password: a sign-in right after a reset can
    * still be refused.
@@ -1190,8 +1203,8 @@ class AccountApi extends ApiGroup {
     newPassword,
     proof
   }: ResetPasswordParams): Promise<{ sessionsEnded: boolean; leakCheck: LeakCheck }> {
-    const { username, kdf } = await this.checkPasswordReset(identifier, code);
-    const { leakCheck } = await this.checkNewPassword(username, newPassword);
+    const { username, kdf, oldWalletAddress } = await this.checkPasswordReset(identifier, code);
+    const { leakCheck } = await this.checkNewPassword(username, newPassword, oldWalletAddress);
     const res = await this.withNewPasswordKdf(kdf, async (numbers) =>
       this.client.rest.post<ApiResponse<{ sessionsEnded: boolean }>>('/v1/account/password/reset', {
         identifier,
@@ -1855,7 +1868,9 @@ class AccountApi extends ApiGroup {
       // the FE gating blind.
       auth: data.auth ?? 'password',
       // Older API servers omit it, and they have no account that changed its password.
-      oldWalletAddress: data.oldWalletAddress ?? null
+      oldWalletAddress: data.oldWalletAddress ?? null,
+      // Left undefined when an older API server omits it: the caller then falls back.
+      passwordKind: data.passwordKind
     });
   }
 

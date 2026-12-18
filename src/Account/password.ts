@@ -121,6 +121,34 @@ export function newPasswordProblems(password: string, username: string): ('lengt
   return problems;
 }
 
+/** The most spellings of a new password the old-password check makes a wallet for: each takes a moment on the device. */
+const MAX_SPELLINGS = 32;
+
+/**
+ * The spellings a keyboard may have typed `password` in, for the old-password check, whose old wallet came from the bytes
+ * as typed: as given, all composed (NFC), all decomposed (NFD), and, while there are at most 32 of them, every mix of
+ * composed and decomposed accented characters (a password typed partly on one keyboard, partly on another).
+ */
+export function typedSpellings(password: string): string[] {
+  // Each character with the accents that follow it.
+  const characters =
+    password.normalize('NFC').match(new RegExp('\\P{M}\\p{M}*|\\p{M}+', 'gu')) ?? [];
+  const forms = characters.map((character) =>
+    Array.from(new Set([character, character.normalize('NFD')]))
+  );
+  const mixes = forms.reduce((count, form) => count * form.length, 1);
+  const spellings = [password, password.normalize('NFC'), password.normalize('NFD')];
+  if (mixes <= MAX_SPELLINGS) {
+    spellings.push(
+      ...forms.reduce<string[]>(
+        (heads, form) => heads.flatMap((head) => form.map((spelling) => head + spelling)),
+        ['']
+      )
+    );
+  }
+  return Array.from(new Set(spellings));
+}
+
 /**
  * How the leaked-password rule went for a new password it let through: `passed` when the list was
  * checked, `unavailable` when the list could not be reached and the rule was skipped. Tell the

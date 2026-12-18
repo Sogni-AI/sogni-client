@@ -364,6 +364,21 @@ async function checkCodesAndOldAddress() {
   account = createAccount();
   await serve(me({}), () => account.me());
   assert.equal(account.currentAccount.oldWalletAddress, null, 'an older API: no moved account');
+  assert.equal(
+    account.currentAccount.passwordKind,
+    undefined,
+    'an older API: how the password works is not known, so the app falls back'
+  );
+
+  // How the account's password works, as /me says it.
+  account = createAccount();
+  assert.equal(account.currentAccount.passwordKind, undefined, 'unknown until /me is read');
+  for (const kind of ['stored', 'wallet', null]) {
+    account = createAccount();
+    result = await serve(me({ oldWalletAddress: null, passwordKind: kind }), () => account.me());
+    assert.equal(result.error, undefined);
+    assert.equal(account.currentAccount.passwordKind, kind, `passwordKind ${kind}`);
+  }
 }
 
 // ── C2: sign-in ──
@@ -828,11 +843,71 @@ async function checkReset() {
   result = await serve({ '/v1/account/password/reset/check': () => ok(checked) }, () =>
     account.checkPasswordReset(identifier, 'abcde-fghij')
   );
-  assert.deepEqual(result.value, checked);
+  assert.deepEqual(
+    result.value,
+    { ...checked, oldWalletAddress: null },
+    'an older API names no old wallet: null'
+  );
   assert.equal(
     bodyOf(result, '/v1/account/password/reset/check'),
     JSON.stringify({ identifier, code: 'abcde-fghij' })
   );
+  // The account's wallet before its first password change, as the check names it.
+  const old = account.getWallet(USERNAME, OLD).address;
+  const checkedMoved = { ...checked, oldWalletAddress: old };
+  result = await serve({ '/v1/account/password/reset/check': () => ok(checkedMoved) }, () =>
+    account.checkPasswordReset(identifier, 'abcde-fghij')
+  );
+  assert.deepEqual(result.value, checkedMoved);
+  result = await serve(
+    { '/v1/account/password/reset/check': () => ok({ ...checked, oldWalletAddress: null }) },
+    () => account.checkPasswordReset(identifier, 'abcde-fghij')
+  );
+  assert.equal(result.value.oldWalletAddress, null, 'an account that never changed: null');
+
+  // The reset refuses the password that made the old wallet, before anything leaves the device.
+  result = await serve({ '/v1/account/password/reset/check': () => ok(checkedMoved) }, () =>
+    account.resetPassword({ identifier, code: 'abcde-fghij', newPassword: OLD })
+  );
+  assert.equal(result.error?.rule, 'old-password', 'the old password is no new password');
+  assert.deepEqual(result.keys, ['/v1/account/password/reset/check'], 'nothing is sent');
+  // Any other password resets as before.
+  result = await serve(
+    {
+      '/v1/account/password/reset/check': () => ok(checkedMoved),
+      ...notLeaked,
+      '/v1/account/password/reset': () => ok({ sessionsEnded: true })
+    },
+    () => account.resetPassword({ identifier, code: 'abcde-fghij', newPassword: NEW })
+  );
+  assert.deepEqual(result.value, { sessionsEnded: true, leakCheck: 'passed' });
+
+  // The old password typed with one accent composed and another decomposed, reset to the same
+  // characters all composed or all decomposed: the same password once stored (NFC), refused
+  // before anything leaves the device.
+  const mixedOld = 'Crème bru\u0302lée, à la carte';
+  assert.notEqual(mixedOld, ACCENTED_NFC);
+  assert.notEqual(mixedOld, ACCENTED_NFD);
+  assert.equal(mixedOld.normalize('NFC'), ACCENTED_NFC);
+  const checkedMixed = {
+    ...checked,
+    oldWalletAddress: account.getWallet(USERNAME, mixedOld).address
+  };
+  for (const newPassword of [ACCENTED_NFC, ACCENTED_NFD]) {
+    result = await serve({ '/v1/account/password/reset/check': () => ok(checkedMixed) }, () =>
+      account.resetPassword({ identifier, code: 'abcde-fghij', newPassword })
+    );
+    assert.equal(result.error?.rule, 'old-password', 'the old password in a mixed spelling');
+    assert.deepEqual(result.keys, ['/v1/account/password/reset/check'], 'nothing is sent');
+  }
+  // The spellings tried: every mix while there are at most 32 of them; past that (six accented
+  // characters), only as typed, all composed and all decomposed, the narrower guarantee
+  // checkNewPassword states.
+  const { typedSpellings } = require('../dist/Account/password.js');
+  assert.equal(typedSpellings(ACCENTED_NFC).length, 16, 'four accented characters, every mix');
+  assert.ok(typedSpellings(ACCENTED_NFD).includes(mixedOld));
+  const sixAccents = 'àéîõüç, six accents';
+  assert.deepEqual(typedSpellings(sixAccents), [sixAccents, sixAccents.normalize('NFD')]);
 
   const options = {
     challengeId: 'c'.repeat(32),

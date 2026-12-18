@@ -169,6 +169,12 @@ export interface PasswordResetCheck {
   kdf: PasswordKdf;
   /** The second factors the reset asks for: one of them is needed when either is true. */
   twoFactor: { authenticator: boolean; passkeys: boolean };
+  /**
+   * The wallet address the account had before its first password change, or `null` when it has
+   * not made one (also from older API servers, which do not send it). Pass it to
+   * `checkNewPassword()`: the new password must not lead back to it.
+   */
+  oldWalletAddress: string | null;
 }
 
 /** `sogni.account.resetPassword()` */
@@ -240,6 +246,12 @@ export interface MeData {
    * not made one. Absent on older API servers.
    */
   oldWalletAddress?: string | null;
+  /**
+   * How the account's password works: `'stored'` when the server keeps and checks it (no password
+   * makes the wallet's key on the device), `'wallet'` when it makes the wallet's key on the device,
+   * `null` for a Google or Apple account, which has none. Absent on older API servers.
+   */
+  passwordKind?: 'stored' | 'wallet' | null;
 }
 
 export interface BalanceData {

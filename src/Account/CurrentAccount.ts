@@ -72,6 +72,13 @@ export interface AccountData {
    * not made one. `undefined` until `/v1/account/me` has been fetched.
    */
   oldWalletAddress?: string | null;
+  /**
+   * How the account's password works: `'stored'` when the server keeps and checks it (nothing on
+   * the device can sign with the wallet), `'wallet'` when it makes the wallet's key on the device,
+   * `null` for a Google or Apple account. `undefined` until `/v1/account/me` has been fetched, and
+   * from older API servers, which do not send it.
+   */
+  passwordKind?: 'stored' | 'wallet' | null;
 }
 
 function getDefaults(): AccountData {
@@ -100,7 +107,8 @@ function getDefaults(): AccountData {
     freeSparkLocked: undefined,
     freeSparkUnlockPath: undefined,
     auth: undefined,
-    oldWalletAddress: undefined
+    oldWalletAddress: undefined,
+    passwordKind: undefined
   };
 }
 
@@ -165,6 +173,11 @@ class CurrentAccount extends DataEntity<AccountData> {
   /** The address before the first password change. See {@link AccountData.oldWalletAddress}. */
   get oldWalletAddress() {
     return this.data.oldWalletAddress;
+  }
+
+  /** How the account's password works. See {@link AccountData.passwordKind}. */
+  get passwordKind() {
+    return this.data.passwordKind;
   }
 
   /**

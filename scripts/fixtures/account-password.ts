@@ -64,7 +64,8 @@ export async function changeThenReset(
 ): Promise<boolean> {
   try {
     const old: string | null | undefined = sogni.account.currentAccount.oldWalletAddress;
-    void old;
+    const kind: 'stored' | 'wallet' | null | undefined = sogni.account.currentAccount.passwordKind;
+    void [old, kind];
     const { otherSessionsEnded } = await sogni.account.changePassword(change);
     await sogni.account.forgotPassword(reset.identifier);
     const check: PasswordResetCheck = await sogni.account.checkPasswordReset(
@@ -72,6 +73,8 @@ export async function changeThenReset(
       reset.code
     );
     const factor = check.twoFactor.authenticator || check.twoFactor.passkeys;
+    const oldWallet: string | null = check.oldWalletAddress;
+    await sogni.account.checkNewPassword(check.username, reset.newPassword, oldWallet);
     const { sessionsEnded } = await sogni.account.resetPassword({
       ...reset,
       proof: factor ? '123456' : undefined
