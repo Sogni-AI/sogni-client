@@ -1966,8 +1966,13 @@ for (const nearMiss of [
 // Seedance 2.6 family (Standard, Uncensored, Flash, Flash Uncensored): each
 // resolves to its own canonical model id across every hosted video tool,
 // defaults to 720p (1280x720 at 24fps), and supports all 2.5/2.6 workflows.
-// Note: hosted tool schema enum checks for seedance2-6* wait until
-// @sogni-ai/sogni-protocol publishes the Seedance 2.6 selectors.
+for (const toolName of ['generate_video', 'sound_to_video', 'video_to_video']) {
+  const selectors = sdkHostedToolsByName.get(toolName).function.parameters.properties.videoModel.enum;
+  const start = selectors.indexOf('seedance2-6');
+  assert.deepEqual(selectors.slice(start, start + 4), [
+    'seedance2-6', 'seedance2-6-flash', 'seedance2-6-flash-uncensored', 'seedance2-6-uncensored'
+  ]);
+}
 for (const [selector, canonicalId, keys] of [
   [
     'seedance2-6',

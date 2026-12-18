@@ -236,7 +236,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
           !isSeedance25Model(params.modelId) &&
           !isSeedance26Model(params.modelId) &&
           !isHappywanModel(params.modelId)
-        ? 'MOV output is supported only by Seedance 2.5, Seedance 2.6, and HappyWan.'
+        ? 'MOV output is supported only by Seedance 2.5 and HappyWan.'
         : params.returnLastFrame !== undefined && typeof params.returnLastFrame !== 'boolean'
           ? 'returnLastFrame must be a boolean.'
           : params.returnLastFrame === true &&
@@ -244,7 +244,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
               !isSeedance26Model(params.modelId) &&
               !isMinimaxH3Model(params.modelId) &&
               !isHappywanModel(params.modelId)
-            ? 'Last-frame export is supported only by Seedance 2.5, Seedance 2.6, MiniMax H3, and HappyWan.'
+            ? 'Last-frame export is supported only by Seedance 2.5, MiniMax H3, and HappyWan.'
             : undefined;
   if (exportError) {
     throw new ApiError(400, { status: 'error', errorCode: 0, message: exportError });
@@ -438,17 +438,19 @@ function validateSeedanceDraftFinalize(params: VideoProjectParams): void {
 }
 
 export function validateSeedanceFlashSize(modelId: string, width?: number, height?: number): void {
-  if (!width || !height) return;
-  const pixels = width * height;
   // Seedance uses pixel-area bands across aspect ratios, including square and 21:9.
   if (
     (modelId === 'seedance-2-5-flash' || modelId === 'seedance-2-5-flash-uncensored') &&
-    pixels >= (1280 * 720 + 1920 * 1080) / 2
+    width &&
+    height &&
+    width * height >= (1280 * 720 + 1920 * 1080) / 2
   ) {
     throw new Error('Seedance 2.5 Flash supports 480p and 720p.');
   }
   if (isSeedance26Model(modelId)) {
-    const isSub720p = pixels < (864 * 496 + 1280 * 720) / 2 && Math.min(width, height) < 720;
+    if (!width || !height) return;
+    const pixels = width * height;
+    const isSub720p = pixels < (854 * 480 + 1280 * 720) / 2;
     const is26Flash =
       modelId === 'seedance-2-6-flash' || modelId === 'seedance-2-6-flash-uncensored';
     if (is26Flash) {
@@ -475,10 +477,11 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'seedanceTaskType is supported only by Seedance 2.5 and Seedance 2.6.'
+      message: 'seedanceTaskType is supported only by Seedance 2.5.'
     });
   }
   if (!supportsTaskType) return;
+  const name = isSeedance26Model(params.modelId) ? 'Seedance 2.6' : 'Seedance 2.5';
 
   const hasFrameInput = Boolean(params.referenceImage || params.referenceImageEnd);
   const hasReferenceVideo =
@@ -493,7 +496,7 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'Seedance 2.5 loose-reference requests require seedanceTaskType.'
+      message: `${name} loose-reference requests require seedanceTaskType.`
     });
   }
 
@@ -502,21 +505,21 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
       status: 'error',
       errorCode: 0,
       message:
-        'seedanceTaskType is for Seedance 2.5 loose-reference, edit, or extend requests; omit it for first/last-frame generation.'
+        `seedanceTaskType is for ${name} loose-reference, edit, or extend requests; omit it for first/last-frame generation.`
     });
   }
   if ((taskType === 'edit' || taskType === 'extend') && !hasReferenceVideo) {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: `Seedance 2.5 ${taskType} requires at least one reference video.`
+      message: `${name} ${taskType} requires at least one reference video.`
     });
   }
   if (taskType === 'reference' && !hasLooseReference) {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: `Seedance 2.5 ${taskType} requires at least one loose image, video, or audio reference.`
+      message: `${name} ${taskType} requires at least one loose image, video, or audio reference.`
     });
   }
 }
