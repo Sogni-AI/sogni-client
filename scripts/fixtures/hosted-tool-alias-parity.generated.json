@@ -153,7 +153,7 @@
       "executionMode": "direct",
       "hostedToolName": "animate_photo",
       "sdkToolName": "animate_photo",
-      "hostedSchemaSha256": "10cee94cd01ffdddd6ffd0ce00b3fabd4d67349abd072e5a7c0bda5867f4034d",
+      "hostedSchemaSha256": "9c31afbd7e193f200a6061dc0c7fbb63c0ada728589ff4c0dec9045494f8506c",
       "hostedRequired": [
         "prompt"
       ],

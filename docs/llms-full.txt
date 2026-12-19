@@ -1031,7 +1031,7 @@ LTX VIDEO PARAMETERS:
 ================================================================================
 
 Seedance 2.x models use the external API path. They generate at fixed 24fps.
-Seedance 2.0 supports 4-15 second outputs; Seedance 2.5 supports 4-30 seconds.
+Seedance 2.0 supports 4-15 second outputs; Seedance 2.5 and 2.6 support 4-30 seconds.
 Seedance models are premium/external API models and are Spark-only.
 Seedance 2.0 full supports up to 4K output. Seedance 2.0 Mini and Seedance 2.0 Fast accept the same optional image, video, and audio references and cap output at 720p.
 Seedance 2.0 can combine reference media in one request: up to 9 image assets, 3 video

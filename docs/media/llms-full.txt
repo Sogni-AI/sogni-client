@@ -1031,7 +1031,7 @@ LTX VIDEO PARAMETERS:
 ================================================================================
 
 Seedance 2.x models use the external API path. They generate at fixed 24fps.
-Seedance 2.0 supports 4-15 second outputs; Seedance 2.5 supports 4-30 seconds.
+Seedance 2.0 supports 4-15 second outputs; Seedance 2.5 and 2.6 support 4-30 seconds.
 Seedance models are premium/external API models and are Spark-only.
 Seedance 2.0 full supports up to 4K output. Seedance 2.0 Mini and Seedance 2.0 Fast accept the same optional image, video, and audio references and cap output at 720p.
 Seedance 2.0 can combine reference media in one request: up to 9 image assets, 3 video
@@ -1053,6 +1053,10 @@ SEEDANCE MODEL IDS:
 | seedance-2-5-flash | Up to 10 images, 5 videos and 5 audio references, 20 total | 24 fps, 4–30 s, 480p or 720p, first and last frames, MP4/MOV and last-frame export. Hosted selector: `seedance2-5-flash`. |
 | seedance-2-5-flash-uncensored | Shared one-time likeness agreement. Up to 10 images, 5 videos and 5 audio references, 20 total | 24 fps, 4–30 s, 480p or 720p, first and last frames, MP4/MOV and last-frame export. Hosted selector: `seedance2-5-flash-uncensored`. |
 | seedance-2-5-uncensored | Same as seedance-2-5 (Seedance 2.5 Uncensored; one-time agreement required, error 4103 until accepted) | 24fps, 4-30s, 4K cap, first+last frame |
+| seedance-2-6 | Optional image, video, and audio refs (30 images / 10 videos / 10 audios, 50 total; audio-only allowed) | 24fps, 4-30s, 720p/1080p/4K (no 480p; default 720p), first+last frame, MP4/MOV and last-frame export. Hosted selector: `seedance2-6`. |
+| seedance-2-6-flash | Up to 10 images, 5 videos and 5 audio references, 20 total | 24fps, 4-30s, 720p or 1080p (no 480p, no 4K; default 720p), first+last frame, MP4/MOV and last-frame export. Hosted selector: `seedance2-6-flash`. |
+| seedance-2-6-flash-uncensored | Shared one-time likeness agreement. Up to 10 images, 5 videos and 5 audio references, 20 total | 24fps, 4-30s, 720p or 1080p (no 480p, no 4K; default 720p), first+last frame, MP4/MOV and last-frame export. Hosted selector: `seedance2-6-flash-uncensored`. |
+| seedance-2-6-uncensored | Same as seedance-2-6 (Seedance 2.6 Uncensored; one-time agreement required, error 4103 until accepted) | 24fps, 4-30s, 720p/1080p/4K (no 480p; default 720p), first+last frame, MP4/MOV and last-frame export. Hosted selector: `seedance2-6-uncensored`. |
 | seedance-2-0-mini-uncensored | Same as seedance-2-0-mini (Seedance 2.0 Mini Uncensored; the same one-time agreement, error 4103 until accepted) | 24fps, 4-15s, 720p cap |
 
 SEEDANCE TEXT-TO-VIDEO:
@@ -1080,7 +1084,7 @@ such as `Use @Image1 for product identity, @Video1 for camera movement, and
 @Audio1 for music rhythm. Keep the product silhouette and logo placement
 consistent.`
 
-For Seedance 2.5 loose-reference operations, set `seedanceTaskType` to
+For Seedance 2.5 and 2.6 loose-reference operations, set `seedanceTaskType` to
 `reference`, `edit`, or `extend`. Edit and extend require a
 reference video. The server applies adaptive source ratio to first/last-frame,
 edit, and extend requests and provider-selected duration to edit requests.
@@ -2543,7 +2547,7 @@ VIDEO-SPECIFIC PARAMETERS:
   referenceImageUrls?: string[];  // Seedance, Wan 3 and MiniMax H3 reference video
   referenceVideoUrls?: string[];  // Seedance only
   referenceAudioUrls?: string[];  // Seedance only
-  seedanceTaskType?: 'reference' | 'edit' | 'extend';  // Seedance 2.5 loose-reference operation
+  seedanceTaskType?: 'reference' | 'edit' | 'extend';  // Seedance 2.5/2.6 loose-reference operation
   seedanceDraft?: boolean;   // Seedance 2.5: 480p draft that can be finalized at 1080p
   seedanceDraftJobId?: string;  // Seedance 2.5: finalize that draft (its job id); inherits its inputs
   seedanceDraftFinalResolution?: "1080p" | "4k"; // With seedanceDraftJobId; omitted keeps 1080p
