@@ -327,6 +327,10 @@ The workflow examples showcase these powerful new models:
 | `seedance-2-5-uncensored`            | Seedance 2.5 Uncensored | Video  | Seedance 2.5 under its own id; one-time agreement in a Sogni app first (4103)       |
 | `seedance-2-5-flash` | Seedance 2.5 Flash | Video | Provider moderation, 4–30 seconds at 480p or 720p |
 | `seedance-2-5-flash-uncensored` | Seedance 2.5 Flash Uncensored | Video | Flash limits with the shared agreement |
+| `seedance-2-6`                       | Seedance 2.6      | Video        | 720p/1080p/4K (no 480p), 4-30s clips, MP4/MOV, last-frame export, 30/10/10 refs at 24fps |
+| `seedance-2-6-uncensored`            | Seedance 2.6 Uncensored | Video  | Seedance 2.6 under its own id; shared one-time agreement in a Sogni app first (4103) |
+| `seedance-2-6-flash`                 | Seedance 2.6 Flash | Video       | 720p/1080p (no 480p/4K), 4-30s clips, MP4/MOV, last-frame export, 10/5/5 refs at 24fps |
+| `seedance-2-6-flash-uncensored`      | Seedance 2.6 Flash Uncensored | Video | Seedance 2.6 Flash limits with the shared agreement |
 | `seedance-2-0-mini-uncensored`       | Seedance 2.0 Mini Uncensored | Video | Seedance 2.0 Mini under its own id; the same one-time agreement first (4103)   |
 | `qwen3.6-35b-a3b-gguf-iq4xs`         | Qwen3.6 35B       | LLM + Vision | Text generation, chat, reasoning, tool calling, and multimodal image understanding |
 

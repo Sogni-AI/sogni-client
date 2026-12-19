@@ -54,7 +54,11 @@ const SEEDANCE_MODELS = {
     'seedance2-5-flash': { id: 'seedance-2-5-flash', name: 'Seedance 2.5 Flash' },
     'seedance2-5-flash-uncensored': { id: 'seedance-2-5-flash-uncensored', name: 'Seedance 2.5 Flash Uncensored' },
     'seedance2-5': { id: 'seedance-2-5', name: 'Seedance 2.5' },
-    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' }
+    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' },
+    'seedance2-6-flash': { id: 'seedance-2-6-flash', name: 'Seedance 2.6 Flash' },
+    'seedance2-6-flash-uncensored': { id: 'seedance-2-6-flash-uncensored', name: 'Seedance 2.6 Flash Uncensored' },
+    'seedance2-6': { id: 'seedance-2-6', name: 'Seedance 2.6' },
+    'seedance2-6-uncensored': { id: 'seedance-2-6-uncensored', name: 'Seedance 2.6 Uncensored' }
   },
   i2v: {
     seedance2: { id: 'seedance-2-0', name: 'Seedance 2.0' },
@@ -66,7 +70,11 @@ const SEEDANCE_MODELS = {
     'seedance2-5-flash': { id: 'seedance-2-5-flash', name: 'Seedance 2.5 Flash' },
     'seedance2-5-flash-uncensored': { id: 'seedance-2-5-flash-uncensored', name: 'Seedance 2.5 Flash Uncensored' },
     'seedance2-5': { id: 'seedance-2-5', name: 'Seedance 2.5' },
-    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' }
+    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' },
+    'seedance2-6-flash': { id: 'seedance-2-6-flash', name: 'Seedance 2.6 Flash' },
+    'seedance2-6-flash-uncensored': { id: 'seedance-2-6-flash-uncensored', name: 'Seedance 2.6 Flash Uncensored' },
+    'seedance2-6': { id: 'seedance-2-6', name: 'Seedance 2.6' },
+    'seedance2-6-uncensored': { id: 'seedance-2-6-uncensored', name: 'Seedance 2.6 Uncensored' }
   },
   ia2v: {
     seedance2: { id: 'seedance-2-0', name: 'Seedance 2.0' },
@@ -78,7 +86,11 @@ const SEEDANCE_MODELS = {
     'seedance2-5-flash': { id: 'seedance-2-5-flash', name: 'Seedance 2.5 Flash' },
     'seedance2-5-flash-uncensored': { id: 'seedance-2-5-flash-uncensored', name: 'Seedance 2.5 Flash Uncensored' },
     'seedance2-5': { id: 'seedance-2-5', name: 'Seedance 2.5' },
-    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' }
+    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' },
+    'seedance2-6-flash': { id: 'seedance-2-6-flash', name: 'Seedance 2.6 Flash' },
+    'seedance2-6-flash-uncensored': { id: 'seedance-2-6-flash-uncensored', name: 'Seedance 2.6 Flash Uncensored' },
+    'seedance2-6': { id: 'seedance-2-6', name: 'Seedance 2.6' },
+    'seedance2-6-uncensored': { id: 'seedance-2-6-uncensored', name: 'Seedance 2.6 Uncensored' }
   },
   v2v: {
     seedance2: { id: 'seedance-2-0', name: 'Seedance 2.0' },
@@ -90,13 +102,21 @@ const SEEDANCE_MODELS = {
     'seedance2-5-flash': { id: 'seedance-2-5-flash', name: 'Seedance 2.5 Flash' },
     'seedance2-5-flash-uncensored': { id: 'seedance-2-5-flash-uncensored', name: 'Seedance 2.5 Flash Uncensored' },
     'seedance2-5': { id: 'seedance-2-5', name: 'Seedance 2.5' },
-    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' }
+    'seedance2-5-uncensored': { id: 'seedance-2-5-uncensored', name: 'Seedance 2.5 Uncensored' },
+    'seedance2-6-flash': { id: 'seedance-2-6-flash', name: 'Seedance 2.6 Flash' },
+    'seedance2-6-flash-uncensored': { id: 'seedance-2-6-flash-uncensored', name: 'Seedance 2.6 Flash Uncensored' },
+    'seedance2-6': { id: 'seedance-2-6', name: 'Seedance 2.6' },
+    'seedance2-6-uncensored': { id: 'seedance-2-6-uncensored', name: 'Seedance 2.6 Uncensored' }
   }
 };
 
 // Seedance 2.5 Uncensored is Seedance 2.5 under its own model id: same limits.
 function isSeedance25(modelId) {
   return modelId === 'seedance-2-5' || modelId === 'seedance-2-5-uncensored' || modelId === 'seedance-2-5-flash' || modelId === 'seedance-2-5-flash-uncensored';
+}
+
+function isSeedance26(modelId) {
+  return modelId === 'seedance-2-6' || modelId === 'seedance-2-6-uncensored' || modelId === 'seedance-2-6-flash' || modelId === 'seedance-2-6-flash-uncensored';
 }
 
 const TOOL_ARGUMENT_KEYS = {
@@ -296,6 +316,10 @@ function supportsMiniTier(mode) {
 
 function selectedTierLabel(options) {
   const modelId = selectedModelId(options);
+  if (modelId === 'seedance-2-6-flash') return 'Seedance 2.6 Flash';
+  if (modelId === 'seedance-2-6-flash-uncensored') return 'Seedance 2.6 Flash Uncensored';
+  if (modelId === 'seedance-2-6-uncensored') return 'Seedance 2.6 Uncensored';
+  if (modelId === 'seedance-2-6') return 'Seedance 2.6';
   if (modelId === 'seedance-2-5-flash') return 'Seedance 2.5 Flash';
   if (modelId === 'seedance-2-5-flash-uncensored') return 'Seedance 2.5 Flash Uncensored';
   if (modelId === 'seedance-2-5-uncensored') return 'Seedance 2.5 Uncensored';
@@ -656,7 +680,8 @@ async function promptCreativeBrief(options) {
 
 async function promptOutputOptions(options) {
   const presets = dimensionPresets(options);
-  const maxDuration = isSeedance25(selectedModelId(options)) ? 30 : 15;
+  const modelId = selectedModelId(options);
+  const maxDuration = isSeedance25(modelId) || isSeedance26(modelId) ? 30 : 15;
   if (!options.width || !options.height) {
     const selected = await chooseFromList('Choose output format:', presets, 0);
     if (selected.custom) {
@@ -915,6 +940,10 @@ Seedance models:
   seedance-2-5-flash (Seedance 2.5 Flash; 480p/720p, 4–30 seconds)
   seedance-2-5-flash-uncensored (Seedance 2.5 Flash Uncensored; 480p/720p, 4–30 seconds)
   seedance-2-5-uncensored (Seedance 2.5 Uncensored; same limits as seedance-2-5)
+  seedance-2-6            (720p/1080p/4K, no 480p, 4-30s clips, first+last frame)
+  seedance-2-6-flash      (Seedance 2.6 Flash; 720p/1080p, no 480p/4K, 4–30 seconds)
+  seedance-2-6-flash-uncensored (Seedance 2.6 Flash Uncensored; 720p/1080p, 4–30 seconds)
+  seedance-2-6-uncensored (Seedance 2.6 Uncensored; same limits as seedance-2-6)
   seedance-2-0-mini-uncensored (Seedance 2.0 Mini Uncensored; same limits as seedance-2-0-mini)
 
 Options:
@@ -925,7 +954,7 @@ Options:
   --full                 Use full Seedance 2.0 (4K-capable)
   --mini                 Use Seedance 2.0 Mini (default, 720p cap)
   --model <selector>     Override model selector or model id
-  --duration <seconds>   4-30 for Seedance 2.5; 4-15 for 2.0 (default: 4)
+  --duration <seconds>   4-30 for Seedance 2.5 and 2.6; 4-15 for 2.0 (default: 4)
   --fps <n>              Seedance endpoint FPS; must be 24 (default: 24)
   --width <px>           Output width (default: 1280 for 2.5/Mini, 1920 for full 2.0)
   --height <px>          Output height (default: 720 for 2.5/Mini, 1080 for full 2.0)
@@ -978,7 +1007,7 @@ function validateOptions(options) {
     throw new Error('T2V with --audio-identity is media-bearing and must use --workflow.');
   }
   const modelId = selectedModelId(options);
-  const maxDuration = isSeedance25(modelId) ? 30 : 15;
+  const maxDuration = isSeedance25(modelId) || isSeedance26(modelId) ? 30 : 15;
   if (options.duration < 4 || options.duration > maxDuration) {
     throw new Error(`Seedance duration must be between 4 and ${maxDuration} seconds.`);
   }
@@ -1001,6 +1030,14 @@ function validateOptions(options) {
   validateNonNegativeOption(options.videoStart, '--video-start');
   if (isSeedance25(modelId) && Math.max(options.width ?? 0, options.height ?? 0) > 1920) {
     throw new Error('Seedance 2.5 output is capped at the 1080p tier (maximum dimension 1920).');
+  }
+  if (
+    (modelId === 'seedance-2-6-flash' || modelId === 'seedance-2-6-flash-uncensored') &&
+    options.width &&
+    options.height &&
+    options.width * options.height >= (1920 * 1080 + 3840 * 2160) / 2
+  ) {
+    throw new Error('Seedance 2.6 Flash supports 720p and 1080p (no 4K).');
   }
   validateMediaOptions(options, modelId);
 }
@@ -1028,11 +1065,15 @@ function validateMediaOptions(options, modelId) {
   const videoAssetCount = options.videos.length;
   const audioAssetCount = options.audios.length + (options.audioIdentity ? 1 : 0);
   const totalAssetCount = imageAssetCount + videoAssetCount + audioAssetCount;
-  const limits = modelId === 'seedance-2-5-flash' || modelId === 'seedance-2-5-flash-uncensored'
-    ? { images: 10, videos: 5, audios: 5, total: 20 }
-    : isSeedance25(modelId)
-    ? { images: 30, videos: 10, audios: 10, total: 50 }
-    : { images: 9, videos: 3, audios: 3, total: 12 };
+  const limits =
+    modelId === 'seedance-2-5-flash' ||
+    modelId === 'seedance-2-5-flash-uncensored' ||
+    modelId === 'seedance-2-6-flash' ||
+    modelId === 'seedance-2-6-flash-uncensored'
+      ? { images: 10, videos: 5, audios: 5, total: 20 }
+      : isSeedance25(modelId) || isSeedance26(modelId)
+        ? { images: 30, videos: 10, audios: 10, total: 50 }
+        : { images: 9, videos: 3, audios: 3, total: 12 };
   if (imageAssetCount > limits.images) {
     throw new Error(`Seedance supports at most ${limits.images} image assets.`);
   }
@@ -1047,6 +1088,7 @@ function validateMediaOptions(options, modelId) {
   }
   if (
     !isSeedance25(modelId) &&
+    !isSeedance26(modelId) &&
     audioAssetCount > 0 &&
     imageAssetCount === 0 &&
     videoAssetCount === 0
@@ -1533,7 +1575,7 @@ function chatToolDefinition(toolName) {
     },
     duration: {
       type: 'number',
-      description: 'Output duration: 4-15 seconds for Seedance 2.0 or 4-30 for 2.5.'
+      description: 'Output duration: 4-15 seconds for Seedance 2.0 or 4-30 for 2.5 and 2.6.'
     },
     width: {
       type: 'integer',

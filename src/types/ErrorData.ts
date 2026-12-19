@@ -60,15 +60,17 @@ interface ErrorData {
 export interface ModelConsentRequirement {
   /**
    * Stable agreement key, e.g. `'seedance-2-5-uncensored'`, the one agreement
-   * Seedance 2.5 Uncensored, Seedance 2.0 Mini Uncensored and Seedream 5.0 Pro
-   * Uncensored all require.
+   * Seedance 2.5 Uncensored, Seedance 2.6 Uncensored, Seedance 2.6 Flash
+   * Uncensored, Seedance 2.0 Mini Uncensored and Seedream 5.0 Pro Uncensored
+   * all require.
    */
   key: string;
   /** Agreement version the account must accept. */
   version: number;
   /**
    * Model the refused job asked for, e.g. `'seedance-2-5-uncensored'`,
-   * `'seedance-2-0-mini-uncensored'` or `'seedream-5-0-pro-uncensored'`.
+   * `'seedance-2-6-uncensored'`, `'seedance-2-0-mini-uncensored'` or
+   * `'seedream-5-0-pro-uncensored'`.
    */
   modelId?: string;
 }
@@ -76,7 +78,9 @@ export interface ModelConsentRequirement {
 /**
  * Socket error code for a job refused because its model requires a one-time
  * likeness and consent agreement the account has not accepted. Seedance 2.5
- * Uncensored (`seedance-2-5-uncensored`), Seedance 2.0 Mini Uncensored
+ * Uncensored (`seedance-2-5-uncensored`), Seedance 2.6 Uncensored
+ * (`seedance-2-6-uncensored`), Seedance 2.6 Flash Uncensored
+ * (`seedance-2-6-flash-uncensored`), Seedance 2.0 Mini Uncensored
  * (`seedance-2-0-mini-uncensored`) and the image model Seedream 5.0 Pro
  * Uncensored (`seedream-5-0-pro-uncensored`) require one, and share the same
  * agreement. Image and video jobs are refused the same way.

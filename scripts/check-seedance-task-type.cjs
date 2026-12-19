@@ -287,3 +287,82 @@ assert.throws(
   /Video height must greater or equal 480, got 432/
 );
 console.log('Seedance video size checks passed');
+
+// Seedance 2.6 and Seedance 2.6 Uncensored: 720p/1080p/4K (no 480p, no 480p draft mode),
+// 4-30s, 30/10/10/50 reference caps, MP4/MOV, returnLastFrame, and seedanceTaskType.
+for (const modelId of ['seedance-2-6', 'seedance-2-6-uncensored']) {
+  const v26 = (overrides) => request({ modelId, ...overrides });
+
+  const maximum = v26({
+    referenceImageUrls: urls('image', 30, 'jpg'),
+    referenceVideoUrls: urls('video', 10, 'mp4'),
+    referenceAudioUrls: urls('audio', 10, 'mp3'),
+    seedanceTaskType: 'reference',
+    duration: 30,
+    width: 3840,
+    height: 2160,
+    outputFormat: 'mov',
+    returnLastFrame: true
+  });
+  assert.equal(maximum.keyFrames[0].modelID, modelId);
+  assert.equal(maximum.supportsSeedanceImageConsent, true);
+  assert.equal(maximum.keyFrames[0].referenceImageURLs.length, 30);
+  assert.equal(maximum.keyFrames[0].referenceVideoURLs.length, 10);
+  assert.equal(maximum.keyFrames[0].referenceAudioURLs.length, 10);
+  assert.equal(maximum.keyFrames[0].frames, 30 * 24 + 1);
+  assert.equal(maximum.outputFormat, 'mov');
+  assert.equal(maximum.keyFrames[0].returnLastFrame, true);
+
+  assert.equal(v26({ width: 1280, height: 720 }).keyFrames[0].width, 1280);
+  assert.equal(v26({ width: 1920, height: 1080 }).keyFrames[0].width, 1920);
+  assert.equal(v26({ width: 3840, height: 2160 }).keyFrames[0].width, 3840);
+  assert.equal(
+    v26({ referenceAudioUrls: ['https://cdn.example.com/voice.mp3'], seedanceTaskType: 'reference' })
+      .keyFrames[0].seedanceTaskType,
+    'reference'
+  );
+  assert.throws(
+    () => v26({ referenceImageUrls: urls('image', 31, 'jpg'), seedanceTaskType: 'reference' }),
+    new RegExp(`${modelId} supports at most 30 image assets`)
+  );
+  assert.throws(() => v26({ duration: 31 }), /less or equal 30, got 31/);
+  assert.throws(() => v26({ duration: 3 }), /greater or equal 4, got 3/);
+  assert.throws(() => v26({ width: 854, height: 480 }), /720p, 1080p, and 4K/);
+  assert.throws(() => v26({ width: 992, height: 432 }), /720p, 1080p, and 4K/);
+  assert.throws(() => v26({ seedanceDraft: true }), /supported only by Seedance 2.5/);
+}
+
+// Seedance 2.6 Flash and Seedance 2.6 Flash Uncensored: 720p/1080p (no 480p, no 4K),
+// 4-30s, 10/5/5/20 reference caps, MP4/MOV, returnLastFrame, and seedanceTaskType.
+for (const modelId of ['seedance-2-6-flash', 'seedance-2-6-flash-uncensored']) {
+  const flash26 = (overrides) => request({ modelId, ...overrides });
+
+  const maximum = flash26({
+    referenceImageUrls: urls('image', 10, 'jpg'),
+    referenceVideoUrls: urls('video', 5, 'mp4'),
+    referenceAudioUrls: urls('audio', 5, 'mp3'),
+    seedanceTaskType: 'reference',
+    duration: 30,
+    width: 1920,
+    height: 1080,
+    outputFormat: 'mov',
+    returnLastFrame: true
+  });
+  assert.equal(maximum.keyFrames[0].modelID, modelId);
+  assert.equal(maximum.keyFrames[0].referenceImageURLs.length, 10);
+  assert.equal(maximum.keyFrames[0].referenceVideoURLs.length, 5);
+  assert.equal(maximum.keyFrames[0].referenceAudioURLs.length, 5);
+  assert.equal(maximum.outputFormat, 'mov');
+  assert.equal(maximum.keyFrames[0].returnLastFrame, true);
+
+  assert.equal(flash26({ width: 1280, height: 720 }).keyFrames[0].width, 1280);
+  assert.equal(flash26({ width: 1920, height: 1080 }).keyFrames[0].width, 1920);
+  assert.throws(
+    () => flash26({ referenceImageUrls: urls('image', 11, 'jpg'), seedanceTaskType: 'reference' }),
+    new RegExp(`${modelId} supports at most 10 image assets`)
+  );
+  assert.throws(() => flash26({ width: 854, height: 480 }), /720p and 1080p/);
+  assert.throws(() => flash26({ width: 3840, height: 2160 }), /720p and 1080p/);
+  assert.throws(() => flash26({ seedanceDraft: true }), /supported only by Seedance 2.5/);
+}
+console.log('Seedance 2.6 transport checks passed');

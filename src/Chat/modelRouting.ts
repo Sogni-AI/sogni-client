@@ -10,6 +10,7 @@ import {
   isMinimaxH3Model,
   isSeedanceModel,
   isSeedance25Model,
+  isSeedance26Model,
   isWan3Model
 } from '../Projects/utils/index.js';
 import {
@@ -173,6 +174,24 @@ export const PREFERRED_MODEL_IDS = {
     seedance25UncensoredI2v: 'seedance-2-5-uncensored',
     seedance25UncensoredIa2v: 'seedance-2-5-uncensored',
     seedance25UncensoredV2v: 'seedance-2-5-uncensored',
+    seedance26T2v: 'seedance-2-6',
+    seedance26FlashT2v: 'seedance-2-6-flash',
+    seedance26FlashUncensoredT2v: 'seedance-2-6-flash-uncensored',
+    seedance26I2v: 'seedance-2-6',
+    seedance26FlashI2v: 'seedance-2-6-flash',
+    seedance26FlashUncensoredI2v: 'seedance-2-6-flash-uncensored',
+    seedance26Ia2v: 'seedance-2-6',
+    seedance26FlashIa2v: 'seedance-2-6-flash',
+    seedance26FlashUncensoredIa2v: 'seedance-2-6-flash-uncensored',
+    seedance26V2v: 'seedance-2-6',
+    seedance26FlashV2v: 'seedance-2-6-flash',
+    seedance26FlashUncensoredV2v: 'seedance-2-6-flash-uncensored',
+    // Seedance 2.6 Uncensored: the same model as Seedance 2.6 under its own id.
+    // Never route it to 'seedance-2-6'.
+    seedance26UncensoredT2v: 'seedance-2-6-uncensored',
+    seedance26UncensoredI2v: 'seedance-2-6-uncensored',
+    seedance26UncensoredIa2v: 'seedance-2-6-uncensored',
+    seedance26UncensoredV2v: 'seedance-2-6-uncensored',
     // Seedance 2.0 Mini Uncensored: the same model as Seedance 2.0 Mini under its
     // own id. Never route it to 'seedance-2-0-mini' or 'seedance-2-0'.
     seedanceMiniUncensoredT2v: 'seedance-2-0-mini-uncensored',
@@ -423,6 +442,10 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashT2v,
   'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredT2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredT2v,
+  'seedance2-6': PREFERRED_MODEL_IDS.video.seedance26T2v,
+  'seedance2-6-flash': PREFERRED_MODEL_IDS.video.seedance26FlashT2v,
+  'seedance2-6-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance26FlashUncensoredT2v,
+  'seedance2-6-uncensored': PREFERRED_MODEL_IDS.video.seedance26UncensoredT2v,
   'minimax-h3': PREFERRED_MODEL_IDS.video.minimaxH3T2v,
   'minimax-h3-t2v': PREFERRED_MODEL_IDS.video.minimaxH3T2v,
   'minimax-h3-turbo': PREFERRED_MODEL_IDS.video.minimaxH3TurboT2v,
@@ -479,6 +502,10 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashI2v,
   'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredI2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredI2v,
+  'seedance2-6': PREFERRED_MODEL_IDS.video.seedance26I2v,
+  'seedance2-6-flash': PREFERRED_MODEL_IDS.video.seedance26FlashI2v,
+  'seedance2-6-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance26FlashUncensoredI2v,
+  'seedance2-6-uncensored': PREFERRED_MODEL_IDS.video.seedance26UncensoredI2v,
   'minimax-h3': PREFERRED_MODEL_IDS.video.minimaxH3I2v,
   'minimax-h3-i2v': PREFERRED_MODEL_IDS.video.minimaxH3I2v,
   'minimax-h3-flf2v': PREFERRED_MODEL_IDS.video.minimaxH3Flf2v,
@@ -538,6 +565,10 @@ const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashV2v,
   'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredV2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredV2v,
+  'seedance2-6': PREFERRED_MODEL_IDS.video.seedance26V2v,
+  'seedance2-6-flash': PREFERRED_MODEL_IDS.video.seedance26FlashV2v,
+  'seedance2-6-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance26FlashUncensoredV2v,
+  'seedance2-6-uncensored': PREFERRED_MODEL_IDS.video.seedance26UncensoredV2v,
   happywan: PREFERRED_MODEL_IDS.video.happywan,
   'happy-wan': PREFERRED_MODEL_IDS.video.happywan,
   'happywan-1.0': PREFERRED_MODEL_IDS.video.happywan,
@@ -571,6 +602,10 @@ const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'seedance2-5-flash': PREFERRED_MODEL_IDS.video.seedance25FlashIa2v,
   'seedance2-5-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance25FlashUncensoredIa2v,
   'seedance2-5-uncensored': PREFERRED_MODEL_IDS.video.seedance25UncensoredIa2v,
+  'seedance2-6': PREFERRED_MODEL_IDS.video.seedance26Ia2v,
+  'seedance2-6-flash': PREFERRED_MODEL_IDS.video.seedance26FlashIa2v,
+  'seedance2-6-flash-uncensored': PREFERRED_MODEL_IDS.video.seedance26FlashUncensoredIa2v,
+  'seedance2-6-uncensored': PREFERRED_MODEL_IDS.video.seedance26UncensoredIa2v,
   seedance2: PREFERRED_MODEL_IDS.video.seedanceIa2v,
   'ltx25-ia2v': PREFERRED_MODEL_IDS.video.ltx25Ia2vDistilled,
   'ltx25-a2v': PREFERRED_MODEL_IDS.video.ltx25A2vDistilled,
@@ -827,7 +862,7 @@ function getCompatibleVideoWorkflows(modelId: string): VideoWorkflow[] {
   if (isWan3Model(modelId)) {
     return WAN3_WORKFLOWS;
   }
-  if (isSeedance25Model(modelId)) {
+  if (isSeedance25Model(modelId) || isSeedance26Model(modelId)) {
     return SEEDANCE_2_5_WORKFLOWS;
   }
   // models/list still reports the retired seedance-2-0-fast id for analytics; classify it like Mini.
@@ -881,9 +916,10 @@ export function getVideoDefaults(modelId: string): { width: number; height: numb
   if (workflow === 's2v' || workflow === 'animate-move' || workflow === 'animate-replace') {
     return { width: 832, height: 480, fps: 16 };
   }
-  // Flash, Mini, Mini Uncensored and the retired Fast id cap at 720p. Seedance 2.0 and 2.5
-  // default to 1080p.
+  // Flash, Mini, Mini Uncensored, the retired Fast id, and Seedance 2.6 family
+  // default to 720p. Seedance 2.0 and 2.5 default to 1080p.
   if (
+    isSeedance26Model(modelId) ||
     modelId === 'seedance-2-5-flash' ||
     modelId === 'seedance-2-5-flash-uncensored' ||
     modelId === 'seedance-2-0-mini' ||

@@ -532,7 +532,7 @@ export interface MinimaxH3Keyframe {
  *   https://github.com/Sogni-AI/sogni-client/blob/alpha/examples/workflow_minimax_h3_video.mjs
  */
 /**
- * Seedance 2.5 multimodal-reference operation.
+ * Seedance 2.5 and 2.6 multimodal-reference operation.
  *
  * Omit this for text-to-video and first/last-frame generation. `reference`
  * creates a new video from loose media references, `edit` transforms a source
@@ -600,7 +600,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   frames?: number;
   /**
    * Duration of the video in seconds. Supported range 1 to 10 (WAN), 2 to 20 (LTX 2.5), 4 to 20 (LTX 2.3),
-   * 4 to 15 (Seedance 2.0), 4 to 30 (Seedance 2.5), 3 to 15 (HappyHorse),
+   * 4 to 15 (Seedance 2.0), 4 to 30 (Seedance 2.5 and 2.6), 3 to 15 (HappyHorse),
    * 2 to 30 (Wan 3), 2 to 45 (HappyWan / HappyWan Prime),
    * or 5.17 to 15.08 seconds (MiniMax H3; 124 to 362 frames).
    *
@@ -647,7 +647,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   fps?: number;
   /**
-   * Explicit Seedance 2.5 multimodal-reference operation.
+   * Explicit Seedance 2.5 or 2.6 multimodal-reference operation.
    *
    * This is serialized as routing metadata and validated again by the service
    * that dispatches the vendor request; it is not sent to GPU workers. `edit`
@@ -844,7 +844,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * Audio context references for Seedance. These must be publicly accessible
    * HTTPS URLs. Seedance 2.0 requires at least one image or video alongside
-   * audio; Seedance 2.5 also supports audio-only loose-reference requests.
+   * audio; Seedance 2.5 and 2.6 also support audio-only loose-reference requests.
    * MiniMax H3 r2v uses uploaded `referenceAudios` instead.
    */
   referenceAudioUrls?: string[];
@@ -1052,11 +1052,14 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   lastFrameStrength?: number;
   /**
-   * Output video format. Defaults to 'mp4'; 'mov' is supported by Seedance 2.5
-   * and HappyWan / HappyWan Prime.
+   * Output video format. Defaults to 'mp4'; 'mov' is supported by Seedance 2.5,
+   * Seedance 2.6, and HappyWan / HappyWan Prime.
    */
   outputFormat?: VideoOutputFormat;
-  /** Seedance 2.5 / MiniMax H3 / HappyWan: export a final-frame image; refresh with job.getLastFrameUrl(). */
+  /**
+   * Seedance 2.5 / Seedance 2.6 / MiniMax H3 / HappyWan: export a final-frame
+   * image; refresh with job.getLastFrameUrl().
+   */
   returnLastFrame?: boolean;
   /**
    * SAM2 click coordinates for subject detection in animate-replace workflows.
