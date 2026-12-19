@@ -242,6 +242,10 @@ for (const modelId of [
   'seedance-2-0',
   'seedance-2-0-mini',
   'seedance-2-0-mini-uncensored',
+  'seedance-2-6',
+  'seedance-2-6-uncensored',
+  'seedance-2-6-flash',
+  'seedance-2-6-flash-uncensored',
   'happyhorse-1.1-t2v',
   'wan3.0-video',
   'ltx23-22b-fp8_t2v_distilled'

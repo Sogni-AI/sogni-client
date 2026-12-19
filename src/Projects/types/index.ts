@@ -647,7 +647,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   fps?: number;
   /**
-   * Explicit Seedance 2.5 multimodal-reference operation.
+   * Explicit Seedance 2.5 or 2.6 multimodal-reference operation.
    *
    * This is serialized as routing metadata and validated again by the service
    * that dispatches the vendor request; it is not sent to GPU workers. `edit`
