@@ -236,7 +236,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
           !isSeedance25Model(params.modelId) &&
           !isSeedance26Model(params.modelId) &&
           !isHappywanModel(params.modelId)
-        ? 'MOV output is supported only by Seedance 2.5 and HappyWan.'
+        ? 'MOV output is supported only by Seedance 2.5, Seedance 2.6, and HappyWan.'
         : params.returnLastFrame !== undefined && typeof params.returnLastFrame !== 'boolean'
           ? 'returnLastFrame must be a boolean.'
           : params.returnLastFrame === true &&
@@ -244,7 +244,7 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
               !isSeedance26Model(params.modelId) &&
               !isMinimaxH3Model(params.modelId) &&
               !isHappywanModel(params.modelId)
-            ? 'Last-frame export is supported only by Seedance 2.5, MiniMax H3, and HappyWan.'
+            ? 'Last-frame export is supported only by Seedance 2.5, Seedance 2.6, MiniMax H3, and HappyWan.'
             : undefined;
   if (exportError) {
     throw new ApiError(400, { status: 'error', errorCode: 0, message: exportError });
@@ -477,7 +477,7 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'seedanceTaskType is supported only by Seedance 2.5.'
+      message: 'seedanceTaskType is supported only by Seedance 2.5 and 2.6.'
     });
   }
   if (!supportsTaskType) return;

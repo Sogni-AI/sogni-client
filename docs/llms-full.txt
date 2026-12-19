@@ -1084,7 +1084,7 @@ such as `Use @Image1 for product identity, @Video1 for camera movement, and
 @Audio1 for music rhythm. Keep the product silhouette and logo placement
 consistent.`
 
-For Seedance 2.5 loose-reference operations, set `seedanceTaskType` to
+For Seedance 2.5 and 2.6 loose-reference operations, set `seedanceTaskType` to
 `reference`, `edit`, or `extend`. Edit and extend require a
 reference video. The server applies adaptive source ratio to first/last-frame,
 edit, and extend requests and provider-selected duration to edit requests.
@@ -2547,7 +2547,7 @@ VIDEO-SPECIFIC PARAMETERS:
   referenceImageUrls?: string[];  // Seedance, Wan 3 and MiniMax H3 reference video
   referenceVideoUrls?: string[];  // Seedance only
   referenceAudioUrls?: string[];  // Seedance only
-  seedanceTaskType?: 'reference' | 'edit' | 'extend';  // Seedance 2.5 loose-reference operation
+  seedanceTaskType?: 'reference' | 'edit' | 'extend';  // Seedance 2.5/2.6 loose-reference operation
   seedanceDraft?: boolean;   // Seedance 2.5: 480p draft that can be finalized at 1080p
   seedanceDraftJobId?: string;  // Seedance 2.5: finalize that draft (its job id); inherits its inputs
   seedanceDraftFinalResolution?: "1080p" | "4k"; // With seedanceDraftJobId; omitted keeps 1080p

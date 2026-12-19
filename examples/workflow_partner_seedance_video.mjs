@@ -680,7 +680,8 @@ async function promptCreativeBrief(options) {
 
 async function promptOutputOptions(options) {
   const presets = dimensionPresets(options);
-  const maxDuration = isSeedance25(selectedModelId(options)) ? 30 : 15;
+  const modelId = selectedModelId(options);
+  const maxDuration = isSeedance25(modelId) || isSeedance26(modelId) ? 30 : 15;
   if (!options.width || !options.height) {
     const selected = await chooseFromList('Choose output format:', presets, 0);
     if (selected.custom) {
@@ -953,7 +954,7 @@ Options:
   --full                 Use full Seedance 2.0 (4K-capable)
   --mini                 Use Seedance 2.0 Mini (default, 720p cap)
   --model <selector>     Override model selector or model id
-  --duration <seconds>   4-30 for Seedance 2.5; 4-15 for 2.0 (default: 4)
+  --duration <seconds>   4-30 for Seedance 2.5 and 2.6; 4-15 for 2.0 (default: 4)
   --fps <n>              Seedance endpoint FPS; must be 24 (default: 24)
   --width <px>           Output width (default: 1280 for 2.5/Mini, 1920 for full 2.0)
   --height <px>          Output height (default: 720 for 2.5/Mini, 1080 for full 2.0)
@@ -1574,7 +1575,7 @@ function chatToolDefinition(toolName) {
     },
     duration: {
       type: 'number',
-      description: 'Output duration: 4-15 seconds for Seedance 2.0 or 4-30 for 2.5.'
+      description: 'Output duration: 4-15 seconds for Seedance 2.0 or 4-30 for 2.5 and 2.6.'
     },
     width: {
       type: 'integer',

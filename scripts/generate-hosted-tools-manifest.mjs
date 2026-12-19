@@ -324,14 +324,8 @@ if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.
   if (videoToVideoProps.duration && typeof videoToVideoProps.duration.maximum === 'number') {
     videoToVideoProps.duration.maximum = Math.max(videoToVideoProps.duration.maximum, 45);
   }
-  if (videoToVideoProps.outputFormat?.description) {
-    videoToVideoProps.outputFormat.description =
-      'Video container. Defaults to mp4. MOV is supported by Seedance 2.5 and HappyWan / HappyWan Prime; choose it when the user requests MOV for editing.';
-  }
-  if (videoToVideoProps.returnLastFrame?.description) {
-    videoToVideoProps.returnLastFrame.description =
-      'Seedance 2.5 and HappyWan / HappyWan Prime only. Set true to export a separate image of the final frame alongside the video. The result includes lastFrameUrl, which can be used as the first-frame image for a subsequent clip. Defaults to false; this does not extend the video automatically.';
-  }
+  // outputFormat and returnLastFrame keep the protocol's own wording: it names
+  // every model that supports MOV and last-frame export, including Seedance 2.6.
 }
 
 const replaceSegmentTool = manifest.tools?.find(

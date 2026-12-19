@@ -250,7 +250,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "27cf65f181d9f3c5942a422d7bd297c9c5042dcaf86e5d3c7651c00405e57c8a",
+      "hostedSchemaSha256": "b74682006797e2df80c5e5e4f4ddea8b97002960a7b4324eea0dd894ecf49c77",
       "hostedRequired": [
         "prompt"
       ],
