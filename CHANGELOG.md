@@ -1,3 +1,17 @@
+# [5.111.0](https://github.com/Sogni-AI/sogni-client/compare/v5.110.0...v5.111.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** bump sogni-protocol to 1.0.0-alpha.74 ([288da00](https://github.com/Sogni-AI/sogni-client/commit/288da009ef365b26162dd276c3f34c8e8417ba96))
+* **video:** align Seedance 2.6 sizing and hosted selectors ([624eae6](https://github.com/Sogni-AI/sogni-client/commit/624eae626159d26186b88d921ac19bdedacea786))
+* **video:** name Seedance 2.6 in export and task-type wording ([96ae185](https://github.com/Sogni-AI/sogni-client/commit/96ae1853e6a788cc1dae389f72c6a467a570449a))
+
+
+### Features
+
+* **video:** add Seedance 2.6, Flash, and Uncensored model support ([e7d4173](https://github.com/Sogni-AI/sogni-client/commit/e7d4173ce912024451efdc1638f3112148ab269e))
+
 # [5.110.0](https://github.com/Sogni-AI/sogni-client/compare/v5.109.0...v5.110.0) (2026-12-18)
 
 
