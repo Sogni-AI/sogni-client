@@ -55,6 +55,11 @@ export async function firstChange(
   }
 }
 
+// The item a refusal is about, such as the licence or USDC that cannot be moved now.
+export function refusedItems(preview: FirstChangePreview): string[] {
+  return preview.refusals.flatMap(({ reason, id }) => (id ? [`${reason}: ${id}`] : []));
+}
+
 export function startWithoutNumbers(sogni: SogniClient, prepared: FirstChangePrepared) {
   // @ts-expect-error The new password's numbers come from the preview.
   return sogni.account.startFirstChange({

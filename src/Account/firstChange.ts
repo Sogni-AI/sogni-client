@@ -23,8 +23,18 @@ import {
 export interface FirstChangePreview {
   /** True when the change can start now. */
   allowed: boolean;
-  /** Every reason it cannot start now; `retry` says it may later. */
-  refusals: Array<{ reason: string; retry: boolean; availableAt?: number; changeId?: string }>;
+  /**
+   * Every reason it cannot start now; `retry` says it may later. `id` names the item a refusal is
+   * about: for `cannot-move`, the licence or USDC that cannot be moved now, as
+   * `nft:<chain id>:<token id>` or `usdc:<chain id>`.
+   */
+  refusals: Array<{
+    reason: string;
+    retry: boolean;
+    availableAt?: number;
+    changeId?: string;
+    id?: string;
+  }>;
   /** A change of this account that is already saved. */
   started: { changeId: string; state: string } | null;
   /** What the proofs will ask for: a second factor, and where the emailed code goes (masked). */

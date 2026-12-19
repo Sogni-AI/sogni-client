@@ -843,6 +843,19 @@ async function checkPreviewProofsPrepare() {
     account.getFirstChangePreview()
   );
   assert.deepEqual(result.value, preview);
+  // A refusal names the item it is about, and the Mac app's refusal comes as the API sends it.
+  const refused = {
+    ...preview,
+    allowed: false,
+    refusals: [
+      { reason: 'cannot-move', retry: true, id: 'nft:8453:3' },
+      { reason: 'mac-app-worker', retry: true }
+    ]
+  };
+  result = await serve({ '/v1/account/password/first-change': () => ok(refused) }, () =>
+    account.getFirstChangePreview()
+  );
+  assert.deepEqual(result.value, refused, 'the refusals as the API sends them, each item named');
 
   const ticket = { ticket: PROOF_TICKET, expiresAt: Date.now() + 900000 };
   const proofs = {
