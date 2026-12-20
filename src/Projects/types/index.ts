@@ -721,9 +721,13 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   shift?: number;
   /**
-   * TeaCache optimization threshold for T2V and I2V models.
-   * Range: 0.0-1.0. 0.0 = disabled.
-   * Recommended: 0.15 for T2V (~1.5x speedup), 0.2 for I2V (conservative quality-focused)
+   * @deprecated Accepted but has no effect. TeaCache was disabled on the Sogni
+   * network in December 2026: the server never sends this value to a worker and
+   * it never lowers the price. Leave it unset in new requests.
+   *
+   * The type and the range check (0.0-1.0) stay so existing callers keep
+   * compiling and get the same errors as before. Models that already refused
+   * it (MiniMax H3, video upscalers, video selection) still refuse it.
    */
   teacacheThreshold?: number;
   /**

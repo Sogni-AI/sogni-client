@@ -917,7 +917,7 @@ WAN 2.2 VIDEO PARAMETERS:
 | fps | number | 16, 32 | 16 | Only controls interpolation |
 | shift | number | 1.0-8.0 | 5.0/8.0 | Motion intensity |
 | steps | number | 4-50 | varies | More = quality, slower |
-| teacacheThreshold | number | 0.0-1.0 | 0 | Speedup optimization |
+| teacacheThreshold | number | 0.0-1.0 | - | Deprecated: accepted, no effect (TeaCache disabled Dec 2026) |
 | audioStart | number | 0+ | 0 | s2v: audio start position |
 | audioDuration | number | 1-30 | 30 | s2v: audio length to use |
 | videoStart | number | 0+ | 0 | animate: video start position |
@@ -2527,7 +2527,7 @@ VIDEO-SPECIFIC PARAMETERS:
   duration?: number;         // Seconds
   fps?: number;              // Model-dependent behavior!
   shift?: number;            // Motion intensity (1.0-8.0)
-  teacacheThreshold?: number;// Speedup (0.0-1.0)
+  teacacheThreshold?: number;// Deprecated, no effect (0.0-1.0 still checked)
   width?: number;
   height?: number;
   sampler?: string;
@@ -3019,7 +3019,7 @@ interface VideoProjectParams extends BaseProjectParams {
   duration?: number;
   fps?: number;
   shift?: number;
-  teacacheThreshold?: number;
+  teacacheThreshold?: number;  // Deprecated: accepted, no effect (TeaCache disabled Dec 2026)
   referenceImage?: File | Buffer | Blob;
   referenceImageEnd?: File | Buffer | Blob;
   keyframes?: { image: File | Buffer | Blob; frameIndex: number }[];  // MiniMax H3, every mode but t2v and MiniMax H3 Control
