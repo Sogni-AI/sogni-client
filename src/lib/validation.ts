@@ -614,8 +614,9 @@ export function validateNumber(
 }
 
 /**
- * Validate teacacheThreshold for T2V and I2V models.
- * Range: 0.0-1.0. 0.0 = disabled.
+ * Validate the deprecated teacacheThreshold. Range: 0.0-1.0.
+ * TeaCache was disabled on the network in December 2026, so the value has no
+ * effect; the check stays so existing callers get the same errors as before.
  */
 export function validateTeacacheThreshold(value?: number): number | undefined {
   if (value === undefined || value === null) {
