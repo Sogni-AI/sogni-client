@@ -1,3 +1,10 @@
+# [5.112.0](https://github.com/Sogni-AI/sogni-client/compare/v5.111.0...v5.112.0) (2026-12-22)
+
+
+### Features
+
+* **seedance:** accept 480p on Seedance 2.6 Flash ([5dccd2e](https://github.com/Sogni-AI/sogni-client/commit/5dccd2ee60690f162bc4867e7353d454c7c1ccca)), closes [#566](https://github.com/Sogni-AI/sogni-client/issues/566)
+
 # [5.111.0](https://github.com/Sogni-AI/sogni-client/compare/v5.110.0...v5.111.0) (2026-12-19)
 
 
