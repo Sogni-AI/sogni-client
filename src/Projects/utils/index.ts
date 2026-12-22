@@ -404,7 +404,7 @@ export function isLtx2Model(modelId: string): boolean {
  * - Seedance 2.5 and 2.5 Uncensored support 4–30 seconds up to 4K.
  * - Seedance 2.5 Flash supports 4–30 seconds at 480p and 720p.
  * - Seedance 2.6 and 2.6 Uncensored support 4–30 seconds at 720p, 1080p, and 4K (no 480p).
- * - Seedance 2.6 Flash and 2.6 Flash Uncensored support 4–30 seconds at 720p and 1080p (no 480p, no 4K).
+ * - Seedance 2.6 Flash and 2.6 Flash Uncensored support 4–30 seconds at 480p, 720p and 1080p (no 4K).
  */
 export function isSeedanceModel(modelId: string): boolean {
   return SEEDANCE_VIDEO_MODEL_IDS.has(modelId);
@@ -420,7 +420,7 @@ export function isSeedance25Model(modelId: string): boolean {
   );
 }
 
-/** Seedance 2.6 models share the 30-second ceiling, 720p default (no 480p), task types and output formats. */
+/** Seedance 2.6 models share the 30-second ceiling, 720p default, task types and output formats (480p on Flash only). */
 export function isSeedance26Model(modelId: string): boolean {
   return (
     modelId === 'seedance-2-6' ||
