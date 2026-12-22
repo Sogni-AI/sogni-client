@@ -454,8 +454,9 @@ export function validateSeedanceFlashSize(modelId: string, width?: number, heigh
     const is26Flash =
       modelId === 'seedance-2-6-flash' || modelId === 'seedance-2-6-flash-uncensored';
     if (is26Flash) {
-      if (isSub720p || pixels >= (1920 * 1080 + 3840 * 2160) / 2) {
-        throw new Error('Seedance 2.6 Flash supports 720p and 1080p.');
+      // 2.6 Flash renders 480p, 720p and 1080p; only 4K-band sizes are refused.
+      if (pixels >= (1920 * 1080 + 3840 * 2160) / 2) {
+        throw new Error('Seedance 2.6 Flash supports 480p, 720p, and 1080p.');
       }
     } else if (isSub720p) {
       throw new Error('Seedance 2.6 supports 720p, 1080p, and 4K.');

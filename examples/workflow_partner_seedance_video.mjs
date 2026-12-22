@@ -941,8 +941,8 @@ Seedance models:
   seedance-2-5-flash-uncensored (Seedance 2.5 Flash Uncensored; 480p/720p, 4–30 seconds)
   seedance-2-5-uncensored (Seedance 2.5 Uncensored; same limits as seedance-2-5)
   seedance-2-6            (720p/1080p/4K, no 480p, 4-30s clips, first+last frame)
-  seedance-2-6-flash      (Seedance 2.6 Flash; 720p/1080p, no 480p/4K, 4–30 seconds)
-  seedance-2-6-flash-uncensored (Seedance 2.6 Flash Uncensored; 720p/1080p, 4–30 seconds)
+  seedance-2-6-flash      (Seedance 2.6 Flash; 480p/720p/1080p, no 4K, 4–30 seconds)
+  seedance-2-6-flash-uncensored (Seedance 2.6 Flash Uncensored; 480p/720p/1080p, 4–30 seconds)
   seedance-2-6-uncensored (Seedance 2.6 Uncensored; same limits as seedance-2-6)
   seedance-2-0-mini-uncensored (Seedance 2.0 Mini Uncensored; same limits as seedance-2-0-mini)
 
@@ -1037,7 +1037,7 @@ function validateOptions(options) {
     options.height &&
     options.width * options.height >= (1920 * 1080 + 3840 * 2160) / 2
   ) {
-    throw new Error('Seedance 2.6 Flash supports 720p and 1080p (no 4K).');
+    throw new Error('Seedance 2.6 Flash supports 480p, 720p, and 1080p (no 4K).');
   }
   validateMediaOptions(options, modelId);
 }

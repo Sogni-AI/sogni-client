@@ -332,7 +332,7 @@ for (const modelId of ['seedance-2-6', 'seedance-2-6-uncensored']) {
   assert.throws(() => v26({ seedanceDraft: true }), /supported only by Seedance 2.5/);
 }
 
-// Seedance 2.6 Flash and Seedance 2.6 Flash Uncensored: 720p/1080p (no 480p, no 4K),
+// Seedance 2.6 Flash and Seedance 2.6 Flash Uncensored: 480p/720p/1080p (no 4K),
 // 4-30s, 10/5/5/20 reference caps, MP4/MOV, returnLastFrame, and seedanceTaskType.
 for (const modelId of ['seedance-2-6-flash', 'seedance-2-6-flash-uncensored']) {
   const flash26 = (overrides) => request({ modelId, ...overrides });
@@ -361,8 +361,10 @@ for (const modelId of ['seedance-2-6-flash', 'seedance-2-6-flash-uncensored']) {
     () => flash26({ referenceImageUrls: urls('image', 11, 'jpg'), seedanceTaskType: 'reference' }),
     new RegExp(`${modelId} supports at most 10 image assets`)
   );
-  assert.throws(() => flash26({ width: 854, height: 480 }), /720p and 1080p/);
-  assert.throws(() => flash26({ width: 3840, height: 2160 }), /720p and 1080p/);
+  assert.equal(flash26({ width: 854, height: 480 }).keyFrames[0].width, 854);
+  assert.equal(flash26({ width: 640, height: 640 }).keyFrames[0].height, 640);
+  assert.equal(flash26({ width: 992, height: 432 }).keyFrames[0].width, 992);
+  assert.throws(() => flash26({ width: 3840, height: 2160 }), /480p, 720p, and 1080p/);
   assert.throws(() => flash26({ seedanceDraft: true }), /supported only by Seedance 2.5/);
 }
 console.log('Seedance 2.6 transport checks passed');
