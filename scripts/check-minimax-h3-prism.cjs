@@ -102,7 +102,7 @@ assert.equal(plain.hasReferenceImage, true);
 assert.equal(plain.comfyScheduler, null, 'no scheduler is sent: the worker fixes the schedule');
 assert.equal(request({ steps: undefined }).frames, 141, 'steps may be omitted');
 for (const steps of [4, 20]) {
-  assert.throws(() => request({ steps }), { message: 'MiniMax H3 Prism steps are fixed at 8.' });
+  assert.throws(() => request({ steps }), { message: 'MiniMax H3 Singularity V3 steps are fixed at 8.' });
 }
 assert.throws(() => request({ guidance: 3 }), { message: 'MiniMax H3 guidance is fixed at 1.' });
 assert.throws(() => request({ frames: 130 }), /124 \+ n\*17/);
