@@ -208,7 +208,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
   );
   assert.throws(
     () => keyFrame({ modelId, referenceVideo: mp4, extendOutput: 'extended', referenceImage: png }),
-    /MiniMax H3 Prism video extension does not support referenceImage/
+    /MiniMax H3 Singularity V3 video extension does not support referenceImage/
   );
   assert.throws(
     () =>
@@ -218,7 +218,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceImageEnd: png
       }),
-    /MiniMax H3 Prism video extension does not support referenceImageEnd/
+    /MiniMax H3 Singularity V3 video extension does not support referenceImageEnd/
   );
   assert.throws(
     () =>
@@ -228,7 +228,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceVideos: [mp4]
       }),
-    /MiniMax H3 Prism video extension does not support numbered referenceVideos/
+    /MiniMax H3 Singularity V3 video extension does not support numbered referenceVideos/
   );
   assert.throws(
     () =>
@@ -238,7 +238,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceVideoDurations: [5]
       }),
-    /MiniMax H3 Prism video extension does not support referenceVideoDurations/
+    /MiniMax H3 Singularity V3 video extension does not support referenceVideoDurations/
   );
   assert.throws(
     () =>
@@ -258,7 +258,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframes: [{ image: png, frameIndex: 72 }]
       }),
-    /MiniMax H3 Prism video extension does not support keyframes/
+    /MiniMax H3 Singularity V3 video extension does not support keyframes/
   );
   assert.throws(
     () =>
@@ -268,7 +268,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframeImages: [png]
       }),
-    /MiniMax H3 Prism video extension does not support keyframes/
+    /MiniMax H3 Singularity V3 video extension does not support keyframes/
   );
   assert.throws(
     () =>
@@ -278,7 +278,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframeFrameIndices: [72]
       }),
-    /MiniMax H3 Prism video extension does not support keyframes/
+    /MiniMax H3 Singularity V3 video extension does not support keyframes/
   );
   assert.throws(
     () =>

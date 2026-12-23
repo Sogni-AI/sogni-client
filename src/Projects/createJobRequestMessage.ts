@@ -616,7 +616,7 @@ function validateVideoKeyframes(params: VideoProjectParams): void {
   if (keyframes === undefined || keyframes === null) return;
   if (Array.isArray(keyframes) && keyframes.length === 0) return;
   if (isMinimaxH3PrismExtendRequest(params)) {
-    keyframeError('MiniMax H3 Prism video extension does not support keyframes.');
+    keyframeError('MiniMax H3 Singularity V3 video extension does not support keyframes.');
   }
   if (!isMinimaxH3KeyframeModel(params.modelId)) {
     keyframeError(
@@ -764,14 +764,14 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
         status: 'error',
         errorCode: 0,
         message:
-          'MiniMax H3 Prism video extension does not support referenceImage; pass reference images via contextImages instead.'
+          'MiniMax H3 Singularity V3 video extension does not support referenceImage; pass reference images via contextImages instead.'
       });
     }
     if (params.referenceImageEnd) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'MiniMax H3 Prism video extension does not support referenceImageEnd.'
+        message: 'MiniMax H3 Singularity V3 video extension does not support referenceImageEnd.'
       });
     }
     if (params.referenceVideos && params.referenceVideos.length > 0) {
@@ -779,14 +779,15 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
         status: 'error',
         errorCode: 0,
         message:
-          'MiniMax H3 Prism video extension does not support numbered referenceVideos alongside the extension source video.'
+          'MiniMax H3 Singularity V3 video extension does not support numbered referenceVideos alongside the extension source video.'
       });
     }
     if (params.referenceVideoDurations !== undefined) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'MiniMax H3 Prism video extension does not support referenceVideoDurations.'
+        message:
+          'MiniMax H3 Singularity V3 video extension does not support referenceVideoDurations.'
       });
     }
     const raw = params as unknown as Record<string, unknown>;
@@ -802,7 +803,7 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'MiniMax H3 Prism video extension does not support keyframes.'
+        message: 'MiniMax H3 Singularity V3 video extension does not support keyframes.'
       });
     }
     const images = params.contextImages?.length ?? 0;
@@ -942,7 +943,7 @@ function validateMinimaxH3Params(params: VideoProjectParams): void {
     const tier = isFastH3Reference
       ? ' FastH3 Reference'
       : isPrism
-        ? ' Prism'
+        ? ' Singularity V3'
         : isTurbo
           ? ' Turbo'
           : isBalanced
