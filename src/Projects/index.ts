@@ -652,6 +652,50 @@ function resultJobStatus(job: { status?: string; reason?: string }): string {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+function resolveEstimateLoraCount(params: {
+  loraCount?: number;
+  loras?: readonly string[];
+  loraStrengths?: readonly number[];
+}): number {
+  if (params.loraCount !== undefined) {
+    if (Number.isFinite(params.loraCount)) {
+      const normalized = Math.floor(params.loraCount);
+      return normalized > 0 ? normalized : 0;
+    }
+    return 0;
+  }
+  if (!Array.isArray(params.loras) || params.loras.length === 0) {
+    return 0;
+  }
+  let count = 0;
+  for (let i = 0; i < params.loras.length; i++) {
+    const id = params.loras[i];
+    if (typeof id !== 'string' || id.trim().length === 0) continue;
+    if (params.loraStrengths?.[i] === 0) continue;
+    count += 1;
+  }
+  return count;
+}
+
+function extractLoraPricing(r: EstimationResponse): Pick<
+  CostEstimation,
+  'loraCount' | 'loraCostMultiplier' | 'loraSurchargePct'
+> {
+  const modelQuote = r.quote?.model;
+  if (!modelQuote?.loraCount || modelQuote.loraCount <= 0) {
+    return {};
+  }
+  return {
+    loraCount: modelQuote.loraCount,
+    ...(modelQuote.loraCostMultiplier !== undefined
+      ? { loraCostMultiplier: modelQuote.loraCostMultiplier }
+      : {}),
+    ...(modelQuote.loraSurchargePct !== undefined
+      ? { loraSurchargePct: modelQuote.loraSurchargePct }
+      : {})
+  };
+}
+
 class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   private _personalLoras?: PersonalLoras;
   /** Import, inspect, discover, and remove the signed-in account's personal LoRAs. */
@@ -4066,7 +4110,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     priorityMode,
     includeMonthlyFairUse,
     templateVariant,
-    mingLayers
+    mingLayers,
+    loraCount,
+    loras,
+    loraStrengths
   }: EstimateRequest): Promise<CostEstimation> {
     if (model === MING_LAYER_MODEL_ID) {
       validateMingLayerRecipe({
@@ -4188,6 +4235,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (billingMode) queryParams.set('billingMode', billingMode);
     if (priorityMode !== undefined) queryParams.set('priorityMode', String(priorityMode));
     if (includeMonthlyFairUse === true) queryParams.set('includeMonthlyFairUse', 'true');
+    const activeLoraCount = resolveEstimateLoraCount({ loraCount, loras, loraStrengths });
+    if (activeLoraCount > 0) queryParams.set('loraCount', String(activeLoraCount));
     const query = queryParams.toString();
     const r = await this.client.socket.get<EstimationResponse>(
       `/api/v${apiVersion}/job/estimate/${pathParams.join('/')}${query ? `?${query}` : ''}`
@@ -4200,7 +4249,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       estimatedRenderSeconds: r.benchmark?.estimatedRenderTimeSec,
       estimatedTotalSeconds: r.benchmark?.estimatedTotalTimeSec,
       dailyFairUsePct: r.dailyFairUse?.pct,
-      ...(r.monthlyFairUse ? { monthlyFairUsePct: r.monthlyFairUse.pct } : {})
+      ...(r.monthlyFairUse ? { monthlyFairUsePct: r.monthlyFairUse.pct } : {}),
+      ...extractLoraPricing(r)
     };
   }
 
@@ -4346,6 +4396,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (params.referenceTaskType !== undefined) {
       query.set('referenceTaskType', params.referenceTaskType);
     }
+    const activeLoraCount = resolveEstimateLoraCount(params);
+    if (activeLoraCount > 0) {
+      query.set('loraCount', String(activeLoraCount));
+    }
     const queryString = query.toString();
     const r = await this.client.socket.get<EstimationResponse>(
       `/api/v1/job-video/estimate/${path}${queryString ? `?${queryString}` : ''}`
@@ -4358,7 +4412,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       estimatedRenderSeconds: r.benchmark?.estimatedRenderTimeSec,
       estimatedTotalSeconds: r.benchmark?.estimatedTotalTimeSec,
       dailyFairUsePct: r.dailyFairUse?.pct,
-      ...(r.monthlyFairUse ? { monthlyFairUsePct: r.monthlyFairUse.pct } : {})
+      ...(r.monthlyFairUse ? { monthlyFairUsePct: r.monthlyFairUse.pct } : {}),
+      ...extractLoraPricing(r)
     };
   }
 

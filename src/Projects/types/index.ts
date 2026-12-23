@@ -1848,6 +1848,17 @@ export interface EstimateRequest {
    * @default 'auto'
    */
   billingMode?: BillingMode;
+  /**
+   * Number of active (non-zero strength) LoRAs to factor into the image cost estimate.
+   * Self-hosted image models apply +10% for the first active LoRA and +2% for each
+   * additional active LoRA to offset extra GPU compute on community worker nodes.
+   * When omitted, derived from `loras` / `loraStrengths` if supplied.
+   */
+  loraCount?: number;
+  /** Optional LoRA IDs used to derive `loraCount` when `loraCount` is omitted. */
+  loras?: readonly string[];
+  /** Optional per-LoRA strengths paired with `loras`; entries with strength `0` are excluded. */
+  loraStrengths?: readonly number[];
 }
 
 export interface VideoEstimateRequest {
@@ -1950,6 +1961,17 @@ export interface VideoEstimateRequest {
    * @default 'auto'
    */
   billingMode?: BillingMode;
+  /**
+   * Number of active (non-zero strength) LoRAs to factor into the video cost estimate.
+   * Self-hosted video models apply +20% for the first active LoRA and +4% for each
+   * additional active LoRA to offset extra GPU compute on community worker nodes.
+   * When omitted, derived from `loras` / `loraStrengths` if supplied.
+   */
+  loraCount?: number;
+  /** Optional LoRA IDs used to derive `loraCount` when `loraCount` is omitted. */
+  loras?: readonly string[];
+  /** Optional per-LoRA strengths paired with `loras`; entries with strength `0` are excluded. */
+  loraStrengths?: readonly number[];
 }
 
 export interface AudioEstimateRequest {
@@ -2015,6 +2037,12 @@ export interface CostEstimation {
   dailyFairUsePct?: number;
   /** Estimated share of monthly Fast capacity, when requested and supplied by the server. */
   monthlyFairUsePct?: number;
+  /** Number of active LoRAs factored into this quote, when positive. */
+  loraCount?: number;
+  /** Decimal cost multiplier applied for active LoRAs (e.g. '1.1', '1.2'), when positive. */
+  loraCostMultiplier?: string;
+  /** Total LoRA surcharge percentage (e.g. 10, 20), when positive. */
+  loraSurchargePct?: number;
 }
 
 export type EnhancementStrength = 'light' | 'medium' | 'heavy';
