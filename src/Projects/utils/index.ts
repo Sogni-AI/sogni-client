@@ -517,7 +517,7 @@ export function isHappywanUncensoredModel(modelId: string): boolean {
  *   `minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage` takes the same request
  *   and delivers the clip at exactly twice the canvas, like the Ref2VA
  *   two-stage ids.
- * - Prism: `minimax-h3-prism-int8_r2v`, an optional reference-to-video model
+ * - Singularity V3 (formerly Prism): `minimax-h3-prism-int8_r2v`, an optional reference-to-video model
  *   for mature themes (a community merge of two Ref2VA finetunes) with its
  *   recipe fixed at 8 Euler steps (see `isMinimaxH3PrismModel`). It takes the
  *   same references, keyframes, catalog LoRAs and limits as the other one-stage
@@ -530,7 +530,7 @@ export function isHappywanUncensoredModel(modelId: string): boolean {
  * jointly; audio-guide output carries the uploaded audio instead. Standard H3 uses 20 steps;
  * Balanced uses qualified fixed 8-step acceleration: LightX2V for FL2VA and
  * Larry v4 for Ref2VA; each Turbo family uses its own 4-step distillation LoRA;
- * FastH3 Reference is distilled to a fixed 8 steps, and so is Prism.
+ * FastH3 Reference is distilled to a fixed 8 steps, and so is Singularity V3.
  */
 export function isMinimaxH3Model(modelId: string): boolean {
   return MINIMAX_H3_VIDEO_MODEL_IDS.has(modelId);
@@ -587,7 +587,7 @@ export function isMinimaxH3AudioGuideModel(modelId: string): boolean {
 }
 
 /**
- * Check if a model ID is MiniMax H3 Prism (`minimax-h3-prism-int8_r2v`): a
+ * Check if a model ID is MiniMax H3 Singularity V3 (`minimax-h3-prism-int8_r2v`): a
  * one-stage reference-to-video id (`isMinimaxH3ReferenceModel`) whose steps are
  * fixed at 8. It is not a Balanced id: it carries no Larry v4 adapter.
  */
@@ -613,7 +613,7 @@ export function isMinimaxH3BalancedModel(modelId: string): boolean {
  * (`minimax-h3-ref2va-fp8_r2v`, `..._r2v_turbo`, `..._r2v_balanced`, the
  * two-stage `..._r2v_2stage` and `..._r2v_balanced_2stage`, FastH3
  * Reference `minimax-h3-fastvideo-omni-int8_r2v_turbo` and its `_2stage` id,
- * or Prism `minimax-h3-prism-int8_r2v`).
+ * or Singularity V3 `minimax-h3-prism-int8_r2v`).
  *
  * This is the only MiniMax H3 workflow that conditions on more than two input
  * files, and the only video workflow of any family that carries reference
@@ -642,7 +642,7 @@ export const MINIMAX_H3_MAX_KEYFRAMES = 8;
  * - the FastH3 Sound to Video audio guide (`ia2v`, `flfa2v`, `a2v`, one-stage
  *   and two-stage; `isMinimaxH3AudioGuideModel`);
  * - Reference to Video (`r2v`: Standard, Turbo, Balanced, FastH3 Reference,
- *   Prism and the three two-stage ids; `isMinimaxH3ReferenceModel`).
+ *   Singularity V3 and the three two-stage ids; `isMinimaxH3ReferenceModel`).
  */
 export function isMinimaxH3KeyframeModel(modelId: string): boolean {
   if (!isMinimaxH3Model(modelId)) return false;
@@ -657,16 +657,16 @@ export function isMinimaxH3KeyframeModel(modelId: string): boolean {
 
 /**
  * MiniMax H3 models that extend a video: Standard, Balanced and FastH3
- * text-to-video, FastH3 two-stage, and Prism (`minimax-h3-prism-int8_r2v` and
+ * text-to-video, FastH3 two-stage, and Singularity V3 (`minimax-h3-prism-int8_r2v` and
  * `minimax-h3-prism-int8_r2v_2stage`), carrying `referenceVideo`. The clip
  * continues the source from its last 22 frames and their audio. LightX2V Turbo
  * (`minimax-h3-fl2va-fp8_t2v_turbo`) does not: it lost the source a few frames
  * after the join in testing.
  *
- * On Prism, callers opt into extension by supplying `extendOutput` (`'extended'`
+ * On Singularity V3, callers opt into extension by supplying `extendOutput` (`'extended'`
  * or `'continuation'`) alongside `referenceVideo`; omitting `extendOutput`
  * keeps `referenceVideo` on the numbered R2V `referenceVideo1` slot so existing
- * Prism R2V callers remain unchanged.
+ * Singularity V3 R2V callers remain unchanged.
  */
 const MINIMAX_H3_EXTEND_MODEL_IDS = new Set([
   'minimax-h3-fl2va-fp8_t2v',
@@ -682,11 +682,11 @@ export function isMinimaxH3ExtendModel(modelId: string): boolean {
 }
 
 /**
- * True when a MiniMax H3 Prism request opts into video extension: a Prism
+ * True when a MiniMax H3 Singularity V3 request opts into video extension: a Singularity V3
  * model (`isMinimaxH3PrismModel`) carrying `referenceVideo` AND an explicit
  * `extendOutput` (`'extended'` or `'continuation'`).
  *
- * Requiring `extendOutput` on Prism keeps existing Prism reference-to-video
+ * Requiring `extendOutput` on Singularity V3 keeps existing Singularity V3 reference-to-video
  * callers (which pass a single reference clip in `referenceVideo` without
  * `extendOutput`) on the numbered `referenceVideo1` slot unchanged.
  */

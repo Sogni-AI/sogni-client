@@ -411,7 +411,7 @@ export interface MinimaxH3Keyframe {
  *   two-stage ID (`minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage`) takes the
  *   same request and delivers twice the canvas, with the same 384/544/768 px
  *   canvas choices as the other Two-Stage IDs.
- * - Prism (`minimax-h3-prism-int8_r2v`) is an optional `r2v` model for mature
+ * - Singularity V3 (formerly Prism, `minimax-h3-prism-int8_r2v`) is an optional `r2v` model for mature
  *   themes with its recipe fixed at 8 Euler steps. It takes the same
  *   references, keyframes, catalog LoRAs, frame grid and canvas as the other
  *   `r2v` IDs. Its optional `minimax-h3-prism-int8_r2v_2stage` ID delivers
@@ -492,7 +492,7 @@ export interface MinimaxH3Keyframe {
  *   `minimax-h3-ref2va-fp8_r2v_turbo` (Turbo), and
  *   `minimax-h3-ref2va-fp8_r2v_balanced` (Larry v4 Balanced) condition on labelled reference material
  *   rather than on frame anchors, as do FastH3 Reference
- *   (`minimax-h3-fastvideo-omni-int8_r2v_turbo`) and Prism
+ *   (`minimax-h3-fastvideo-omni-int8_r2v_turbo`) and Singularity V3
  *   (`minimax-h3-prism-int8_r2v`). The checkpoint accepts up to 9 reference
  *   images, 3 reference videos (24fps, 2-15 seconds each), and 3 reference
  *   audio clips, with at most 12 reference files in total.
@@ -905,9 +905,9 @@ export interface VideoProjectParams extends BaseProjectParams {
    * audio crossfaded at the join; `'continuation'` delivers the new footage
    * alone.
    *
-   * On MiniMax H3 Prism (`minimax-h3-prism-int8_r2v` and
+   * On MiniMax H3 Singularity V3 (`minimax-h3-prism-int8_r2v` and
    * `minimax-h3-prism-int8_r2v_2stage`), setting `extendOutput` alongside
-   * `referenceVideo` explicitly opts into Prism video extension (unnumbered
+   * `referenceVideo` explicitly opts into Singularity V3 video extension (unnumbered
    * `referenceVideo` with optional `contextImages` 1..9, `referenceAudio`/
    * `referenceAudios` 1..3, and `loras`), while omitting `extendOutput` keeps
    * `referenceVideo` as the first numbered R2V reference video.
@@ -1895,13 +1895,13 @@ export interface VideoEstimateRequest {
   referenceVideoDurationSeconds?: number;
   /**
    * Optional estimate-only signal: presence implies Seedance video-input pricing
-   * or MiniMax H3 video-extension pricing. On MiniMax H3 Prism, pair with
-   * `extendOutput` (or set `hasVideoInput: true`) to quote a Prism video
+   * or MiniMax H3 video-extension pricing. On MiniMax H3 Singularity V3, pair with
+   * `extendOutput` (or set `hasVideoInput: true`) to quote a Singularity V3 video
    * extension rather than an R2V reference video.
    */
   referenceVideo?: unknown;
   /**
-   * MiniMax H3 video extension delivery mode. On MiniMax H3 Prism estimates,
+   * MiniMax H3 video extension delivery mode. On MiniMax H3 Singularity V3 estimates,
    * setting `extendOutput` alongside `referenceVideo` marks the quote as a
    * video extension (`hasVideoInput=1`) instead of an R2V reference video.
    */
