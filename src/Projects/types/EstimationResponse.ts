@@ -44,6 +44,12 @@ export interface Model {
   secPerStep: string;
   secPerPreview: string;
   secForCN: string;
+  /** Number of active (non-zero strength) LoRAs factored into this quote; omitted when 0. */
+  loraCount?: number;
+  /** Decimal multiplier applied for active LoRAs (e.g. '1.1', '1.2'); omitted when 0. */
+  loraCostMultiplier?: string;
+  /** Total LoRA surcharge percentage (e.g. 10, 20); omitted when 0. */
+  loraSurchargePct?: number;
 }
 
 export interface Rate {
@@ -63,5 +69,6 @@ export interface Request {
   previewCount: number;
   cnEnabled: boolean;
   denoiseStrength: string;
+  loraCount?: number;
   time: Date;
 }

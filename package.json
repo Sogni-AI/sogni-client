@@ -82,6 +82,7 @@
     "test:seed-tts": "npm run build && node scripts/check-seed-tts-transport.cjs",
     "test:model-options": "npm run build && node scripts/check-video-model-options.cjs && node scripts/check-model-options-refresh.cjs",
     "test:video-estimates": "npm run build && node scripts/check-video-estimates.cjs",
+    "test:lora-estimates": "npm run build && node scripts/check-lora-estimates.cjs",
     "test:seedance-task-type": "npm run build && node scripts/check-seedance-task-type.cjs && node scripts/check-seedance-r2v-example.cjs",
     "test:seedance-draft": "npm run build && node scripts/check-seedance-draft.cjs",
     "test:model-consent-error": "npm run build && node scripts/check-model-consent-error.cjs",
