@@ -1,3 +1,10 @@
+## [5.112.1](https://github.com/Sogni-AI/sogni-client/compare/v5.112.0...v5.112.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump sogni-protocol to 1.0.0-alpha.75 ([#55](https://github.com/Sogni-AI/sogni-client/issues/55)) ([27b602b](https://github.com/Sogni-AI/sogni-client/commit/27b602b9ecdccde325f22606dcd14604e121fa11))
+
 # [5.112.0](https://github.com/Sogni-AI/sogni-client/compare/v5.111.0...v5.112.0) (2026-12-22)
 
 
