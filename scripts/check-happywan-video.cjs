@@ -314,7 +314,7 @@ assert.equal(animatePhotoTool.function.parameters.properties.returnLastFrame.typ
 assert.deepEqual(extendVideoTool.function.parameters.properties.outputFormat.enum, ['mp4', 'mov']);
 assert.equal(extendVideoTool.function.parameters.properties.returnLastFrame.type, 'boolean');
 assert.equal(extendVideoTool.function.parameters.properties.generateAudio.type, 'boolean');
-assert.equal(videoToVideoTool.function.parameters.properties.duration.maximum, 45);
+assert.ok(videoToVideoTool.function.parameters.properties.duration.maximum >= 45);
 
 // Non-HappyWan models reject referenceTaskType.
 assert.throws(

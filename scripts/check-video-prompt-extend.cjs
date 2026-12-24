@@ -18,6 +18,7 @@ const MODELS = [
   { modelId: 'happywan-prime', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'happywan-uncensored', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'happywan-prime-uncensored', vendorExtend: false, extra: { duration: 5 } },
+  { modelId: 'pixverse-v7', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'seedance-2-5', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'seedance-2-5-uncensored', vendorExtend: false, extra: { duration: 5 } },
   { modelId: 'seedance-2-6', vendorExtend: false, extra: { duration: 5, width: 1280, height: 720 } },

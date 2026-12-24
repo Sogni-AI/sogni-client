@@ -100,7 +100,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_video",
       "sdkToolName": "generate_video",
-      "hostedSchemaSha256": "c0f9b221d96d3f270a7f9d9509f7ea4d28696507bb4d5b864f8c090007f23b99",
+      "hostedSchemaSha256": "f38c9f169363cd0a5afdbd131d067064d30acd015050371f4d5d4210316aba65",
       "hostedRequired": [
         "prompt"
       ],
@@ -153,7 +153,7 @@
       "executionMode": "direct",
       "hostedToolName": "animate_photo",
       "sdkToolName": "animate_photo",
-      "hostedSchemaSha256": "9c31afbd7e193f200a6061dc0c7fbb63c0ada728589ff4c0dec9045494f8506c",
+      "hostedSchemaSha256": "4b9ed2305666d5fc9b34dc04f12de6574096d4ea1c6e05ff33b4275f6787c222",
       "hostedRequired": [
         "prompt"
       ],
@@ -204,7 +204,7 @@
       "executionMode": "direct",
       "hostedToolName": "sound_to_video",
       "sdkToolName": "sound_to_video",
-      "hostedSchemaSha256": "5353d450781a212a68e12659e6359c746a368cc9f939ad121c403452165d4e12",
+      "hostedSchemaSha256": "4db42b3f29d736827880bdfdffbb16df3d7b45e4a2d626f08d9b33938a22e645",
       "hostedRequired": [
         "prompt"
       ],
@@ -250,7 +250,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "c6ef9fb18609c81d082b9fae11320a52c785934c1fa6f7953746ba19fec19c28",
+      "hostedSchemaSha256": "2d8820577a0c748dd5dddb3ab86793b680b77058793c70724424547b15181a66",
       "hostedRequired": [
         "prompt"
       ],

@@ -569,6 +569,9 @@ export type Wan3Ratio = 'adaptive' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
 /** Aspect ratios accepted by HappyWan and HappyWan Prime. */
 export type HappywanRatio = Wan3Ratio | '21:9';
 
+/** Aspect ratios accepted by PixVerse V7. */
+export type PixverseRatio = HappywanRatio | '3:2' | '2:3';
+
 /** Opt-in seamless edge-wrapping for supported ComfyUI DiT models (`true` for both axes, or `{ x, y }`). */
 export type SeamlessTilingOption = boolean | { x?: boolean; y?: boolean };
 
@@ -601,7 +604,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * Duration of the video in seconds. Supported range 1 to 10 (WAN), 2 to 20 (LTX 2.5), 4 to 20 (LTX 2.3),
    * 4 to 15 (Seedance 2.0), 4 to 30 (Seedance 2.5 and 2.6), 3 to 15 (HappyHorse),
-   * 2 to 30 (Wan 3), 2 to 45 (HappyWan / HappyWan Prime),
+   * 2 to 30 (Wan 3), 2 to 45 (HappyWan / HappyWan Prime), 3 to 60 whole seconds (PixVerse V7),
    * or 5.17 to 15.08 seconds (MiniMax H3; 124 to 362 frames).
    *
    * The SDK automatically calculates the correct frame count based on the model:
@@ -611,6 +614,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * - HappyHorse: `duration * 24 + 1`
    * - Wan 3: `duration * 30 + 1`
    * - HappyWan / HappyWan Prime: `duration * 24 + 1`
+   * - PixVerse V7: `duration * 24 + 1` (whole-integer seconds 3-60, default 5)
    * - MiniMax H3: `duration * 24` snapped to the `124 + n*17` grid and clamped
    *   to 124-362 frames (no `+1` term), so
    *   `duration: 6` renders 141 frames. Pass `frames` instead when MiniMax H3
@@ -642,6 +646,8 @@ export interface VideoProjectParams extends BaseProjectParams {
    * **Wan 3:** Fixed 30fps external API output.
    *
    * **HappyWan / HappyWan Prime:** Fixed 24fps external API output.
+   *
+   * **PixVerse V7:** Fixed 24fps external API output.
    *
    * **MiniMax H3 Models:** Omit this field.
    */
@@ -709,11 +715,11 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   referenceTaskType?: ReferenceTaskType;
   /**
-   * Wan 3 and HappyWan / HappyWan Prime output ratio. `adaptive` lets the
+   * Wan 3, HappyWan / HappyWan Prime, and PixVerse V7 output ratio. `adaptive` lets the
    * provider derive the canvas from the input media. `'21:9'` is supported by
-   * HappyWan / HappyWan Prime.
+   * HappyWan / HappyWan Prime and PixVerse V7 (`'3:2'` and `'2:3'` on PixVerse V7).
    */
-  ratio?: Wan3Ratio | HappywanRatio;
+  ratio?: Wan3Ratio | HappywanRatio | PixverseRatio;
   /**
    * Shift parameter for video diffusion models.
    * Controls motion intensity. Range: 1.0-8.0, step 0.1.

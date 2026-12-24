@@ -30,6 +30,8 @@ const {
   getVideoAssetRequirements,
   isHappyhorseModel,
   isHappywanModel,
+  isPixverseModel,
+  isExternalApiVideoModel,
   isLtx2Model,
   isMinimaxH3BalancedModel,
   isMinimaxH3FastH3ReferenceModel,
@@ -494,6 +496,55 @@ for (const alias of [
       'happywan-prime-uncensored'
     ]);
   }
+}
+
+assert.equal(PREFERRED_MODEL_IDS.video.pixverseV7, 'pixverse-v7');
+assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.pixverseV7), {
+  width: 1280,
+  height: 720,
+  fps: 24
+});
+assert.equal(isPixverseModel('pixverse-v7'), true);
+assert.equal(isPixverseModel('pixverse-v7-pro'), true);
+assert.equal(isPixverseModel('happywan'), false);
+assert.equal(isVideoModel('pixverse-v7'), true);
+assert.equal(isExternalApiVideoModel('pixverse-v7'), true);
+assert.equal(getVideoWorkflowType('pixverse-v7'), 't2v');
+for (const alias of ['pixverse', 'pixverse-v7', 'pixverse-7', 'pixverse7', 'pixverse-video']) {
+  assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'pixverse-v7');
+  assert.equal(
+    resolveHostedToolModelSelector('generate_video', { videoModel: alias, referenceImageIndices: [0] }),
+    'pixverse-v7'
+  );
+  assert.equal(resolveHostedToolModelSelector('animate_photo', { videoModel: alias }), 'pixverse-v7');
+  assert.equal(resolveHostedToolModelSelector('sound_to_video', { videoModel: alias }), 'pixverse-v7');
+  assert.equal(resolveHostedToolModelSelector('video_to_video', { videoModel: alias }), 'pixverse-v7');
+}
+{
+  const pixversePool = [{ id: 'pixverse-v7', media: 'video', workerCount: 999 }];
+  for (const wf of ['t2v', 'i2v', 'r2v', 'a2v', 'ia2v', 'v2v']) {
+    assert.deepEqual(filterVideoModelsByWorkflow(pixversePool, [wf]), ['pixverse-v7']);
+  }
+  assert.deepEqual(filterVideoModelsByWorkflow(pixversePool, ['flf2v']), []);
+  // Existing default video models must remain unchanged when PixVerse is in the pool.
+  const withPixverse = [...models, ...pixversePool];
+  assert.equal(
+    selectBackboneModel(withPixverse, {
+      mediaType: 'video',
+      workflows: ['t2v'],
+      preferredModelIds: [PREFERRED_MODEL_IDS.video.t2v]
+    }).modelId,
+    PREFERRED_MODEL_IDS.video.t2v
+  );
+  assert.equal(
+    selectBackboneModel(withPixverse, {
+      mediaType: 'video',
+      requestedModel: 'pixverse-v7',
+      workflows: ['t2v'],
+      preferredModelIds: [PREFERRED_MODEL_IDS.video.t2v]
+    }).modelId,
+    'pixverse-v7'
+  );
 }
 
 for (const [unknown, predicate] of [
@@ -1387,7 +1438,7 @@ assert.throws(
       { ...minimaxH3Params, referenceImageUrls: ['https://example.com/a.jpg'] },
       minimaxH3Options
     ),
-  /supported only by Seedance, Wan 3, and HappyWan models/
+  /supported only by Seedance, Wan 3, HappyWan, and PixVerse models/
 );
 
 // contextImages is the r2v transport and nothing else's.

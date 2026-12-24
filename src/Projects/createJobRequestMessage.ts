@@ -65,6 +65,7 @@ import {
   isWan3EnhancedModel,
   isHappywanModel,
   isHappywanUncensoredModel,
+  isPixverseModel,
   isMinimaxH3Model,
   isMinimaxH3TurboModel,
   isMinimaxH3BalancedModel,
@@ -274,6 +275,10 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     validateHappywanReferenceAssets(params);
     return;
   }
+  if (isPixverseModel(params.modelId)) {
+    validatePixverseReferenceAssets(params);
+    return;
+  }
   if (isWan3Model(params.modelId)) {
     validateWan3ReferenceAssets(params);
     return;
@@ -296,7 +301,8 @@ function validateVideoWorkflowAssets(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: 'External reference URLs are supported only by Seedance, Wan 3, and HappyWan models.'
+      message:
+        'External reference URLs are supported only by Seedance, Wan 3, HappyWan, and PixVerse models.'
     });
   }
 
@@ -1470,10 +1476,150 @@ function validateHappywanReferenceAssets(params: VideoProjectParams): void {
   }
 }
 
+/**
+ * PixVerse V7 unified request validation.
+ *
+ * Supports text-to-video (no refs), single-image I2V (`referenceImage` alone),
+ * and Fusion R2V (up to 30 images, 5 videos, and 5 audio clips; 40 total max;
+ * audio-only Fusion allowed). Duration is whole integers 3–60 seconds at fixed
+ * 24fps. End-frame (`referenceImageEnd`), MOV output, `returnLastFrame`,
+ * `referenceTaskType`, `seedanceTaskType`, document/webpage URLs, and
+ * `smartDuration` are unsupported.
+ */
+export function validatePixverseReferenceAssets(params: VideoProjectParams): void {
+  for (const field of ['referenceImageUrls', 'referenceVideoUrls', 'referenceAudioUrls'] as const) {
+    validateReferenceUrlArray(params[field], field);
+  }
+  if (params.referenceImageEnd) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 does not support referenceImageEnd (end-frame / first-last-frame).'
+    });
+  }
+  if (params.referenceFileUrl !== undefined || params.referenceLinkUrl !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 does not support document or webpage references.'
+    });
+  }
+  if (params.referenceTaskType !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 does not support referenceTaskType.'
+    });
+  }
+  if (params.seedanceTaskType !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 does not support seedanceTaskType.'
+    });
+  }
+  if (params.smartDuration !== undefined) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message:
+        'PixVerse V7 does not support smartDuration. Send an explicit whole-integer duration between 3 and 60 seconds instead.'
+    });
+  }
+  if (params.fps !== undefined && params.fps !== 24) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 output is fixed at 24 fps.'
+    });
+  }
+  if (params.duration !== undefined) {
+    const duration = Number(params.duration);
+    if (!Number.isInteger(duration) || duration < 3 || duration > 60) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'PixVerse V7 duration must be a whole integer between 3 and 60 seconds.'
+      });
+    }
+  }
+  if (params.generateAudio !== undefined && typeof params.generateAudio !== 'boolean') {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 generateAudio must be a boolean.'
+    });
+  }
+  if (params.referenceAudioIdentity || params.referenceMask) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 does not support audio-identity or mask inputs.'
+    });
+  }
+  if (params.seed !== undefined) {
+    const seed = Number(params.seed);
+    if (!Number.isInteger(seed) || seed < 0 || seed > 2_147_483_647) {
+      throw new ApiError(400, {
+        status: 'error',
+        errorCode: 0,
+        message: 'PixVerse V7 seed must be an integer from 0 through 2147483647.'
+      });
+    }
+  }
+
+  const imageCount =
+    (params.referenceImage ? 1 : 0) + asReferenceUrlArray(params.referenceImageUrls).length;
+  const videoCount =
+    (params.referenceVideo ? 1 : 0) + asReferenceUrlArray(params.referenceVideoUrls).length;
+  const audioCount =
+    (params.referenceAudio ? 1 : 0) + asReferenceUrlArray(params.referenceAudioUrls).length;
+  const totalAssets = imageCount + videoCount + audioCount;
+
+  if (imageCount > 30) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 supports at most 30 reference images.'
+    });
+  }
+  if (videoCount > 5) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 supports at most 5 reference videos.'
+    });
+  }
+  if (audioCount > 5) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 supports at most 5 reference audio clips.'
+    });
+  }
+  if (totalAssets > 40) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 supports at most 40 total reference assets.'
+    });
+  }
+  if (!String(params.positivePrompt || '').trim() && totalAssets === 0) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'PixVerse V7 requires a prompt or at least one media input.'
+    });
+  }
+}
+
 function getMaxVideoDuration(modelId: string): number {
   if (isMinimaxH3Model(modelId)) {
     // 362 frames at a fixed 24fps, the top of the H3 frame grid.
     return MINIMAX_H3_MAX_DURATION;
+  }
+  if (isPixverseModel(modelId)) {
+    return 60;
   }
   if (isHappywanModel(modelId)) {
     return 45;
@@ -2477,7 +2623,8 @@ function applyVideoParams(
   if (
     params.watermark !== undefined &&
     !isWan3Model(params.modelId) &&
-    !isHappywanModel(params.modelId)
+    !isHappywanModel(params.modelId) &&
+    !isPixverseModel(params.modelId)
   ) {
     keyFrame.watermark = params.watermark;
   }
@@ -2538,7 +2685,7 @@ function applyVideoParams(
         ? MINIMAX_H3_MIN_DURATION
         : isWan3Model(params.modelId) || isHappywanModel(params.modelId)
           ? 2
-          : isHappyhorseModel(params.modelId)
+          : isHappyhorseModel(params.modelId) || isPixverseModel(params.modelId)
             ? 3
             : isSeedanceModel(params.modelId)
               ? 4
@@ -2602,7 +2749,7 @@ function applyVideoParams(
 
   // Control parameters for LTX 2.5/2.3 v2v and MiniMax H3 Control. Without a
   // controlNet, the server runs MiniMax H3 Control with depth.
-  if (params.controlNet && !isHappywanModel(params.modelId)) {
+  if (params.controlNet && !isHappywanModel(params.modelId) && !isPixverseModel(params.modelId)) {
     keyFrame.currentControlNetsJob = getVideoControlNet(
       params.controlNet,
       isMinimaxH3ControlModel(params.modelId)
@@ -2610,19 +2757,23 @@ function applyVideoParams(
   }
 
   // Detailer LoRA strength for LTX 2.5/2.3 v2v IC-Control workflows
-  if (params.detailerStrength !== undefined && !isHappywanModel(params.modelId)) {
+  if (
+    params.detailerStrength !== undefined &&
+    !isHappywanModel(params.modelId) &&
+    !isPixverseModel(params.modelId)
+  ) {
     keyFrame.detailerStrength = params.detailerStrength;
   }
 
   // Validate and set video dimensions (minimum 480px for Wan 2.2 models).
-  // Seedance and HappyWan are exempt: the server reads only a ratio and a
-  // resolution band (by area) from their canvas, and 21:9 480p is 992x432
-  // (while HappyWan 21:9 1080p is 2206x946).
+  // Seedance, HappyWan, and PixVerse are exempt: the server reads a ratio and a
+  // resolution band (including 480p ultrawide and 2K/4K canvases) from width/height.
   if (params.width && params.height) {
     if (
       isMinimaxH3Model(params.modelId) ||
       isSeedanceModel(params.modelId) ||
-      isHappywanModel(params.modelId)
+      isHappywanModel(params.modelId) ||
+      isPixverseModel(params.modelId)
     ) {
       keyFrame.width = Number(params.width);
       keyFrame.height = Number(params.height);
@@ -2632,7 +2783,7 @@ function applyVideoParams(
     }
   }
 
-  if (isHappywanModel(params.modelId)) {
+  if (isHappywanModel(params.modelId) || isPixverseModel(params.modelId)) {
     delete keyFrame.steps;
     delete keyFrame.guidanceScale;
     if (isHappywanUncensoredModel(params.modelId)) {

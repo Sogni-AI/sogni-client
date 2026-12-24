@@ -1,0 +1,383 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const createJobRequestMessageModule = require('../dist/Projects/createJobRequestMessage.js');
+const createJobRequestMessage = createJobRequestMessageModule.default;
+const { validatePixverseReferenceAssets } = createJobRequestMessageModule;
+const ProjectsApi = require('../dist/Projects/index.js').default;
+const ChatToolsApi = require('../dist/Chat/ChatTools.js').default;
+const {
+  PIXVERSE_ASSETS,
+  getVideoAssetRequirements,
+  getVideoWorkflowType,
+  isExternalApiVideoModel,
+  isPixverseModel,
+  isVideoModel
+} = require('../dist/Projects/utils/index.js');
+const sdk = require('../dist/index.js');
+
+const MODEL_ID = 'pixverse-v7';
+const VIDEO_OPTIONS = {
+  type: 'video',
+  width: { min: 432, max: 3360, step: 2, default: 1280 },
+  height: { min: 432, max: 2560, step: 2, default: 720 },
+  sampler: { allowed: [], default: null },
+  scheduler: { allowed: [], default: null }
+};
+
+function request(overrides = {}) {
+  return createJobRequestMessage(
+    '00000000-0000-4000-8000-000000000077',
+    {
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'A cinematic aerial glide over a misty alpine valley at sunrise.',
+      numberOfMedia: 1,
+      duration: 5,
+      width: 1280,
+      height: 720,
+      ...overrides
+    },
+    VIDEO_OPTIONS
+  );
+}
+
+function urls(prefix, count, extension) {
+  return Array.from(
+    { length: count },
+    (_, index) => `https://cdn.example.com/${prefix}-${index + 1}.${extension}`
+  );
+}
+
+// 1. Model identification & capability helpers.
+assert.equal(typeof sdk.isPixverseModel, 'function');
+assert.equal(isPixverseModel(MODEL_ID), true);
+assert.equal(sdk.isPixverseModel(MODEL_ID), true);
+assert.equal(isPixverseModel('pixverse-v7-pro'), true);
+assert.equal(isPixverseModel('happywan'), false);
+assert.equal(isPixverseModel('seedance-2-6'), false);
+assert.equal(isVideoModel(MODEL_ID), true);
+assert.equal(isExternalApiVideoModel(MODEL_ID), true);
+assert.equal(getVideoWorkflowType(MODEL_ID), 't2v');
+assert.deepEqual(getVideoAssetRequirements(MODEL_ID), PIXVERSE_ASSETS);
+assert.deepEqual(getVideoAssetRequirements(MODEL_ID), {
+  referenceImage: 'optional',
+  referenceImageEnd: 'forbidden',
+  referenceAudio: 'optional',
+  referenceAudioIdentity: 'forbidden',
+  referenceVideo: 'optional',
+  referenceMask: 'forbidden'
+});
+
+// 2. Default T2V request: fixed 24fps, suppresses negativePrompt/steps/guidance/controlNet/detailer/watermark.
+const base = request({
+  negativePrompt: 'blurry',
+  steps: 20,
+  guidance: 7.5,
+  seed: 12345,
+  controlNet: { name: 'depth', strength: 0.8 },
+  detailerStrength: 0.6,
+  watermark: true
+});
+assert.equal(base.supportsSeedanceImageConsent, undefined);
+assert.equal(base.outputFormat, 'mp4');
+assert.equal(base.keyFrames[0].fps, 24);
+assert.equal(base.keyFrames[0].frames, 121);
+assert.equal(base.keyFrames[0].negativePrompt, undefined);
+assert.equal(base.keyFrames[0].steps, undefined);
+assert.equal(base.keyFrames[0].guidanceScale, undefined);
+assert.equal(base.keyFrames[0].currentControlNetsJob, undefined);
+assert.equal(base.keyFrames[0].detailerStrength, undefined);
+assert.equal(base.keyFrames[0].watermark, undefined);
+assert.equal(base.keyFrames[0].seed, 12345);
+
+// Prompt expansion: omitted stays undefined, Sogni Screenwriter works, vendor is rejected.
+assert.equal(request().keyFrames[0].promptExtend, undefined);
+assert.equal(request({ promptExtend: true }).keyFrames[0].promptExtend, true);
+assert.equal(
+  request({ promptExtend: true, promptExtendModel: 'sogni' }).keyFrames[0].promptExtendModel,
+  'sogni'
+);
+assert.throws(
+  () => request({ promptExtend: true, promptExtendModel: 'vendor' }),
+  /promptExtendModel: "vendor" is not supported/
+);
+
+// 3. Duration boundaries: whole integers 3..60s at fixed 24fps.
+assert.equal(request({ duration: 3 }).keyFrames[0].frames, 73);
+assert.equal(request({ duration: 5 }).keyFrames[0].frames, 121);
+assert.equal(request({ duration: 60 }).keyFrames[0].frames, 1441);
+assert.throws(() => request({ duration: 2 }), /whole integer between 3 and 60/);
+assert.throws(() => request({ duration: 61 }), /whole integer between 3 and 60/);
+assert.throws(() => request({ duration: 5.5 }), /whole integer between 3 and 60/);
+assert.throws(() => request({ fps: 30 }), /fixed at 24 fps/);
+
+// 4. Resolutions: 480p (including ultrawide), 720p, 1080p, and 2K dimensions pass cleanly.
+for (const [width, height, ratio] of [
+  [854, 480, '16:9'],
+  [992, 432, '21:9'],
+  [1280, 720, '16:9'],
+  [1920, 1080, '16:9'],
+  [2560, 1440, '16:9'],
+  [1440, 2560, '9:16'],
+  [2400, 1600, '3:2'],
+  [3360, 1440, '21:9']
+]) {
+  const kf = request({ width, height, ratio }).keyFrames[0];
+  assert.equal(kf.width, width);
+  assert.equal(kf.height, height);
+  assert.equal(kf.ratio, ratio);
+}
+
+// 5. Audio toggle (`generateAudio` boolean supported; omitted stays undefined for server default true).
+assert.equal(request().keyFrames[0].generateAudio, undefined);
+assert.equal(request({ generateAudio: true }).keyFrames[0].generateAudio, true);
+assert.equal(request({ generateAudio: false }).keyFrames[0].generateAudio, false);
+assert.throws(() => request({ generateAudio: 'yes' }), /generateAudio must be a boolean/);
+
+// 6. Modes: T2V, single-image I2V, and Fusion R2V (30 img / 5 vid / 5 aud / 40 total; audio-only Fusion allowed).
+const i2v = request({
+  referenceImage: new Blob(['first'], { type: 'image/png' })
+});
+assert.equal(i2v.keyFrames[0].hasReferenceImage, true);
+assert.equal(i2v.keyFrames[0].hasReferenceImageEnd, undefined);
+
+const maxFusion = request({
+  referenceImageUrls: urls('image', 30, 'jpg'),
+  referenceVideoUrls: urls('video', 5, 'mp4'),
+  referenceAudioUrls: urls('audio', 5, 'mp3')
+});
+assert.equal(maxFusion.keyFrames[0].referenceImageURLs.length, 30);
+assert.equal(maxFusion.keyFrames[0].referenceVideoURLs.length, 5);
+assert.equal(maxFusion.keyFrames[0].referenceAudioURLs.length, 5);
+
+const maxFusionWithInline = request({
+  referenceImage: new Blob(['img'], { type: 'image/png' }),
+  referenceImageUrls: urls('image', 29, 'jpg'),
+  referenceVideo: new Blob(['vid'], { type: 'video/mp4' }),
+  referenceVideoUrls: urls('video', 4, 'mp4'),
+  referenceAudio: new Blob(['aud'], { type: 'audio/mpeg' }),
+  referenceAudioUrls: urls('audio', 4, 'mp3')
+});
+assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceImage, true);
+assert.equal(maxFusionWithInline.keyFrames[0].referenceImageURLs.length, 29);
+assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceVideo, true);
+assert.equal(maxFusionWithInline.keyFrames[0].referenceVideoURLs.length, 4);
+assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceAudio, true);
+assert.equal(maxFusionWithInline.keyFrames[0].referenceAudioURLs.length, 4);
+
+// Audio-only Fusion is allowed (both inline and URL).
+const audioOnlyInline = request({
+  referenceAudio: new Blob(['aud'], { type: 'audio/mpeg' })
+});
+assert.equal(audioOnlyInline.keyFrames[0].hasReferenceAudio, true);
+const audioOnlyUrl = request({
+  referenceAudioUrls: urls('audio', 2, 'mp3')
+});
+assert.equal(audioOnlyUrl.keyFrames[0].referenceAudioURLs.length, 2);
+
+// Direct `validatePixverseReferenceAssets` unit assertions.
+assert.doesNotThrow(() =>
+  validatePixverseReferenceAssets({
+    type: 'video',
+    modelId: MODEL_ID,
+    positivePrompt: 'Audio-driven scene',
+    numberOfMedia: 1,
+    duration: 10,
+    referenceAudioUrls: urls('audio', 5, 'mp3')
+  })
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Too many images',
+      numberOfMedia: 1,
+      referenceImageUrls: urls('image', 31, 'jpg')
+    }),
+  /at most 30 reference images/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Inline + 30 URLs = 31 images',
+      numberOfMedia: 1,
+      referenceImage: new Blob(['img'], { type: 'image/png' }),
+      referenceImageUrls: urls('image', 30, 'jpg')
+    }),
+  /at most 30 reference images/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Too many videos',
+      numberOfMedia: 1,
+      referenceVideoUrls: urls('video', 6, 'mp4')
+    }),
+  /at most 5 reference videos/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Inline + 5 URLs = 6 videos',
+      numberOfMedia: 1,
+      referenceVideo: new Blob(['vid'], { type: 'video/mp4' }),
+      referenceVideoUrls: urls('video', 5, 'mp4')
+    }),
+  /at most 5 reference videos/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Too many audios',
+      numberOfMedia: 1,
+      referenceAudioUrls: urls('audio', 6, 'mp3')
+    }),
+  /at most 5 reference audio clips/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: 'Inline + 5 URLs = 6 audios',
+      numberOfMedia: 1,
+      referenceAudio: new Blob(['aud'], { type: 'audio/mpeg' }),
+      referenceAudioUrls: urls('audio', 5, 'mp3')
+    }),
+  /at most 5 reference audio clips/
+);
+assert.throws(
+  () =>
+    validatePixverseReferenceAssets({
+      type: 'video',
+      modelId: MODEL_ID,
+      positivePrompt: '   ',
+      numberOfMedia: 1
+    }),
+  /requires a prompt or at least one media input/
+);
+
+// 7. Unsupported options keep existing guards clean.
+assert.throws(
+  () => request({ outputFormat: 'mov' }),
+  /MOV output is supported only by Seedance 2\.5, Seedance 2\.6, and HappyWan/
+);
+assert.throws(
+  () => request({ returnLastFrame: true }),
+  /Last-frame export is supported only by Seedance 2\.5, Seedance 2\.6, MiniMax H3, and HappyWan/
+);
+assert.throws(
+  () => request({ referenceImageEnd: new Blob(['last'], { type: 'image/png' }) }),
+  /does not support referenceImageEnd/
+);
+assert.throws(
+  () => request({ referenceTaskType: 'reference' }),
+  /referenceTaskType is supported only by HappyWan/
+);
+assert.throws(
+  () => request({ seedanceTaskType: 'reference' }),
+  /does not support seedanceTaskType/
+);
+assert.throws(
+  () => request({ referenceFileUrl: 'https://cdn.example.com/brief.pdf' }),
+  /does not support document or webpage references/
+);
+assert.throws(
+  () => request({ referenceLinkUrl: 'https://example.com' }),
+  /does not support document or webpage references/
+);
+assert.throws(() => request({ smartDuration: true }), /does not support smartDuration/);
+assert.throws(() => request({ seed: 2_147_483_648 }), /0 through 2147483647/);
+
+async function checkAssetConfigAndChatTools() {
+  const projectsApi = Object.create(ProjectsApi.prototype);
+  projectsApi._currentNetworkType = 'fast';
+  projectsApi._supportedModels = { data: [] };
+
+  const assetConfig = await projectsApi.getVideoAssetConfig(MODEL_ID);
+  assert.equal(assetConfig.workflowType, 't2v');
+  assert.deepEqual(assetConfig.assets, PIXVERSE_ASSETS);
+
+  let capturedParams;
+  const mockProjects = {
+    async waitForModels() {
+      return [{ id: MODEL_ID, media: 'video', workerCount: 10 }];
+    },
+    async create(params) {
+      capturedParams = params;
+      const project = new EventEmitter();
+      project.id = 'proj-pixverse-test';
+      project.jobs = [];
+      project.finished = false;
+      project.waitForCompletion = async () => ['https://cdn.sogni.ai/pixverse.mp4'];
+      project.cancel = async () => {};
+      return project;
+    }
+  };
+  const chatTools = new ChatToolsApi(mockProjects);
+  const sampleVideoUri = `data:video/mp4;base64,${Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]).toString('base64')}`;
+  const sampleAudioUri = `data:audio/mpeg;base64,${Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]).toString('base64')}`;
+
+  // video_to_video with pixverse-v7 skips animate-move mode and forwards referenceVideo cleanly.
+  capturedParams = undefined;
+  const v2vOk = await chatTools.execute({
+    id: 'call_pv_v2v',
+    type: 'function',
+    function: {
+      name: 'video_to_video',
+      arguments: JSON.stringify({
+        prompt: 'Fuse the camera motion of the reference video into a rainy cyberpunk alley.',
+        videoModel: 'pixverse-v7',
+        reference_video_url: sampleVideoUri,
+        duration: 8
+      })
+    }
+  });
+  assert.equal(v2vOk.success, true, v2vOk.error);
+  assert.equal(capturedParams.modelId, MODEL_ID);
+  assert.equal(capturedParams.duration, 8);
+  assert.equal(capturedParams.fps, 24);
+  assert.equal(capturedParams.width, 1280);
+  assert.equal(capturedParams.height, 720);
+  assert.equal(capturedParams.controlNet, undefined);
+
+  // sound_to_video audio-only Fusion with pixverse-v7 resolves cleanly.
+  capturedParams = undefined;
+  const s2vOk = await chatTools.execute({
+    id: 'call_pv_s2v',
+    type: 'function',
+    function: {
+      name: 'sound_to_video',
+      arguments: JSON.stringify({
+        prompt: 'A jazz quartet performing under warm club lights in sync with the soundtrack.',
+        videoModel: 'pixverse-v7',
+        reference_audio_url: sampleAudioUri,
+        duration: 6
+      })
+    }
+  });
+  assert.equal(s2vOk.success, true, s2vOk.error);
+  assert.equal(capturedParams.modelId, MODEL_ID);
+  assert.equal(capturedParams.duration, 6);
+  assert.equal(capturedParams.fps, 24);
+}
+
+checkAssetConfigAndChatTools()
+  .then(() =>
+    console.log('PixVerse V7 video transport, validation, asset-config, and chat-tool checks passed')
+  )
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
