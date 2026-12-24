@@ -116,7 +116,8 @@ if (generateVideoModel) {
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored'
+      'happywan-prime-uncensored',
+      'pixverse-v7'
     ])
   ];
   // FastH3 Reference gives the FastH3 tier a reference-to-video selector, so the
@@ -153,12 +154,18 @@ if (generateVideoModel) {
     generateVideoModel.description,
     '"happywan-uncensored" (HappyWan Uncensored) and "happywan-prime-uncensored" (HappyWan Prime Uncensored) are the uncensored variants with identical capabilities, modes, resolutions, durations, reference limits, and output options; choose them only when requested and never swap them in for "happywan" or "happywan-prime" otherwise.'
   );
+  generateVideoModel.description = appendDescriptionOnce(
+    generateVideoModel.description,
+    '"pixverse-v7" (PixVerse V7) renders whole-integer durations of 3-60s (default 5s) at fixed 24 fps across 480p/720p/1080p/2K with optional native audio (generateAudio default true). Supports text-to-video, single-image I2V, and Fusion R2V (up to 30 images, 5 videos, and 5 audio clips; 40 total; audio-only Fusion allowed). Does not support MOV output, last-frame export (returnLastFrame), end-frame anchors (referenceImageEnd), or referenceTaskType.'
+  );
   const generateVideoProps = generateVideoTool?.function?.parameters?.properties;
   if (generateVideoProps?.duration && typeof generateVideoProps.duration.maximum === 'number') {
-    generateVideoProps.duration.maximum = Math.max(generateVideoProps.duration.maximum, 45);
+    generateVideoProps.duration.maximum = Math.max(generateVideoProps.duration.maximum, 60);
   }
   if (generateVideoProps?.ratio && Array.isArray(generateVideoProps.ratio.enum)) {
-    generateVideoProps.ratio.enum = [...new Set(['adaptive', '21:9', ...generateVideoProps.ratio.enum])];
+    generateVideoProps.ratio.enum = [
+      ...new Set(['adaptive', '21:9', '3:2', '2:3', ...generateVideoProps.ratio.enum])
+    ];
   }
   if (generateVideoProps && !generateVideoProps.referenceTaskType) {
     generateVideoProps.referenceTaskType = {
@@ -263,14 +270,15 @@ for (const toolName of ['animate_photo', 'sound_to_video']) {
     'happywan',
     'happywan-prime',
     'happywan-uncensored',
-    'happywan-prime-uncensored'
+    'happywan-prime-uncensored',
+    'pixverse-v7'
   ])];
   const props = tool?.function?.parameters?.properties;
   if (props?.ratio && Array.isArray(props.ratio.enum)) {
-    props.ratio.enum = [...new Set(['adaptive', '21:9', ...props.ratio.enum])];
+    props.ratio.enum = [...new Set(['adaptive', '21:9', '3:2', '2:3', ...props.ratio.enum])];
   }
   if (toolName === 'sound_to_video' && props?.duration && typeof props.duration.maximum === 'number') {
-    props.duration.maximum = Math.max(props.duration.maximum, 45);
+    props.duration.maximum = Math.max(props.duration.maximum, 60);
   }
   if (toolName === 'animate_photo' && props) {
     if (!props.outputFormat) {
@@ -299,7 +307,8 @@ if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.
       entry !== 'happywan' &&
       entry !== 'happywan-prime' &&
       entry !== 'happywan-uncensored' &&
-      entry !== 'happywan-prime-uncensored'
+      entry !== 'happywan-prime-uncensored' &&
+      entry !== 'pixverse-v7'
   );
   const h3ControlIndex = existing.indexOf('minimax-h3-control');
   if (h3ControlIndex !== -1) {
@@ -309,7 +318,8 @@ if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored'
+      'happywan-prime-uncensored',
+      'pixverse-v7'
     );
     videoToVideoProps.videoModel.enum = existing;
   } else {
@@ -318,11 +328,12 @@ if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored'
+      'happywan-prime-uncensored',
+      'pixverse-v7'
     ];
   }
   if (videoToVideoProps.duration && typeof videoToVideoProps.duration.maximum === 'number') {
-    videoToVideoProps.duration.maximum = Math.max(videoToVideoProps.duration.maximum, 45);
+    videoToVideoProps.duration.maximum = Math.max(videoToVideoProps.duration.maximum, 60);
   }
   // outputFormat and returnLastFrame keep the protocol's own wording: it names
   // every model that supports MOV and last-frame export, including Seedance 2.6.
@@ -339,7 +350,8 @@ if (replaceSegmentModel) {
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored'
+      'happywan-prime-uncensored',
+      'pixverse-v7'
     ])
   ];
 }
@@ -354,7 +366,8 @@ if (extendVideoModel) {
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored'
+      'happywan-prime-uncensored',
+      'pixverse-v7'
     ])
   ];
   if (extendVideoProps?.duration && typeof extendVideoProps.duration.maximum === 'number') {

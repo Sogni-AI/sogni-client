@@ -49,6 +49,7 @@ import {
   isAudioModel,
   isHappywanModel,
   isHappywanUncensoredModel,
+  isPixverseModel,
   isModelArtifactModel,
   isPixal3dModel,
   isPixal3dMultiViewModel,
@@ -111,6 +112,7 @@ import {
   VideoWorkflowType,
   HappywanRatio,
   HappywanTaskType,
+  PixverseRatio,
   ReferenceTaskType,
   SizePreset,
   EstimateRequest,
@@ -506,6 +508,7 @@ export type {
   VideoWorkflowType,
   HappywanRatio,
   HappywanTaskType,
+  PixverseRatio,
   ReferenceTaskType,
   // Primitives promoted from deep paths so consumers can import from the
   // package root rather than reaching into `./dist/*`.
@@ -625,6 +628,7 @@ export {
   isAudioModel,
   isHappywanModel,
   isHappywanUncensoredModel,
+  isPixverseModel,
   isModelArtifactModel,
   isPixal3dModel,
   isPixal3dMultiViewModel,

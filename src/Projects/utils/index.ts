@@ -119,6 +119,7 @@ export function isVideoModel(modelId: string): boolean {
     isHappyhorseModel(modelId) ||
     isWan3Model(modelId) ||
     isHappywanModel(modelId) ||
+    isPixverseModel(modelId) ||
     isMinimaxH3Model(modelId) ||
     isVideoUpscaleModel(modelId) ||
     isVideoSegmentationModel(modelId)
@@ -483,6 +484,19 @@ export function isHappywanUncensoredModel(modelId: string): boolean {
 }
 
 /**
+ * Check if a model ID is a PixVerse video model (e.g., `pixverse-v7`).
+ *
+ * `pixverse-v7` is a unified external API video model supporting text-to-video,
+ * single-image image-to-video, and Fusion reference-to-video (up to 30 images,
+ * 5 videos, and 5 audio clips; 40 total; audio-only Fusion allowed). Output
+ * renders at fixed 24fps for whole-integer durations of 3–60 seconds across
+ * 480p, 720p, 1080p, and 2K resolutions with optional native audio.
+ */
+export function isPixverseModel(modelId: string): boolean {
+  return modelId === 'pixverse-v7' || modelId.startsWith('pixverse-');
+}
+
+/**
  * Check if a model ID is a MiniMax H3 video model.
  *
  * Two separate checkpoints and dedicated distilled paths ship under this prefix:
@@ -715,7 +729,8 @@ export function isExternalApiVideoModel(modelId: string): boolean {
     isSeedanceModel(modelId) ||
     isHappyhorseModel(modelId) ||
     isWan3Model(modelId) ||
-    isHappywanModel(modelId)
+    isHappywanModel(modelId) ||
+    isPixverseModel(modelId)
   );
 }
 
@@ -882,16 +897,27 @@ export function getVideoWorkflowType(modelId: string): VideoWorkflowType {
   const isHappyhorse = isHappyhorseModel(modelId);
   const isWan3 = isWan3Model(modelId);
   const isHappywan = isHappywanModel(modelId);
+  const isPixverse = isPixverseModel(modelId);
   const isMinimaxH3 = isMinimaxH3Model(modelId);
 
-  if (!isWan && !isLtx2 && !isSeedance && !isHappyhorse && !isWan3 && !isHappywan && !isMinimaxH3) {
+  if (
+    !isWan &&
+    !isLtx2 &&
+    !isSeedance &&
+    !isHappyhorse &&
+    !isWan3 &&
+    !isHappywan &&
+    !isPixverse &&
+    !isMinimaxH3
+  ) {
     return null;
   }
 
-  // Wan 3 and HappyWan are unified endpoints whose concrete workflow is selected
-  // from their inputs. Return the text-to-video baseline so callers recognize them
-  // as valid video models; input-specific validation is handled separately.
-  if (isWan3 || isHappywan) return 't2v';
+  // Wan 3, HappyWan, and PixVerse are unified endpoints whose concrete workflow
+  // is selected from their inputs. Return the text-to-video baseline so callers
+  // recognize them as valid video models; input-specific validation is handled
+  // separately.
+  if (isWan3 || isHappywan || isPixverse) return 't2v';
 
   // HappyHorse encodes the workflow directly in the model id using hyphenated
   // suffixes: happyhorse-1.1-t2v, happyhorse-1.1-i2v, happyhorse-1.1-r2v.
@@ -1179,6 +1205,23 @@ export const HAPPYWAN_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
 };
 
 /**
+ * PixVerse V7 unified asset capabilities.
+ *
+ * Supports text-to-video (no references), single-image I2V (`referenceImage`),
+ * and Fusion R2V (up to 30 images, 5 videos, and 5 audio clips; 40 total;
+ * audio-only Fusion allowed). End-frame / FLF (`referenceImageEnd`), LTX
+ * speaker audio-identity, and inpaint masks are unsupported.
+ */
+export const PIXVERSE_ASSETS: Record<VideoAssetKey, AssetRequirement> = {
+  referenceImage: 'optional',
+  referenceImageEnd: 'forbidden',
+  referenceAudio: 'optional',
+  referenceAudioIdentity: 'forbidden',
+  referenceVideo: 'optional',
+  referenceMask: 'forbidden'
+};
+
+/**
  * One reference image, resolved to the upload slot that carries it.
  */
 export interface VideoContextImageSlot {
@@ -1317,6 +1360,9 @@ export function getVideoAssetRequirements(
   if (!workflowType) return null;
   if (isHappywanModel(modelId)) {
     return HAPPYWAN_ASSETS;
+  }
+  if (isPixverseModel(modelId)) {
+    return PIXVERSE_ASSETS;
   }
   // MiniMax H3 Control: a prepared controlVideo can stand in for the source, and
   // the server refuses a voice reference.

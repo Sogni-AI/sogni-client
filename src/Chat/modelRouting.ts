@@ -5,6 +5,7 @@ import {
   isHappyhorseModel,
   isHappywanModel,
   isHappywanUncensoredModel,
+  isPixverseModel,
   isExternalApiVideoModel,
   isLtx2Model,
   isMinimaxH3Model,
@@ -32,6 +33,7 @@ export {
   isHappyhorseModel,
   isHappywanModel,
   isHappywanUncensoredModel,
+  isPixverseModel,
   isExternalApiVideoModel,
   isMinimaxH3Model,
   isWan3Model
@@ -209,6 +211,7 @@ export const PREFERRED_MODEL_IDS = {
     // Never route them to 'happywan' or 'happywan-prime'.
     happywanUncensored: 'happywan-uncensored',
     happywanPrimeUncensored: 'happywan-prime-uncensored',
+    pixverseV7: 'pixverse-v7',
     minimaxH3T2v: 'minimax-h3-fl2va-fp8_t2v',
     minimaxH3I2v: 'minimax-h3-fl2va-fp8_i2v',
     minimaxH3Flf2v: 'minimax-h3-fl2va-fp8_flf2v',
@@ -486,7 +489,12 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-fast-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored
+  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
+  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
 };
 
 const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -551,7 +559,12 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-fast-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored
+  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
+  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
 };
 
 const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -589,7 +602,12 @@ const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-fast-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored
+  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
+  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
 };
 
 const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -643,7 +661,12 @@ const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-fast-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored
+  'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
+  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
 };
 
 export function clampVariationCount(value: unknown, fallback = 1): number {
@@ -854,10 +877,16 @@ const SEEDANCE_CANONICAL_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'ia2v', 'v2
 const SEEDANCE_2_5_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'ia2v', 'v2v'];
 const WAN3_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v'];
 const HAPPYWAN_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'flf2v', 'r2v', 'a2v', 'ia2v', 'v2v'];
+// PixVerse V7 supports T2V, single-image I2V, and Fusion R2V (images/videos/audio,
+// including audio-only), with no end-frame / FLF mode.
+const PIXVERSE_WORKFLOWS: VideoWorkflow[] = ['t2v', 'i2v', 'r2v', 'a2v', 'ia2v', 'v2v'];
 
 function getCompatibleVideoWorkflows(modelId: string): VideoWorkflow[] {
   if (isHappywanModel(modelId)) {
     return HAPPYWAN_WORKFLOWS;
+  }
+  if (isPixverseModel(modelId)) {
+    return PIXVERSE_WORKFLOWS;
   }
   if (isWan3Model(modelId)) {
     return WAN3_WORKFLOWS;
@@ -900,6 +929,10 @@ export function getVideoDefaults(modelId: string): { width: number; height: numb
 
   if (isHappywanModel(modelId)) {
     return { width: 1920, height: 1080, fps: 24 };
+  }
+
+  if (isPixverseModel(modelId)) {
+    return { width: 1280, height: 720, fps: 24 };
   }
 
   if (isWan3Model(modelId)) {

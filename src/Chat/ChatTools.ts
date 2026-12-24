@@ -14,7 +14,8 @@ import {
 import {
   getMinimaxH3FramesForAudioDuration,
   isHappywanModel,
-  isMinimaxH3AudioGuideModel
+  isMinimaxH3AudioGuideModel,
+  isPixverseModel
 } from '../Projects/utils/index.js';
 import { mediaInputToInlineDataUri, parseInlineMediaDataUri } from '../lib/mediaValidation.js';
 import type { MediaType } from '../lib/mediaValidation.js';
@@ -1084,9 +1085,12 @@ class ChatToolsApi {
 
     const requestedModel = resolveHostedToolModelSelector('video_to_video', args);
     const isHappywanRequested = requestedModel ? isHappywanModel(requestedModel) : false;
+    const isPixverseRequested = requestedModel ? isPixverseModel(requestedModel) : false;
     const controlMode = normalizeVideoControlMode(args.control_mode);
     const isAnimateMode =
-      !isHappywanRequested && (controlMode === 'animate-move' || controlMode === 'animate-replace');
+      !isHappywanRequested &&
+      !isPixverseRequested &&
+      (controlMode === 'animate-move' || controlMode === 'animate-replace');
     const isSeedanceMode = controlMode === 'seedance-v2v';
     const workflows: VideoWorkflow[] = isAnimateMode ? [controlMode] : ['v2v'];
     const preferredModelIds = isAnimateMode

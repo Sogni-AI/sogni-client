@@ -87,6 +87,7 @@
     "test:model-consent-error": "npm run build && node scripts/check-model-consent-error.cjs",
     "test:wan3-video": "npm run build && node scripts/check-wan3-video.cjs",
     "test:happywan-video": "npm run build && node scripts/check-happywan-video.cjs",
+    "test:pixverse-video": "npm run build && node scripts/check-pixverse-video.cjs",
     "test:sam3-image-segment": "npm run build && node scripts/check-sam3-image-segment.cjs",
     "test:sam3-video-segment": "npm run build && node scripts/check-sam3-video-segment.cjs",
     "test:enhancement": "npm run build && node scripts/check-enhancement.cjs",
