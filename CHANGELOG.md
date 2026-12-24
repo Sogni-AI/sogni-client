@@ -1,3 +1,10 @@
+# [5.113.0](https://github.com/Sogni-AI/sogni-client/compare/v5.112.1...v5.113.0) (2026-12-24)
+
+
+### Features
+
+* **video:** add PixVerse V7 (pixverse-v7) model support ([1371022](https://github.com/Sogni-AI/sogni-client/commit/13710229a777ec13ce3cdc261817cb9d2d006be2))
+
 ## [5.112.1](https://github.com/Sogni-AI/sogni-client/compare/v5.112.0...v5.112.1) (2026-12-23)
 
 
