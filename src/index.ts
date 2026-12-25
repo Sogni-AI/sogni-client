@@ -45,6 +45,7 @@ import {
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
+  isMinimaxH3ForecastCacheModel,
   isMinimaxH3KeyframeModel,
   isAudioModel,
   isHappywanModel,
@@ -114,6 +115,7 @@ import {
   HappywanTaskType,
   PixverseRatio,
   ReferenceTaskType,
+  ForecastCacheMode,
   SizePreset,
   EstimateRequest,
   CostEstimation,
@@ -510,6 +512,7 @@ export type {
   HappywanTaskType,
   PixverseRatio,
   ReferenceTaskType,
+  ForecastCacheMode,
   // Primitives promoted from deep paths so consumers can import from the
   // package root rather than reaching into `./dist/*`.
   AuthMethod,
@@ -624,6 +627,7 @@ export {
   getMinimaxH3FramesForAudioDuration,
   getPixal3dOrbitViewSlots,
   isMinimaxH3AudioGuideModel,
+  isMinimaxH3ForecastCacheModel,
   isMinimaxH3KeyframeModel,
   isAudioModel,
   isHappywanModel,

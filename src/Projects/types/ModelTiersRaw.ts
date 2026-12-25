@@ -1,4 +1,16 @@
-import type { MingLayerOptions } from './index.js';
+import type { ForecastCacheMode, MingLayerOptions } from './index.js';
+
+export interface ForecastCachePresetInfo {
+  costMultiplier: number;
+  reuseThreshold?: number | null;
+  speedBoost?: string | null;
+}
+
+export interface ForecastCacheTierOptions {
+  allowed: ForecastCacheMode[];
+  default: ForecastCacheMode;
+  presets: Record<ForecastCacheMode, ForecastCachePresetInfo>;
+}
 
 export type ModelTiersRaw = Record<string, ModelTier>;
 
@@ -82,6 +94,7 @@ export interface VideoTier {
   maxPixels?: number;
   shift?: NumericDefaults;
   steps?: NumericDefaults;
+  forecastCache?: ForecastCacheTierOptions;
   type: 'video';
   videoStart?: DurationDefaults;
   width: NumericDefaults;

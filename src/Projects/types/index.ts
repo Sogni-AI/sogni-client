@@ -563,6 +563,8 @@ export type HappywanTaskType = 'reference' | 'edit' | 'extend';
 /** Alias for HappyWan / HappyWan Prime loose-reference task type. */
 export type ReferenceTaskType = HappywanTaskType;
 
+export type ForecastCacheMode = 'off' | 'light' | 'heavy';
+
 /** Aspect ratios accepted by the unified Wan 3 provider endpoints. */
 export type Wan3Ratio = 'adaptive' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
 
@@ -919,6 +921,17 @@ export interface VideoProjectParams extends BaseProjectParams {
    * `referenceVideo` as the first numbered R2V reference video.
    */
   extendOutput?: 'extended' | 'continuation';
+  /**
+   * Optional ForecastCache step-caching preset for MiniMax H3 Standard (20-step,
+   * including `_2stage`) and MiniMax H3 Control (40-step) models.
+   *
+   * - Omitted or `'off'`: full denoising steps at 1.00x price (default for backward compatibility).
+   * - `'light'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
+   * - `'heavy'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
+   *
+   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
+   */
+  forecastCache?: ForecastCacheMode;
   /**
    * Reference audio for ID-LoRA speaker identity transfer (LTX-2.3 only).
    * Provide a ~5 second audio clip of the target speaker's voice.
@@ -1927,6 +1940,17 @@ export interface VideoEstimateRequest {
    * video extension (`hasVideoInput=1`) instead of an R2V reference video.
    */
   extendOutput?: 'extended' | 'continuation';
+  /**
+   * Optional ForecastCache step-caching preset for MiniMax H3 Standard (20-step,
+   * including `_2stage`) and MiniMax H3 Control (40-step) models.
+   *
+   * - Omitted or `'off'`: full denoising steps at 1.00x price (default for backward compatibility).
+   * - `'light'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
+   * - `'heavy'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
+   *
+   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
+   */
+  forecastCache?: ForecastCacheMode;
   /**
    * Optional estimate-only signal: non-empty list implies Seedance video-input pricing.
    */

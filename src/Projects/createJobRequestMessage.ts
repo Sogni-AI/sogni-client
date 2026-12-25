@@ -45,7 +45,8 @@ import {
   validateVideoDuration,
   validateSampler,
   validateScheduler,
-  validateVae
+  validateVae,
+  validateForecastCache
 } from '../lib/validation.js';
 import {
   getVideoWorkflowType,
@@ -2595,6 +2596,12 @@ function applyVideoParams(
   if (params.extendOutput !== undefined) {
     validateMinimaxH3ExtendOutput(params);
     keyFrame.extendOutput = params.extendOutput;
+  }
+  if (params.forecastCache !== undefined) {
+    const validatedForecastCache = validateForecastCache(params.forecastCache, params.modelId);
+    if (validatedForecastCache !== undefined) {
+      keyFrame.forecastCache = validatedForecastCache;
+    }
   }
   if (params.referenceFileUrl !== undefined) {
     keyFrame.referenceFileURL = params.referenceFileUrl;
