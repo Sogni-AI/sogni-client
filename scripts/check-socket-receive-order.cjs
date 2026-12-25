@@ -115,6 +115,49 @@ async function main() {
       assert.deepEqual(delivered, ['token', 'error']);
     }
 
+    // A server that answers and then closes: the answer arrives before the close does.
+    {
+      const { socket } = harness();
+      socket.auth.isAuthenticated = true;
+      const source = { readyState: 3 };
+      socket.socket = source;
+      const seen = [];
+      socket.on('jobError', (data) => seen.push(`refused ${data.error}`));
+      socket.on('disconnected', ({ code }) => seen.push(`closed ${code}`));
+      const refusal = enqueue(socket, 'jobError', { jobID: 'CHECK', error: '4052' });
+      socket.handleClose({ target: source, code: 4052, reason: '', wasClean: true });
+      await tick();
+      assert.deepEqual(seen, [], 'the close waits for the frame received before it');
+      refusal.release();
+      await tick();
+      assert.deepEqual(seen, ['refused 4052', 'closed 4052']);
+      assert.equal(socket.socket, null);
+
+      // Without a frame under way a close is handled at once, as before.
+      const quiet = harness().socket;
+      quiet.auth.isAuthenticated = true;
+      const silent = quiet.socket;
+      let closed = false;
+      quiet.on('disconnected', () => (closed = true));
+      quiet.handleClose({ target: silent, code: 1006, reason: '', wasClean: false });
+      assert.equal(closed, true);
+
+      // A connection replaced meanwhile must not be torn down by the old one's close.
+      const replaced = harness().socket;
+      replaced.auth.isAuthenticated = true;
+      const old = replaced.socket;
+      const late = enqueue(replaced, 'jobError', { jobID: 'CHECK', error: '4052' });
+      const stale = [];
+      replaced.on('jobError', () => stale.push('frame'));
+      replaced.on('disconnected', () => stale.push('closed'));
+      replaced.handleClose({ target: old, code: 1006, reason: '', wasClean: false });
+      const next = (replaced.socket = { readyState: 1 });
+      late.release();
+      await tick();
+      assert.deepEqual(stale, []);
+      assert.equal(replaced.socket, next);
+    }
+
     // Broken decoding or JSON parsing cannot stall subsequent frames.
     for (const failure of ['read', 'json']) {
       const { socket, errors } = harness();

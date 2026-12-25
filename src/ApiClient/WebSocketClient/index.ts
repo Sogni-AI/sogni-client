@@ -414,6 +414,16 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     socket.onerror = null;
     socket.onmessage = null;
     socket.onopen = null;
+    // A refusal is often the last frame before the server closes, and in a
+    // browser it is still being decoded when the close arrives. Finishing the
+    // close first dropped it, and the project was reported lost instead.
+    const received = this.messageQueues.get(socket);
+    if (received && socket === this.socket) void received.then(() => this.finishClose(e));
+    else this.finishClose(e);
+  }
+
+  private finishClose(e: CloseEvent) {
+    const socket = e.target;
     if (socket === this.socket || !this.socket) {
       this._logger.info('WebSocket disconnected, cleanup', { code: e.code, wasClean: e.wasClean });
       if (socket === this.socket) {
