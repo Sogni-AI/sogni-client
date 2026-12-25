@@ -7,6 +7,7 @@ const client = Object.create(WebSocketClient.prototype);
 client._logger = logger;
 client.emit = () => {};
 client.stopPing = () => {};
+client.messageQueues = new WeakMap();
 client._auth = { isAuthenticated: false };
 const socket = { _req: { _header: 'api-key: test-credential-never-log' } };
 client.socket = socket;
