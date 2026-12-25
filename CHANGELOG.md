@@ -1,3 +1,10 @@
+## [5.113.1](https://github.com/Sogni-AI/sogni-client/compare/v5.113.0...v5.113.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **socket:** deliver the frames received before a close ([#61](https://github.com/Sogni-AI/sogni-client/issues/61)) ([68d3ed9](https://github.com/Sogni-AI/sogni-client/commit/68d3ed9b6eab0772373d15c69f92f97846dd1369))
+
 # [5.113.0](https://github.com/Sogni-AI/sogni-client/compare/v5.112.1...v5.113.0) (2026-12-24)
 
 
