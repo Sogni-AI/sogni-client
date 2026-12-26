@@ -195,8 +195,8 @@ async function main() {
     default: 'off',
     presets: {
       off: { costMultiplier: 1 },
-      light: { costMultiplier: 0.85, reuseThreshold: 0.12, speedBoost: '~15-25% faster' },
-      heavy: { costMultiplier: 0.75, reuseThreshold: 0.2, speedBoost: '~30-45% faster' }
+      light: { costMultiplier: 0.88, reuseThreshold: 0.12, speedBoost: '~10-15% faster' },
+      heavy: { costMultiplier: 0.75, reuseThreshold: 0.2, speedBoost: '~20-35% faster' }
     }
   };
   const mapped = mapVideoTier({
