@@ -1,3 +1,10 @@
+# [5.114.0](https://github.com/Sogni-AI/sogni-client/compare/v5.113.1...v5.114.0) (2026-12-28)
+
+
+### Features
+
+* **projects:** add similarityBoost and sessionId to Seed TTS speechOptions ([5efb1d0](https://github.com/Sogni-AI/sogni-client/commit/5efb1d0d25c97b04216270ef8582753634cea349))
+
 ## [5.113.1](https://github.com/Sogni-AI/sogni-client/compare/v5.113.0...v5.113.1) (2026-12-25)
 
 
