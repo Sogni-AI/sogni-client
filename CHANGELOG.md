@@ -1,3 +1,10 @@
+# [5.115.0](https://github.com/Sogni-AI/sogni-client/compare/v5.114.0...v5.115.0) (2026-12-28)
+
+
+### Features
+
+* **projects:** support loraCount and surcharge metadata on estimates ([b54c08a](https://github.com/Sogni-AI/sogni-client/commit/b54c08a8eaab6ba537cca9f3274ce2c2d1e6ad93))
+
 # [5.114.0](https://github.com/Sogni-AI/sogni-client/compare/v5.113.1...v5.114.0) (2026-12-28)
 
 
