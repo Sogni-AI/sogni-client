@@ -37,7 +37,14 @@ async function checkLibrary() {
     ['post','/v1/seed-speech/dictionary',{tone:['omg/oh my god'],revision:1}], ['get','/v1/seed-speech/dictionary'],
     ['delete','/v1/seed-speech/voices/voice']
   ]);
-  const speechOptions = { privateVoiceId: 'voice', activateVoice: true, dictionaryRevision: 2, streamPlayback: true };
+  const speechOptions = {
+    privateVoiceId: 'voice',
+    activateVoice: true,
+    similarityBoost: true,
+    sessionId: 'chapter-1-session',
+    dictionaryRevision: 2,
+    streamPlayback: true
+  };
   assert.deepEqual(serialize('private', { ...params, speaker: undefined, speechOptions }, options).keyFrames[0].speechOptions, speechOptions);
 }
 async function checkReopenedTake() {

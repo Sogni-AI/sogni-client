@@ -1608,6 +1608,10 @@ export interface AudioProjectParams extends BaseProjectParams {
   speechOptions?: {
     privateVoiceId?: string;
     activateVoice?: boolean;
+    /** Cloned voices only: increase speaker similarity to the enrolled recording. */
+    similarityBoost?: boolean;
+    /** Link sequential Seed TTS 3.0 requests in one conversation/chapter for prosody continuity. */
+    sessionId?: string;
     dictionaryRevision?: number;
     streamPlayback?: boolean;
     inputFormat?: 'text' | 'ssml';
