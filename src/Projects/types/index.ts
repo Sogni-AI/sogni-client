@@ -976,6 +976,12 @@ export interface VideoProjectParams extends BaseProjectParams {
    */
   referenceVideoDurations?: number[];
   /**
+   * Preserve the start time of each paired MiniMax H3 r2v reference soundtrack
+   * during encoding (requires an uploaded numbered r2v reference video; not
+   * supported on Singularity V3 video extension).
+   */
+  alignReferenceVideoAudio?: boolean;
+  /**
    * Legacy MiniMax H3 reference-video preference, retained for compatibility.
    * @deprecated Current services select compression automatically. Leave unset for new requests.
    */

@@ -256,6 +256,26 @@ for (const modelId of PRISM_EXTEND_IDS) {
         modelId,
         referenceVideo: mp4,
         extendOutput: 'extended',
+        alignReferenceVideoAudio: true
+      }),
+    /alignReferenceVideoAudio requires an uploaded MiniMax H3 r2v reference video/
+  );
+  assert.equal(
+    keyFrame({
+      modelId,
+      referenceVideo: mp4,
+      extendOutput: 'extended',
+      alignReferenceVideoAudio: false,
+      disableNSFWFilter: true
+    }).alignReferenceVideoAudio,
+    undefined
+  );
+  assert.throws(
+    () =>
+      keyFrame({
+        modelId,
+        referenceVideo: mp4,
+        extendOutput: 'extended',
         keyframes: [{ image: png, frameIndex: 72 }]
       }),
     /MiniMax H3 Singularity V3 video extension does not support keyframes/
