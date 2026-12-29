@@ -751,12 +751,12 @@ export function validateVae(value: string | undefined, options: ModelOptions) {
   );
 }
 
-export const FORECAST_CACHE_MODES: readonly ForecastCacheMode[] = ['off', 'light', 'heavy'];
+export const FORECAST_CACHE_MODES: readonly ForecastCacheMode[] = ['off', 'conservative', 'standard'];
 
 /**
- * Validate optional MiniMax H3 ForecastCache preset (`'off' | 'light' | 'heavy'`).
+ * Validate optional MiniMax H3 ForecastCache preset (`'off' | 'conservative' | 'standard'`).
  * Omitted stays `undefined` so existing callers remain byte-for-byte compatible.
- * `'off'` is accepted on every model; `'light'` and `'heavy'` require a supported
+ * `'off'` is accepted on every model; `'conservative'` and `'standard'` require a supported
  * MiniMax H3 Standard (20-step) or ControlNet (40-step) model.
  */
 export function validateForecastCache(
@@ -768,7 +768,7 @@ export function validateForecastCache(
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message: "forecastCache must be 'off', 'light', or 'heavy'"
+      message: "forecastCache must be 'off', 'conservative', or 'standard'"
     });
   }
   const mode = value as ForecastCacheMode;

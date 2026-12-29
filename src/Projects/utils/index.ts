@@ -705,7 +705,7 @@ const MINIMAX_H3_FORECAST_CACHE_MODEL_IDS = new Set([
 ]);
 
 /**
- * True iff `modelId` supports opt-in ForecastCache presets (`'light'` / `'heavy'`).
+ * True iff `modelId` supports opt-in ForecastCache presets (`'conservative'` / `'standard'`).
  * Covers MiniMax H3 Standard (20-step, including `_2stage`) and ControlNet (40-step).
  */
 export function isMinimaxH3ForecastCacheModel(modelId: string): boolean {

@@ -563,7 +563,7 @@ export type HappywanTaskType = 'reference' | 'edit' | 'extend';
 /** Alias for HappyWan / HappyWan Prime loose-reference task type. */
 export type ReferenceTaskType = HappywanTaskType;
 
-export type ForecastCacheMode = 'off' | 'light' | 'heavy';
+export type ForecastCacheMode = 'off' | 'conservative' | 'standard';
 
 /** Aspect ratios accepted by the unified Wan 3 provider endpoints. */
 export type Wan3Ratio = 'adaptive' | '16:9' | '4:3' | '1:1' | '3:4' | '9:16';
@@ -926,8 +926,8 @@ export interface VideoProjectParams extends BaseProjectParams {
    * including `_2stage`) and MiniMax H3 Control (40-step) models.
    *
    * - Omitted or `'off'`: full denoising steps at 1.00x price (default for backward compatibility).
-   * - `'light'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
-   * - `'heavy'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
+   * - `'conservative'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
+   * - `'standard'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
    *
    * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
    */
@@ -1945,8 +1945,8 @@ export interface VideoEstimateRequest {
    * including `_2stage`) and MiniMax H3 Control (40-step) models.
    *
    * - Omitted or `'off'`: full denoising steps at 1.00x price (default for backward compatibility).
-   * - `'light'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
-   * - `'heavy'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
+   * - `'conservative'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
+   * - `'standard'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
    *
    * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
    */

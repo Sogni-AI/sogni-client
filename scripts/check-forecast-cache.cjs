@@ -106,19 +106,19 @@ async function main() {
     'omitted forecastCache must not be written onto keyFrame'
   );
 
-  const lightMsg = createJobRequestMessage(
+  const conservativeMsg = createJobRequestMessage(
     'proj-2',
-    { ...baseVideoParams, forecastCache: 'light' },
+    { ...baseVideoParams, forecastCache: 'conservative' },
     makeModelOptions(20)
   );
-  assert.equal(lightMsg.keyFrames[0].forecastCache, 'light');
+  assert.equal(conservativeMsg.keyFrames[0].forecastCache, 'conservative');
 
-  const heavyMsg = createJobRequestMessage(
+  const standardMsg = createJobRequestMessage(
     'proj-3',
-    { ...baseVideoParams, forecastCache: 'heavy' },
+    { ...baseVideoParams, forecastCache: 'standard' },
     makeModelOptions(20)
   );
-  assert.equal(heavyMsg.keyFrames[0].forecastCache, 'heavy');
+  assert.equal(standardMsg.keyFrames[0].forecastCache, 'standard');
 
   const offUnsupportedMsg = createJobRequestMessage(
     'proj-4',
@@ -131,7 +131,7 @@ async function main() {
     () =>
       createJobRequestMessage(
         'proj-5',
-        { ...baseVideoParams, modelId: 'minimax-h3-fl2va-fp8_t2v_balanced', steps: 8, forecastCache: 'light' },
+        { ...baseVideoParams, modelId: 'minimax-h3-fl2va-fp8_t2v_balanced', steps: 8, forecastCache: 'conservative' },
         makeModelOptions(8)
       ),
     /only supported on MiniMax H3 Standard/
@@ -143,7 +143,7 @@ async function main() {
         { ...baseVideoParams, forecastCache: 'medium' },
         makeModelOptions(20)
       ),
-    /forecastCache must be 'off', 'light', or 'heavy'/
+    /forecastCache must be 'off', 'conservative', or 'standard'/
   );
 
   // 3. estimateVideoCost query param forwarding & validation
@@ -166,10 +166,10 @@ async function main() {
     'omitted forecastCache must not appear in estimate query'
   );
 
-  await projects.estimateVideoCost({ ...baseEstimate, forecastCache: 'light' });
+  await projects.estimateVideoCost({ ...baseEstimate, forecastCache: 'conservative' });
   assert.equal(
     new URL(`https://socket.test${client.socket.paths.at(-1)}`).searchParams.get('forecastCache'),
-    'light'
+    'conservative'
   );
 
   await projects.estimateVideoCost({ ...baseEstimate, forecastCache: 'off' });
@@ -184,19 +184,19 @@ async function main() {
         ...baseEstimate,
         model: 'minimax-h3-fl2va-fp8_t2v_turbo',
         steps: 4,
-        forecastCache: 'heavy'
+        forecastCache: 'standard'
       }),
     /only supported on MiniMax H3 Standard/
   );
 
   // 4. mapVideoTier forwards optional forecastCache metadata
   const forecastCacheMeta = {
-    allowed: ['off', 'light', 'heavy'],
+    allowed: ['off', 'conservative', 'standard'],
     default: 'off',
     presets: {
       off: { costMultiplier: 1 },
-      light: { costMultiplier: 0.88, reuseThreshold: 0.12, speedBoost: '~10-15% faster' },
-      heavy: { costMultiplier: 0.75, reuseThreshold: 0.2, speedBoost: '~20-35% faster' }
+      conservative: { costMultiplier: 0.88, reuseThreshold: 0.12, speedBoost: '~10-15% faster' },
+      standard: { costMultiplier: 0.75, reuseThreshold: 0.2, speedBoost: '~20-35% faster' }
     }
   };
   const mapped = mapVideoTier({
