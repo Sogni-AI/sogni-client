@@ -1,3 +1,10 @@
+# [5.116.0](https://github.com/Sogni-AI/sogni-client/compare/v5.115.0...v5.116.0) (2026-12-29)
+
+
+### Features
+
+* **video:** expose alignReferenceVideoAudio and fix H3 reuse validation ([03aa813](https://github.com/Sogni-AI/sogni-client/commit/03aa8138b12c69b88566d47157aa3d714b0b0c09))
+
 # [5.115.0](https://github.com/Sogni-AI/sogni-client/compare/v5.114.0...v5.115.0) (2026-12-28)
 
 

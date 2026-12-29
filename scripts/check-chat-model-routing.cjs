@@ -1344,6 +1344,45 @@ assert.equal(minimaxH3R2vUploaded.keyFrames[0].hasReferenceAudio1, true);
 assert.equal(minimaxH3R2vUploaded.keyFrames[0].hasReferenceAudio2, true);
 assert.equal(minimaxH3R2vUploaded.keyFrames[0].hasReferenceAudio, undefined);
 
+for (const value of [true, false, undefined]) {
+  const request = createJobRequestMessage(
+    'aligned-r2v',
+    {
+      ...minimaxH3R2vParams,
+      referenceVideo: true,
+      alignReferenceVideoAudio: value
+    },
+    minimaxH3Options
+  );
+  assert.equal(request.keyFrames[0].alignReferenceVideoAudio, value || undefined);
+}
+assert.throws(
+  () =>
+    createJobRequestMessage(
+      'non-boolean-aligned-video',
+      {
+        ...minimaxH3R2vParams,
+        referenceVideo: true,
+        alignReferenceVideoAudio: 'yes'
+      },
+      minimaxH3Options
+    ),
+  /alignReferenceVideoAudio must be a boolean/
+);
+assert.throws(
+  () =>
+    createJobRequestMessage(
+      'missing-aligned-video',
+      {
+        ...minimaxH3R2vParams,
+        referenceImage: true,
+        alignReferenceVideoAudio: true
+      },
+      minimaxH3Options
+    ),
+  /alignReferenceVideoAudio requires an uploaded MiniMax H3 r2v reference video/
+);
+
 // Eight images plus three uploaded slots of each media kind is 8+3+3,
 // under every per-kind ceiling but over the 12-file total.
 assert.throws(

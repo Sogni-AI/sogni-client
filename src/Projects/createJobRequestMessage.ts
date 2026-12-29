@@ -736,6 +736,28 @@ function validateVideoReferenceArrays(params: VideoProjectParams): void {
       });
     }
   }
+  if (
+    params.alignReferenceVideoAudio !== undefined &&
+    typeof params.alignReferenceVideoAudio !== 'boolean'
+  ) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'alignReferenceVideoAudio must be a boolean.'
+    });
+  }
+  if (
+    params.alignReferenceVideoAudio &&
+    (!isMinimaxH3ReferenceModel(params.modelId) ||
+      isMinimaxH3PrismExtendRequest(params) ||
+      !getMinimaxH3ReferenceVideoSlots(params).length)
+  ) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: 'alignReferenceVideoAudio requires an uploaded MiniMax H3 r2v reference video.'
+    });
+  }
   if (params.referenceVideoDurations !== undefined && !isMinimaxH3ReferenceModel(params.modelId)) {
     throw new ApiError(400, {
       status: 'error',
@@ -2566,6 +2588,9 @@ function applyVideoParams(
     keyFrame.referenceAudioURLs = referenceAudioUrls;
   }
   if (isMinimaxH3ReferenceModel(params.modelId) && !isPrismExtend) {
+    if (params.alignReferenceVideoAudio === true) {
+      keyFrame.alignReferenceVideoAudio = true;
+    }
     for (const { slot } of getMinimaxH3ReferenceVideoSlots(params)) {
       keyFrame[`hasReferenceVideo${slot}`] = true;
       const durationSeconds = params.referenceVideoDurations?.[slot - 1];

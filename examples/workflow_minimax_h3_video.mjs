@@ -371,9 +371,16 @@ function r2vPromptForReferences(references = {}) {
         ? 'reference generation + audio reference'
         : 'reference generation'
     : 'reference generation';
-  const musicDirection = hasSourceAudio && sourceAudioPolicy === 'reuse'
-    ? `Directly reuse ${sourceAudioLabels} as the complete target soundtrack, unchanged and in its original timing. Generate no replacement music.`
+  const isReuseAudio = hasSourceAudio && sourceAudioPolicy === 'reuse';
+  const musicDirection = isReuseAudio
+    ? `Directly reuse ${sourceAudioLabels} as the complete target soundtrack, unchanged and in its original timing.`
     : 'Sparse upright-bass notes at a slow tempo enter after 00:06.000 and remain low beneath the final shot.';
+  const shot2Performance = isReuseAudio
+    ? 'She listens attentively with her lips closed as the platter spins, steadies the sleeve against the counter, and gives a restrained smile while the background shelves remain coherent.'
+    : `She listens to the first soft crackle, looks toward a customer beyond the camera, and says in a close measured voice, <d>[English] This pressing has been waiting here since Tuesday.</d>${voiceDirection} She closes her lips after the line, steadies the sleeve against the counter, and gives a restrained smile while the background shelves remain coherent.`;
+  const soundscapeDirection = isReuseAudio
+    ? `Preserve the diegetic sound and ambient acoustics carried in ${sourceAudioLabels} in their original timing.`
+    : 'Low record-store room tone continues beneath steady rain against the front window. Paper sleeves rustle, vinyl touches the platter, the tonearm mechanism clicks, faint surface noise emerges from the speakers, and shoes move softly across the wooden floor.';
 
   return `subject_definitions:
 ${subjectDefinitions.join('\n')}
@@ -387,11 +394,11 @@ ${retention.join('\n')}
 detailed_description:
 The target video uses a live-action cinematic style with warm practical lighting, natural skin texture, controlled 35mm film grain, and crisp fine detail across album sleeves, wood grain, glass reflections, and the turntable.
 [Shot 1] A medium-wide shot establishes the narrow independent record store during a rainstorm. Wooden bins packed with individually visible record sleeves run toward the front window, warm pendant lamps reflect in the wet glass, and a turntable sits on the counter. <Subject 1> (S1), preserving the facial identity, dark wavy hair, and brown jacket defined by ${primarySource}, stands behind the counter holding a vinyl record by its edges.${environmentSubject}${videoDirection} The camera pushes in with small amplitude at slow speed as she rotates the record under the pendant light, checks its surface, and slides it carefully into a paper sleeve.
-[Shot 2] At 00:03.000, the camera cuts to a close shot of <Subject 1> (S1) lowering the record onto the turntable. Her fingertips remain anatomically stable as she guides the tonearm toward the outer groove. She listens to the first soft crackle, looks toward a customer beyond the camera, and says in a close measured voice, <d>[English] This pressing has been waiting here since Tuesday.</d>${voiceDirection} She closes her lips after the line, steadies the sleeve against the counter, and gives a restrained smile while the background shelves remain coherent.
-[Shot 3] At 00:06.000, the shot cuts to a low tracking view moving beside <Subject 1> as she carries the sleeved record along the aisle. Fine cover art remains legible as distinct visual shapes without inventing readable text. She stops at a wooden bin, parts two sleeves with one hand, inserts the record between them, and taps the top edge until it aligns with its neighbors. The camera settles into a static medium composition that holds her, the dense shelves, the glowing lamps, and rain moving down the front glass. No extra person enters, and no subtitles, logos, or new on-screen text appear.
+[Shot 2] At 00:03.000, the camera cuts to a close shot of <Subject 1> (S1) lowering the record onto the turntable. Her fingertips remain anatomically stable as she guides the tonearm toward the outer groove. ${shot2Performance}
+[Shot 3] At 00:06.000, the shot cuts to a low tracking view moving beside <Subject 1> as she carries the sleeved record along the aisle. Fine cover art remains legible as distinct visual shapes. She stops at a wooden bin, parts two sleeves with one hand, inserts the record between them, and taps the top edge until it aligns with its neighbors. The camera settles into a static medium composition that holds her alone in the quiet aisle, the dense shelves, the glowing lamps, and rain moving down the front glass.
 
 overall_soundscape:
-Low record-store room tone continues beneath steady rain against the front window. Paper sleeves rustle, vinyl touches the platter, the tonearm mechanism clicks, faint surface noise emerges from the speakers, and shoes move softly across the wooden floor.
+${soundscapeDirection}
 
 non_diegetic_music:
 ${musicDirection}`;
@@ -596,6 +603,7 @@ function validateSourceAudioPolicy(prompt, policy, audioCount) {
   const errors = [];
   const summary = fieldValue(prompt, 'summary');
   const retention = fieldValue(prompt, 'retention_analysis');
+  const soundscape = fieldValue(prompt, 'overall_soundscape');
   const music = fieldValue(prompt, 'non_diegetic_music');
   const taskPrefix = /^\[([^\]\n]+)\]/.exec(summary);
   const tasks = taskPrefix ? taskPrefix[1].split(' + ') : [];
@@ -605,11 +613,11 @@ function validateSourceAudioPolicy(prompt, policy, audioCount) {
       errors.push('Source-audio policy reuse requires the official "audio reuse" summary task.');
     }
     for (let index = 1; index <= audioCount; index++) {
-      if (!new RegExp(`<Audio ${index}>\\s*:\\s*fully_copy\\b`).test(retention)) {
+      if (!new RegExp(`<Audio ${index}>(?:\\s*\\([^)\\n]*\\))?\\s*:\\s*fully_copy\\b`).test(retention)) {
         errors.push(`Source-audio policy reuse requires <Audio ${index}>: fully_copy in retention_analysis.`);
       }
-      if (!music.includes(`<Audio ${index}>`)) {
-        errors.push(`Source-audio policy reuse requires non_diegetic_music to name <Audio ${index}> directly.`);
+      if (!soundscape.includes(`<Audio ${index}>`) && !music.includes(`<Audio ${index}>`)) {
+        errors.push(`Source-audio policy reuse requires overall_soundscape or non_diegetic_music to name <Audio ${index}> directly.`);
       }
     }
   } else if (policy === 'reference') {
@@ -617,7 +625,7 @@ function validateSourceAudioPolicy(prompt, policy, audioCount) {
       errors.push('Source-audio policy reference requires the official "audio reference" summary task.');
     }
     for (let index = 1; index <= audioCount; index++) {
-      if (!new RegExp(`<Audio ${index}>\\s*:\\s*(?:reference|weak_reference)\\b`).test(retention)) {
+      if (!new RegExp(`<Audio ${index}>(?:\\s*\\([^)\\n]*\\))?\\s*:\\s*(?:reference|weak_reference)\\b`).test(retention)) {
         errors.push(`Source-audio policy reference requires <Audio ${index}> to use reference or weak_reference in retention_analysis.`);
       }
     }
