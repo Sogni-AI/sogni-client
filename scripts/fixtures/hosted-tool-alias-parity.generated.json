@@ -100,7 +100,7 @@
       "executionMode": "direct",
       "hostedToolName": "generate_video",
       "sdkToolName": "generate_video",
-      "hostedSchemaSha256": "f38c9f169363cd0a5afdbd131d067064d30acd015050371f4d5d4210316aba65",
+      "hostedSchemaSha256": "f79b1484e246b1408757787e0152463a0428b6dade4bb0ee725f982284ed4d3e",
       "hostedRequired": [
         "prompt"
       ],
@@ -130,7 +130,8 @@
         "loraStrengths",
         "outputFormat",
         "returnLastFrame",
-        "referenceVideoCompression"
+        "referenceVideoCompression",
+        "forecastCache"
       ],
       "argumentAliasTargets": [
         "prompt",
@@ -153,7 +154,7 @@
       "executionMode": "direct",
       "hostedToolName": "animate_photo",
       "sdkToolName": "animate_photo",
-      "hostedSchemaSha256": "4b9ed2305666d5fc9b34dc04f12de6574096d4ea1c6e05ff33b4275f6787c222",
+      "hostedSchemaSha256": "6cdbc82313783801509655f714ceed3784d3f419808a1c8a3790b86e0008cb87",
       "hostedRequired": [
         "prompt"
       ],
@@ -180,7 +181,8 @@
         "loras",
         "loraStrengths",
         "outputFormat",
-        "returnLastFrame"
+        "returnLastFrame",
+        "forecastCache"
       ],
       "argumentAliasTargets": [
         "prompt",
@@ -250,7 +252,7 @@
       "executionMode": "direct",
       "hostedToolName": "video_to_video",
       "sdkToolName": "video_to_video",
-      "hostedSchemaSha256": "2d8820577a0c748dd5dddb3ab86793b680b77058793c70724424547b15181a66",
+      "hostedSchemaSha256": "03459bb70691a036fe042730ca30bac530d7717d74fa05c553f01ea70aed4ac1",
       "hostedRequired": [
         "prompt"
       ],
@@ -279,7 +281,8 @@
         "preprocess",
         "guidanceStart",
         "guidanceEnd",
-        "preserveUnmasked"
+        "preserveUnmasked",
+        "forecastCache"
       ],
       "argumentAliasTargets": [
         "prompt",

@@ -3,7 +3,8 @@ export { resolveGptImageGifSize } from './gptImageGif.js';
 import { ApiError } from '../ApiClient/index.js';
 import { ModelOptions } from '../Projects/types/ModelOptions.js';
 import { MING_LAYER_MODEL_ID } from '../Projects/utils/mingLayers.js';
-import type { ImageProjectParams } from '../Projects/types/index.js';
+import { isMinimaxH3ForecastCacheModel } from '../Projects/utils/index.js';
+import type { ForecastCacheMode, ImageProjectParams } from '../Projects/types/index.js';
 
 const GPT_IMAGE_MODEL_IDS = new Set([
   'gpt-image-2',
@@ -748,4 +749,35 @@ export function validateVae(value: string | undefined, options: ModelOptions) {
     options.vae.allowed,
     `Invalid VAE ${value}. Must be one of "${options.vae.allowed.join('", "')}".`
   );
+}
+
+export const FORECAST_CACHE_MODES: readonly ForecastCacheMode[] = ['off', 'conservative', 'standard'];
+
+/**
+ * Validate optional MiniMax H3 ForecastCache preset (`'off' | 'conservative' | 'standard'`).
+ * Omitted stays `undefined` so existing callers remain byte-for-byte compatible.
+ * `'off'` is accepted on every model; `'conservative'` and `'standard'` require a supported
+ * MiniMax H3 Standard (20-step) or ControlNet (40-step) model.
+ */
+export function validateForecastCache(
+  value: unknown,
+  modelId?: string
+): ForecastCacheMode | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !FORECAST_CACHE_MODES.includes(value as ForecastCacheMode)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: "forecastCache must be 'off', 'conservative', or 'standard'"
+    });
+  }
+  const mode = value as ForecastCacheMode;
+  if (mode !== 'off' && modelId && !isMinimaxH3ForecastCacheModel(modelId)) {
+    throw new ApiError(400, {
+      status: 'error',
+      errorCode: 0,
+      message: `forecastCache '${mode}' is only supported on MiniMax H3 Standard (20-step) and MiniMax H3 Control (40-step) models`
+    });
+  }
+  return mode;
 }

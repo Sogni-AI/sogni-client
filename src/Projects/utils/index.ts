@@ -695,6 +695,23 @@ export function isMinimaxH3ExtendModel(modelId: string): boolean {
   return MINIMAX_H3_EXTEND_MODEL_IDS.has(modelId);
 }
 
+const MINIMAX_H3_FORECAST_CACHE_MODEL_IDS = new Set([
+  'minimax-h3-fl2va-fp8_t2v',
+  'minimax-h3-fl2va-fp8_i2v',
+  'minimax-h3-fl2va-fp8_flf2v',
+  'minimax-h3-ref2va-fp8_r2v',
+  'minimax-h3-ref2va-fp8_r2v_2stage',
+  MINIMAX_H3_CONTROL_MODEL_ID
+]);
+
+/**
+ * True iff `modelId` supports opt-in ForecastCache presets (`'conservative'` / `'standard'`).
+ * Covers MiniMax H3 Standard (20-step, including `_2stage`) and ControlNet (40-step).
+ */
+export function isMinimaxH3ForecastCacheModel(modelId: string): boolean {
+  return MINIMAX_H3_FORECAST_CACHE_MODEL_IDS.has(modelId);
+}
+
 /**
  * True when a MiniMax H3 Singularity V3 request opts into video extension: a Singularity V3
  * model (`isMinimaxH3PrismModel`) carrying `referenceVideo` AND an explicit

@@ -146,7 +146,8 @@ import {
   KANDINSKY_IMAGESR2_VARIANTS,
   KANDINSKY_IMAGESR2_DEFAULT_VARIANT,
   type KandinskyImageSr2Variant,
-  validateKandinskyImageSr2Source
+  validateKandinskyImageSr2Source,
+  validateForecastCache
 } from '../lib/validation.js';
 import ModelTiersRaw, {
   isAudioTier,
@@ -4399,6 +4400,12 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const activeLoraCount = resolveEstimateLoraCount(params);
     if (activeLoraCount > 0) {
       query.set('loraCount', String(activeLoraCount));
+    }
+    if (params.forecastCache !== undefined) {
+      const validatedForecastCache = validateForecastCache(params.forecastCache, params.model);
+      if (validatedForecastCache !== undefined) {
+        query.set('forecastCache', validatedForecastCache);
+      }
     }
     const queryString = query.toString();
     const r = await this.client.socket.get<EstimationResponse>(

@@ -773,6 +773,7 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(args.forecastCache !== undefined ? { forecastCache: args.forecastCache } : {}),
       ...(args.referenceTaskType !== undefined
         ? { referenceTaskType: args.referenceTaskType }
         : {}),
@@ -1120,6 +1121,7 @@ class ChatToolsApi {
       type: 'video' as const,
       ...(args.outputFormat !== undefined ? { outputFormat: args.outputFormat } : {}),
       ...(args.returnLastFrame !== undefined ? { returnLastFrame: args.returnLastFrame } : {}),
+      ...(args.forecastCache !== undefined ? { forecastCache: args.forecastCache } : {}),
       ...(isHappywan
         ? { referenceTaskType: args.referenceTaskType ?? 'edit' }
         : args.referenceTaskType !== undefined

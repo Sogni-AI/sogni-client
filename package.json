@@ -83,6 +83,7 @@
     "test:model-options": "npm run build && node scripts/check-video-model-options.cjs && node scripts/check-model-options-refresh.cjs",
     "test:video-estimates": "npm run build && node scripts/check-video-estimates.cjs",
     "test:lora-estimates": "npm run build && node scripts/check-lora-estimates.cjs",
+    "test:forecast-cache": "npm run build && node scripts/check-forecast-cache.cjs",
     "test:seedance-task-type": "npm run build && node scripts/check-seedance-task-type.cjs && node scripts/check-seedance-r2v-example.cjs",
     "test:seedance-draft": "npm run build && node scripts/check-seedance-draft.cjs",
     "test:model-consent-error": "npm run build && node scripts/check-model-consent-error.cjs",
@@ -178,7 +179,7 @@
   "homepage": "https://github.com/Sogni-AI/sogni-client#readme",
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
-    "@sogni-ai/sogni-protocol": "1.0.0-alpha.75",
+    "@sogni-ai/sogni-protocol": "1.0.0-alpha.77",
     "@types/js-cookie": "^3.0.6",
     "@types/lodash": "^4.17.23",
     "@types/ws": "^8.5.13",

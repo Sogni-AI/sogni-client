@@ -1,6 +1,7 @@
 import {
   AudioTier,
   ComfyImageTier,
+  ForecastCacheTierOptions,
   ImageTier,
   NumericDefaults,
   VideoTier
@@ -53,6 +54,7 @@ export interface VideoModelOptions {
   steps?: NumRange;
   guidance?: NumRange;
   fps?: Options<number>;
+  forecastCache?: ForecastCacheTierOptions;
   sampler: Options<string>;
   scheduler: Options<string>;
 }
@@ -171,6 +173,9 @@ export function mapVideoTier(tier: VideoTier): VideoModelOptions {
   }
   if (tier.fps) {
     options.fps = tier.fps;
+  }
+  if (tier.forecastCache) {
+    options.forecastCache = tier.forecastCache;
   }
   return options;
 }
