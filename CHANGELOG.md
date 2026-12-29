@@ -1,3 +1,15 @@
+# [5.117.0](https://github.com/Sogni-AI/sogni-client/compare/v5.116.0...v5.117.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** bump @sogni-ai/sogni-protocol to 1.0.0-alpha.77 ([624e7f4](https://github.com/Sogni-AI/sogni-client/commit/624e7f49b6cd38d003752325a0f2072f45e32e05))
+
+
+### Features
+
+* **video:** add optional forecastCache parameter for MiniMax H3 ([3eb10b2](https://github.com/Sogni-AI/sogni-client/commit/3eb10b27127d6a38b66bd0744b3821bcc4657e70))
+
 # [5.116.0](https://github.com/Sogni-AI/sogni-client/compare/v5.115.0...v5.116.0) (2026-12-29)
 
 
