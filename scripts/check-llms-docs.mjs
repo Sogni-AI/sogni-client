@@ -38,6 +38,14 @@ for (const name of ['CNAME', 'robots.txt', 'sitemap.xml']) {
   }
 }
 
+const sitemapPath = join(DOCS, 'sitemap.xml');
+if (existsSync(sitemapPath)) {
+  const sitemapXml = readFileSync(sitemapPath, 'utf8');
+  if (sitemapXml.includes('_internal_')) {
+    failures.push('docs/sitemap.xml must not list _internal_ TypeDoc pages — run `npm run postdocs`');
+  }
+}
+
 if (failures.length) {
   for (const failure of failures) console.error(`✗ ${failure}`);
   process.exit(1);
