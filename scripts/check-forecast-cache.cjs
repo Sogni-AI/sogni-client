@@ -77,6 +77,9 @@ async function main() {
     'minimax-h3-fl2va-fp8_t2v_turbo',
     'minimax-h3-fastvideo-int8_t2v_turbo',
     'minimax-h3-prism-int8_r2v',
+    'minimax-h3-prism-int8_r2v_2stage',
+    'minimax-h3-singularity-v3-int8_r2v',
+    'minimax-h3-singularity-v3-int8_r2v_2stage',
     'minimax-h3-fastvideo-omni-int8_r2v_turbo',
     'ltx25-22b-int8_t2v_distilled'
   ];

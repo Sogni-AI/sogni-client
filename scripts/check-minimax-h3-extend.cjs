@@ -31,7 +31,20 @@ const ProjectsApi = require('../dist/Projects/index.js').default;
 const EXTEND_ID = 'minimax-h3-fastvideo-int8_t2v_turbo';
 const PRISM_ID = 'minimax-h3-prism-int8_r2v';
 const PRISM_2STAGE_ID = 'minimax-h3-prism-int8_r2v_2stage';
-const PRISM_EXTEND_IDS = [PRISM_ID, PRISM_2STAGE_ID];
+const SINGULARITY_V3_ID = 'minimax-h3-singularity-v3-int8_r2v';
+const SINGULARITY_V3_2STAGE_ID = 'minimax-h3-singularity-v3-int8_r2v_2stage';
+const PRISM_EXTEND_IDS = [
+  PRISM_ID,
+  PRISM_2STAGE_ID,
+  SINGULARITY_V3_ID,
+  SINGULARITY_V3_2STAGE_ID
+];
+const EXTEND_MODEL_LABEL = {
+  [PRISM_ID]: 'MiniMax H3 Prism',
+  [PRISM_2STAGE_ID]: 'MiniMax H3 Prism',
+  [SINGULARITY_V3_ID]: 'MiniMax H3 Singularity V3',
+  [SINGULARITY_V3_2STAGE_ID]: 'MiniMax H3 Singularity V3'
+};
 const EXTEND_IDS = [
   'minimax-h3-fl2va-fp8_t2v',
   'minimax-h3-fl2va-fp8_t2v_balanced',
@@ -46,7 +59,9 @@ const STEPS = {
   [EXTEND_ID]: 4,
   'minimax-h3-fastvideo-int8_t2v_turbo_2stage': 4,
   [PRISM_ID]: 8,
-  [PRISM_2STAGE_ID]: 8
+  [PRISM_2STAGE_ID]: 8,
+  [SINGULARITY_V3_ID]: 8,
+  [SINGULARITY_V3_2STAGE_ID]: 8
 };
 const options = {
   type: 'video',
@@ -189,7 +204,8 @@ for (const modelId of PRISM_EXTEND_IDS) {
   assert.deepEqual(rich.loras, ['h3-realism-people-t2v-i2v-r2v']);
   assert.deepEqual(rich.loraStrengths, [0.8]);
 
-  // Refusals on Prism extend.
+  // Refusals on Prism and Singularity V3 extend.
+  const modelLabel = EXTEND_MODEL_LABEL[modelId];
   assert.throws(
     () => keyFrame({ modelId, extendOutput: 'continuation' }),
     /applies only to a MiniMax H3 video extension/
@@ -208,7 +224,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
   );
   assert.throws(
     () => keyFrame({ modelId, referenceVideo: mp4, extendOutput: 'extended', referenceImage: png }),
-    /MiniMax H3 Singularity V3 video extension does not support referenceImage/
+    { message: new RegExp(`^${modelLabel} video extension does not support referenceImage`) }
   );
   assert.throws(
     () =>
@@ -218,7 +234,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceImageEnd: png
       }),
-    /MiniMax H3 Singularity V3 video extension does not support referenceImageEnd/
+    { message: new RegExp(`^${modelLabel} video extension does not support referenceImageEnd`) }
   );
   assert.throws(
     () =>
@@ -228,7 +244,9 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceVideos: [mp4]
       }),
-    /MiniMax H3 Singularity V3 video extension does not support numbered referenceVideos/
+    {
+      message: new RegExp(`^${modelLabel} video extension does not support numbered referenceVideos`)
+    }
   );
   assert.throws(
     () =>
@@ -238,7 +256,9 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         referenceVideoDurations: [5]
       }),
-    /MiniMax H3 Singularity V3 video extension does not support referenceVideoDurations/
+    {
+      message: new RegExp(`^${modelLabel} video extension does not support referenceVideoDurations`)
+    }
   );
   assert.throws(
     () =>
@@ -278,7 +298,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframes: [{ image: png, frameIndex: 72 }]
       }),
-    /MiniMax H3 Singularity V3 video extension does not support keyframes/
+    { message: new RegExp(`^${modelLabel} video extension does not support keyframes`) }
   );
   assert.throws(
     () =>
@@ -288,7 +308,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframeImages: [png]
       }),
-    /MiniMax H3 Singularity V3 video extension does not support keyframes/
+    { message: new RegExp(`^${modelLabel} video extension does not support keyframes`) }
   );
   assert.throws(
     () =>
@@ -298,7 +318,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
         extendOutput: 'extended',
         keyframeFrameIndices: [72]
       }),
-    /MiniMax H3 Singularity V3 video extension does not support keyframes/
+    { message: new RegExp(`^${modelLabel} video extension does not support keyframes`) }
   );
   assert.throws(
     () =>
@@ -342,7 +362,8 @@ for (const modelId of PRISM_EXTEND_IDS) {
     /r2v workflow does not support referenceAudioIdentity/
   );
 
-  // Non-extend Prism R2V (extendOutput omitted) stays 100% unchanged on numbered referenceVideo1.
+  // Non-extend Prism/Singularity V3 R2V (extendOutput omitted) stays 100% unchanged on numbered referenceVideo1.
+  const isOneStage = modelId === PRISM_ID || modelId === SINGULARITY_V3_ID;
   const r2vPlain = keyFrame({
     modelId,
     referenceVideo: mp4,
@@ -351,7 +372,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
     referenceVideos: [mp4],
     referenceVideoDurations: [5, 4],
     keyframes: [{ image: png, frameIndex: 72 }],
-    ...(modelId === PRISM_ID ? { referenceVideoCompression: 'vpack' } : {})
+    ...(isOneStage ? { referenceVideoCompression: 'vpack' } : {})
   });
   assert.equal(r2vPlain.hasReferenceVideo, undefined);
   assert.equal(r2vPlain.hasReferenceVideo1, true);
@@ -363,7 +384,7 @@ for (const modelId of PRISM_EXTEND_IDS) {
   assert.equal(r2vPlain.hasKeyframeImage1, true);
   assert.deepEqual(r2vPlain.keyframeFrameIndices, [72]);
   assert.equal(r2vPlain.extendOutput, undefined);
-  if (modelId === PRISM_ID) {
+  if (isOneStage) {
     assert.equal(r2vPlain.referenceVideoCompression, 'vpack');
   }
 }
@@ -523,36 +544,38 @@ async function main() {
     assert.equal(prismExtendQuery.has('referenceVideoCount'), false);
     assert.equal(prismExtendQuery.has('referenceVideoDurationSeconds'), false);
   }
-  await estimate({
-    model: PRISM_ID,
-    steps: 8,
-    hasVideoInput: true,
-    referenceImageCount: 2
-  });
-  const explicitPrismExtend = new URL(`https://socket.test${client.socket.paths.at(-1)}`)
-    .searchParams;
-  assert.equal(explicitPrismExtend.get('hasVideoInput'), '1');
-  assert.equal(explicitPrismExtend.get('referenceImageCount'), '2');
+  for (const baseModel of [PRISM_ID, SINGULARITY_V3_ID]) {
+    await estimate({
+      model: baseModel,
+      steps: 8,
+      hasVideoInput: true,
+      referenceImageCount: 2
+    });
+    const explicitPrismExtend = new URL(`https://socket.test${client.socket.paths.at(-1)}`)
+      .searchParams;
+    assert.equal(explicitPrismExtend.get('hasVideoInput'), '1', baseModel);
+    assert.equal(explicitPrismExtend.get('referenceImageCount'), '2', baseModel);
 
-  await estimate({
-    model: PRISM_ID,
-    steps: 8,
-    referenceVideo: mp4,
-    referenceImageCount: 2,
-    referenceVideoCount: 1,
-    referenceVideoDurationSeconds: 5
-  });
-  const prismR2vQuote = new URL(`https://socket.test${client.socket.paths.at(-1)}`).searchParams;
-  assert.equal(
-    prismR2vQuote.has('hasVideoInput'),
-    false,
-    'non-extend Prism R2V quote must not set hasVideoInput=1'
-  );
-  assert.equal(prismR2vQuote.get('referenceImageCount'), '2');
-  assert.equal(prismR2vQuote.get('referenceVideoCount'), '1');
-  assert.equal(prismR2vQuote.get('referenceVideoDurationSeconds'), '5');
+    await estimate({
+      model: baseModel,
+      steps: 8,
+      referenceVideo: mp4,
+      referenceImageCount: 2,
+      referenceVideoCount: 1,
+      referenceVideoDurationSeconds: 5
+    });
+    const prismR2vQuote = new URL(`https://socket.test${client.socket.paths.at(-1)}`).searchParams;
+    assert.equal(
+      prismR2vQuote.has('hasVideoInput'),
+      false,
+      `non-extend ${baseModel} R2V quote must not set hasVideoInput=1`
+    );
+    assert.equal(prismR2vQuote.get('referenceImageCount'), '2', baseModel);
+    assert.equal(prismR2vQuote.get('referenceVideoCount'), '1', baseModel);
+    assert.equal(prismR2vQuote.get('referenceVideoDurationSeconds'), '5', baseModel);
+  }
 
-  // Verify asset uploads and content types on Prism extend vs Prism non-extend R2V.
+  // Verify asset uploads and content types on Prism and Singularity V3 extend vs non-extend R2V.
   const uploads = [];
   projects.uploadReferenceVideo = async (projectId, file, id) => {
     uploads.push({ kind: 'video', projectId, file, id });
@@ -564,59 +587,62 @@ async function main() {
     uploads.push({ kind: 'contextImage', projectId, index, file });
   };
 
-  const prismExtendParams = params({
-    modelId: PRISM_ID,
-    steps: 8,
-    referenceVideo: mp4,
-    extendOutput: 'continuation',
-    contextImages: [png, png],
-    referenceAudio: mp3,
-    referenceAudios: [wav],
-    disableNSFWFilter: true
-  });
-  const prismExtendRequest = createJobRequestMessage('prism-extend-upload', prismExtendParams, {
-    ...options,
-    steps: { min: 8, max: 8, step: 1, default: 8 }
-  });
-  await projects._processVideoAssets({ id: 'prism-extend-upload' }, prismExtendParams);
-  projects._annotateVideoAssetContentTypes(prismExtendRequest, prismExtendParams);
-  assert.deepEqual(
-    uploads.map(({ kind, index, id }) => ({ kind, index, id })),
-    [
-      { kind: 'contextImage', index: 0, id: undefined },
-      { kind: 'contextImage', index: 1, id: undefined },
-      { kind: 'video', index: undefined, id: undefined },
-      { kind: 'audio', index: undefined, id: 'referenceAudio1' },
-      { kind: 'audio', index: undefined, id: 'referenceAudio2' }
-    ],
-    'Prism extend uploads unnumbered referenceVideo alongside contextImage1..2 and referenceAudio1..2'
-  );
-  assert.equal(prismExtendRequest.keyFrames[0].referenceVideoContentType, 'video/mp4');
-  assert.equal(prismExtendRequest.keyFrames[0].referenceVideo1ContentType, undefined);
-  assert.equal(prismExtendRequest.keyFrames[0].referenceAudio1ContentType, 'audio/mpeg');
-  assert.equal(prismExtendRequest.keyFrames[0].referenceAudio2ContentType, 'audio/wav');
+  for (const baseModel of [PRISM_ID, SINGULARITY_V3_ID]) {
+    uploads.length = 0;
+    const prismExtendParams = params({
+      modelId: baseModel,
+      steps: 8,
+      referenceVideo: mp4,
+      extendOutput: 'continuation',
+      contextImages: [png, png],
+      referenceAudio: mp3,
+      referenceAudios: [wav],
+      disableNSFWFilter: true
+    });
+    const prismExtendRequest = createJobRequestMessage('prism-extend-upload', prismExtendParams, {
+      ...options,
+      steps: { min: 8, max: 8, step: 1, default: 8 }
+    });
+    await projects._processVideoAssets({ id: 'prism-extend-upload' }, prismExtendParams);
+    projects._annotateVideoAssetContentTypes(prismExtendRequest, prismExtendParams);
+    assert.deepEqual(
+      uploads.map(({ kind, index, id }) => ({ kind, index, id })),
+      [
+        { kind: 'contextImage', index: 0, id: undefined },
+        { kind: 'contextImage', index: 1, id: undefined },
+        { kind: 'video', index: undefined, id: undefined },
+        { kind: 'audio', index: undefined, id: 'referenceAudio1' },
+        { kind: 'audio', index: undefined, id: 'referenceAudio2' }
+      ],
+      `${baseModel} extend uploads unnumbered referenceVideo alongside contextImage1..2 and referenceAudio1..2`
+    );
+    assert.equal(prismExtendRequest.keyFrames[0].referenceVideoContentType, 'video/mp4');
+    assert.equal(prismExtendRequest.keyFrames[0].referenceVideo1ContentType, undefined);
+    assert.equal(prismExtendRequest.keyFrames[0].referenceAudio1ContentType, 'audio/mpeg');
+    assert.equal(prismExtendRequest.keyFrames[0].referenceAudio2ContentType, 'audio/wav');
 
-  // Non-extend Prism R2V continues uploading numbered referenceVideo1.
-  uploads.length = 0;
-  const prismR2vParams = params({
-    modelId: PRISM_ID,
-    steps: 8,
-    referenceVideo: mp4,
-    disableNSFWFilter: true
-  });
-  const prismR2vRequest = createJobRequestMessage('prism-r2v-upload', prismR2vParams, {
-    ...options,
-    steps: { min: 8, max: 8, step: 1, default: 8 }
-  });
-  await projects._processVideoAssets({ id: 'prism-r2v-upload' }, prismR2vParams);
-  projects._annotateVideoAssetContentTypes(prismR2vRequest, prismR2vParams);
-  assert.deepEqual(
-    uploads.map(({ kind, id }) => ({ kind, id })),
-    [{ kind: 'video', id: 'referenceVideo1' }],
-    'non-extend Prism R2V keeps numbered referenceVideo1 upload'
-  );
-  assert.equal(prismR2vRequest.keyFrames[0].referenceVideo1ContentType, 'video/mp4');
-  assert.equal(prismR2vRequest.keyFrames[0].referenceVideoContentType, undefined);
+    // Non-extend R2V continues uploading numbered referenceVideo1.
+    uploads.length = 0;
+    const prismR2vParams = params({
+      modelId: baseModel,
+      steps: 8,
+      referenceVideo: mp4,
+      disableNSFWFilter: true
+    });
+    const prismR2vRequest = createJobRequestMessage('prism-r2v-upload', prismR2vParams, {
+      ...options,
+      steps: { min: 8, max: 8, step: 1, default: 8 }
+    });
+    await projects._processVideoAssets({ id: 'prism-r2v-upload' }, prismR2vParams);
+    projects._annotateVideoAssetContentTypes(prismR2vRequest, prismR2vParams);
+    assert.deepEqual(
+      uploads.map(({ kind, id }) => ({ kind, id })),
+      [{ kind: 'video', id: 'referenceVideo1' }],
+      `non-extend ${baseModel} R2V keeps numbered referenceVideo1 upload`
+    );
+    assert.equal(prismR2vRequest.keyFrames[0].referenceVideo1ContentType, 'video/mp4');
+    assert.equal(prismR2vRequest.keyFrames[0].referenceVideoContentType, undefined);
+  }
 
   console.log('minimax-h3 extend: ok');
 }

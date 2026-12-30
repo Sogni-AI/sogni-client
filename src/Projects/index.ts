@@ -114,6 +114,7 @@ import {
   isAudioModel,
   isModelArtifactModel,
   isMinimaxH3PrismModel,
+  isMinimaxH3SingularityV3Model,
   isMinimaxH3PrismExtendRequest,
   isMinimaxH3ReferenceModel,
   isSegmentationModel,
@@ -4333,7 +4334,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     const path = pathParams.map((p) => encodeURIComponent(p)).join('/');
     const query = new URLSearchParams();
-    const isPrismEstimate = isMinimaxH3PrismModel(params.model);
+    const isPrismEstimate =
+      isMinimaxH3PrismModel(params.model) || isMinimaxH3SingularityV3Model(params.model);
     const hasVideoInput =
       params.hasVideoInput === true ||
       (Boolean(params.referenceVideo) && (!isPrismEstimate || params.extendOutput !== undefined)) ||

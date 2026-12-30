@@ -72,6 +72,7 @@ import {
   isMinimaxH3BalancedModel,
   isMinimaxH3FastH3ReferenceModel,
   isMinimaxH3PrismModel,
+  isMinimaxH3SingularityV3Model,
   isMinimaxH3PrismExtendRequest,
   isMinimaxH3ReferenceModel,
   isMinimaxH3AudioGuideModel,
@@ -512,8 +513,7 @@ function validateSeedanceTaskType(params: VideoProjectParams): void {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
-      message:
-        `seedanceTaskType is for ${name} loose-reference, edit, or extend requests; omit it for first/last-frame generation.`
+      message: `seedanceTaskType is for ${name} loose-reference, edit, or extend requests; omit it for first/last-frame generation.`
     });
   }
   if ((taskType === 'edit' || taskType === 'extend') && !hasReferenceVideo) {
@@ -618,12 +618,18 @@ function validateMinimaxH3ExtendOutput(params: VideoProjectParams): void {
   }
 }
 
+function minimaxH3ExtendModelLabel(modelId: string): string {
+  return isMinimaxH3SingularityV3Model(modelId) ? 'MiniMax H3 Singularity V3' : 'MiniMax H3 Prism';
+}
+
 function validateVideoKeyframes(params: VideoProjectParams): void {
   const keyframes: unknown = params.keyframes;
   if (keyframes === undefined || keyframes === null) return;
   if (Array.isArray(keyframes) && keyframes.length === 0) return;
   if (isMinimaxH3PrismExtendRequest(params)) {
-    keyframeError('MiniMax H3 Singularity V3 video extension does not support keyframes.');
+    keyframeError(
+      `${minimaxH3ExtendModelLabel(params.modelId)} video extension does not support keyframes.`
+    );
   }
   if (!isMinimaxH3KeyframeModel(params.modelId)) {
     keyframeError(
@@ -788,35 +794,33 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
   }
 
   if (isMinimaxH3PrismExtendRequest(params)) {
+    const modelLabel = minimaxH3ExtendModelLabel(params.modelId);
     if (params.referenceImage) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message:
-          'MiniMax H3 Singularity V3 video extension does not support referenceImage; pass reference images via contextImages instead.'
+        message: `${modelLabel} video extension does not support referenceImage; pass reference images via contextImages instead.`
       });
     }
     if (params.referenceImageEnd) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'MiniMax H3 Singularity V3 video extension does not support referenceImageEnd.'
+        message: `${modelLabel} video extension does not support referenceImageEnd.`
       });
     }
     if (params.referenceVideos && params.referenceVideos.length > 0) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message:
-          'MiniMax H3 Singularity V3 video extension does not support numbered referenceVideos alongside the extension source video.'
+        message: `${modelLabel} video extension does not support numbered referenceVideos alongside the extension source video.`
       });
     }
     if (params.referenceVideoDurations !== undefined) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message:
-          'MiniMax H3 Singularity V3 video extension does not support referenceVideoDurations.'
+        message: `${modelLabel} video extension does not support referenceVideoDurations.`
       });
     }
     const raw = params as unknown as Record<string, unknown>;
@@ -832,7 +836,7 @@ function validateMinimaxH3ReferenceAssets(params: VideoProjectParams): void {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'MiniMax H3 Singularity V3 video extension does not support keyframes.'
+        message: `${modelLabel} video extension does not support keyframes.`
       });
     }
     const images = params.contextImages?.length ?? 0;
@@ -954,14 +958,16 @@ function validateMinimaxH3Params(params: VideoProjectParams): void {
     invalid('MiniMax H3 fps is fixed at 24. Omit fps or set it to 24.');
   }
   // FastH3 Reference ends in `_turbo` but is distilled to 8 steps, so it is
-  // neither a 4-step Turbo id nor a Balanced one. Prism's recipe is 8 steps too.
+  // neither a 4-step Turbo id nor a Balanced one. Prism and Singularity V3
+  // recipes are 8 steps too.
   const isFastH3Reference = isMinimaxH3FastH3ReferenceModel(params.modelId);
   const isPrism = isMinimaxH3PrismModel(params.modelId);
+  const isSingularityV3 = isMinimaxH3SingularityV3Model(params.modelId);
   const isTurbo = isMinimaxH3TurboModel(params.modelId);
   const isBalanced = isMinimaxH3BalancedModel(params.modelId);
   const expectedSteps = isMinimaxH3ControlModel(params.modelId)
     ? 40
-    : isFastH3Reference || isPrism
+    : isFastH3Reference || isPrism || isSingularityV3
       ? 8
       : isTurbo
         ? 4
@@ -971,13 +977,15 @@ function validateMinimaxH3Params(params: VideoProjectParams): void {
   if (params.steps !== undefined && params.steps !== expectedSteps) {
     const tier = isFastH3Reference
       ? ' FastH3 Reference'
-      : isPrism
+      : isSingularityV3
         ? ' Singularity V3'
-        : isTurbo
-          ? ' Turbo'
-          : isBalanced
-            ? ' Balanced'
-            : '';
+        : isPrism
+          ? ' Prism'
+          : isTurbo
+            ? ' Turbo'
+            : isBalanced
+              ? ' Balanced'
+              : '';
     invalid(`MiniMax H3${tier} steps are fixed at ${expectedSteps}.`);
   }
   if (params.guidance !== undefined && params.guidance !== 1) {
@@ -2013,7 +2021,11 @@ function applySeamlessTilingParam(
   if (typeof seamlessTiling === 'boolean') {
     tileX = seamlessTiling;
     tileY = seamlessTiling;
-  } else if (seamlessTiling && typeof seamlessTiling === 'object' && !Array.isArray(seamlessTiling)) {
+  } else if (
+    seamlessTiling &&
+    typeof seamlessTiling === 'object' &&
+    !Array.isArray(seamlessTiling)
+  ) {
     const unknown = Object.keys(seamlessTiling).filter((k) => k !== 'x' && k !== 'y');
     if (unknown.length > 0) {
       throw new Error(

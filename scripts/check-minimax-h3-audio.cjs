@@ -207,7 +207,10 @@ const otherH3 = [
   ['minimax-h3-ref2va-fp8_r2v_balanced', 8],
   ['minimax-h3-fastvideo-omni-int8_r2v_turbo', 8],
   ['minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage', 8],
-  ['minimax-h3-prism-int8_r2v', 8]
+  ['minimax-h3-prism-int8_r2v', 8],
+  ['minimax-h3-prism-int8_r2v_2stage', 8],
+  ['minimax-h3-singularity-v3-int8_r2v', 8],
+  ['minimax-h3-singularity-v3-int8_r2v_2stage', 8]
 ];
 for (const [modelId, steps] of otherH3) {
   assert.equal(sdk.isMinimaxH3AudioGuideModel(modelId), false, modelId);

@@ -598,10 +598,10 @@ function createMinimaxH3FastH3ReferenceModel({ twoStage = false } = {}) {
 /**
  * MiniMax H3 Prism example config: an optional reference-to-video model for
  * mature themes, with its recipe fixed on the worker (8 Euler steps, no
- * scheduler or shift choice). 768p class only: there is no two-stage id. It is
- * subject to server authorization and needs the Sensitive Content Filter off,
- * so the example requires --disable-safe-content-filter and a prompt of the
- * creator's own.
+ * scheduler or shift choice). One-stage example key (a `_2stage` model ID is
+ * also available through `projects.create`). Subject to server authorization
+ * and needs the Sensitive Content Filter off, so the example requires
+ * --disable-safe-content-filter and a prompt of the creator's own.
  */
 function createMinimaxH3PrismModel() {
   return {
@@ -648,6 +648,22 @@ function createMinimaxH3PrismModel() {
     maxReferenceVideos: MINIMAX_H3_MAX_REFERENCE_VIDEOS,
     maxReferenceAudios: MINIMAX_H3_MAX_REFERENCE_AUDIOS,
     maxReferenceFiles: MINIMAX_H3_MAX_REFERENCE_FILES
+  };
+}
+
+/**
+ * MiniMax H3 Singularity V3 example config: an optional reference-to-video
+ * model for mature themes, with its recipe fixed on the worker (8 Euler steps,
+ * no scheduler or shift choice). One-stage example key (a `_2stage` model ID is
+ * also available through `projects.create`). Subject to server authorization
+ * and needs the Sensitive Content Filter off, so the example requires
+ * --disable-safe-content-filter and a prompt of the creator's own.
+ */
+function createMinimaxH3SingularityV3Model() {
+  return {
+    ...createMinimaxH3PrismModel(),
+    id: 'minimax-h3-singularity-v3-int8_r2v',
+    name: 'MiniMax H3 Singularity V3 R2V'
   };
 }
 
@@ -2403,6 +2419,7 @@ export const MODELS = {
     'minimax-h3-fasth3-r2v-turbo': createMinimaxH3FastH3ReferenceModel(),
     'minimax-h3-fasth3-r2v-turbo-2stage': createMinimaxH3FastH3ReferenceModel({ twoStage: true }),
     'minimax-h3-r2v-prism': createMinimaxH3PrismModel(),
+    'minimax-h3-r2v-singularity-v3': createMinimaxH3SingularityV3Model(),
     'minimax-h3-r2v-turbo': {
       id: 'minimax-h3-ref2va-fp8_r2v_turbo',
       name: 'MiniMax H3 Ref2VA FP8 Turbo R2V',

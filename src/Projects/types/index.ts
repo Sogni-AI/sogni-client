@@ -411,21 +411,28 @@ export interface MinimaxH3Keyframe {
  *   two-stage ID (`minimax-h3-fastvideo-omni-int8_r2v_turbo_2stage`) takes the
  *   same request and delivers twice the canvas, with the same 384/544/768 px
  *   canvas choices as the other Two-Stage IDs.
- * - Singularity V3 (formerly Prism, `minimax-h3-prism-int8_r2v`) is an optional `r2v` model for mature
+ * - Prism (`minimax-h3-prism-int8_r2v`) is an optional `r2v` model for mature
  *   themes with its recipe fixed at 8 Euler steps. It takes the same
  *   references, keyframes, catalog LoRAs, frame grid and canvas as the other
  *   `r2v` IDs. Its optional `minimax-h3-prism-int8_r2v_2stage` ID delivers
  *   twice the canvas, using the same size choices as the other two-stage IDs. It is
  *   subject to server authorization and needs `disableNSFWFilter: true`.
+ * - Singularity V3 (`minimax-h3-singularity-v3-int8_r2v`) is an optional `r2v`
+ *   model for mature themes with its recipe fixed at 8 Euler steps. It takes the
+ *   same references, keyframes, catalog LoRAs, frame grid and canvas as the
+ *   other `r2v` IDs. Its optional `minimax-h3-singularity-v3-int8_r2v_2stage`
+ *   ID delivers twice the canvas, using the same size choices as the other
+ *   two-stage IDs. It is subject to server authorization and needs
+ *   `disableNSFWFilter: true`.
  * - The `i2v` model accepts `referenceImage`, `referenceImageEnd`, or both, and
  *   requires at least one of them. The `flf2v` model requires both.
  *
- * #### MiniMax H3 intermediate keyframes (every workflow except `t2v`)
+ * #### MiniMax H3 intermediate keyframes (every workflow except `t2v` and MiniMax H3 Control)
  * - `keyframes` pins up to 8 still images at chosen frames between the first
- *   and last frame. 24 ids accept it (`isMinimaxH3KeyframeModel()`): `i2v` and
+ *   and last frame. 27 ids accept it (`isMinimaxH3KeyframeModel()`): `i2v` and
  *   `flf2v` on every tier (Standard, Balanced, LightX2V Turbo, FastH3 Turbo and
  *   FastH3 Two-Stage), the six FastH3 Sound to Video ids (`ia2v`, `flfa2v`,
- *   `a2v`, one- and two-stage) and the eight `r2v` ids. Text-to-video and
+ *   `a2v`, one- and two-stage) and the 11 `r2v` ids. Text-to-video and
  *   every other model reject a non-empty list.
  * - Each entry is `{ image, frameIndex }`. `frameIndex` is the 0-based pixel
  *   frame (`Math.round(seconds * 24)`): an integer from 1 to
@@ -492,8 +499,10 @@ export interface MinimaxH3Keyframe {
  *   `minimax-h3-ref2va-fp8_r2v_turbo` (Turbo), and
  *   `minimax-h3-ref2va-fp8_r2v_balanced` (Larry v4 Balanced) condition on labelled reference material
  *   rather than on frame anchors, as do FastH3 Reference
- *   (`minimax-h3-fastvideo-omni-int8_r2v_turbo`) and Singularity V3
- *   (`minimax-h3-prism-int8_r2v`). The checkpoint accepts up to 9 reference
+ *   (`minimax-h3-fastvideo-omni-int8_r2v_turbo`), Prism
+ *   (`minimax-h3-prism-int8_r2v`) and Singularity V3
+ *   (`minimax-h3-singularity-v3-int8_r2v`) (plus their `_2stage` IDs). The
+ *   checkpoint accepts up to 9 reference
  *   images, 3 reference videos (24fps, 2-15 seconds each), and 3 reference
  *   audio clips, with at most 12 reference files in total.
  * - All of those ceilings apply, and at least one visual reference (image or
@@ -800,7 +809,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * MiniMax H3 intermediate keyframes: up to 8 still images, each pinned at a
    * chosen frame between the first and last frame. Accepted by every MiniMax H3
-   * workflow except text-to-video, 24 ids (`isMinimaxH3KeyframeModel()`):
+   * workflow except text-to-video and MiniMax H3 Control, 27 ids (`isMinimaxH3KeyframeModel()`):
    * image-to-video (`i2v`), first/last-frame (`flf2v`), Sound to Video (`ia2v`,
    * `flfa2v`, `a2v`) and Reference to Video (`r2v`). Any other model rejects a
    * non-empty list, and an empty list is the same as omitting the field.
@@ -913,9 +922,11 @@ export interface VideoProjectParams extends BaseProjectParams {
    * audio crossfaded at the join; `'continuation'` delivers the new footage
    * alone.
    *
-   * On MiniMax H3 Singularity V3 (`minimax-h3-prism-int8_r2v` and
-   * `minimax-h3-prism-int8_r2v_2stage`), setting `extendOutput` alongside
-   * `referenceVideo` explicitly opts into Singularity V3 video extension (unnumbered
+   * On MiniMax H3 Prism (`minimax-h3-prism-int8_r2v`,
+   * `minimax-h3-prism-int8_r2v_2stage`) and Singularity V3
+   * (`minimax-h3-singularity-v3-int8_r2v`,
+   * `minimax-h3-singularity-v3-int8_r2v_2stage`), setting `extendOutput`
+   * alongside `referenceVideo` explicitly opts into video extension (unnumbered
    * `referenceVideo` with optional `contextImages` 1..9, `referenceAudio`/
    * `referenceAudios` 1..3, and `loras`), while omitting `extendOutput` keeps
    * `referenceVideo` as the first numbered R2V reference video.
@@ -929,7 +940,7 @@ export interface VideoProjectParams extends BaseProjectParams {
    * - `'conservative'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
    * - `'standard'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
    *
-   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
+   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Singularity V3, Omni, or non-H3 models.
    */
   forecastCache?: ForecastCacheMode;
   /**
@@ -991,7 +1002,7 @@ export interface VideoProjectParams extends BaseProjectParams {
   /**
    * Preserve the start time of each paired MiniMax H3 r2v reference soundtrack
    * during encoding (requires an uploaded numbered r2v reference video; not
-   * supported on Singularity V3 video extension).
+   * supported on Prism or Singularity V3 video extension).
    */
   alignReferenceVideoAudio?: boolean;
   /**
@@ -1935,14 +1946,14 @@ export interface VideoEstimateRequest {
   referenceVideoDurationSeconds?: number;
   /**
    * Optional estimate-only signal: presence implies Seedance video-input pricing
-   * or MiniMax H3 video-extension pricing. On MiniMax H3 Singularity V3, pair with
-   * `extendOutput` (or set `hasVideoInput: true`) to quote a Singularity V3 video
+   * or MiniMax H3 video-extension pricing. On MiniMax H3 Prism and Singularity V3,
+   * pair with `extendOutput` (or set `hasVideoInput: true`) to quote a video
    * extension rather than an R2V reference video.
    */
   referenceVideo?: unknown;
   /**
-   * MiniMax H3 video extension delivery mode. On MiniMax H3 Singularity V3 estimates,
-   * setting `extendOutput` alongside `referenceVideo` marks the quote as a
+   * MiniMax H3 video extension delivery mode. On MiniMax H3 Prism and Singularity V3
+   * estimates, setting `extendOutput` alongside `referenceVideo` marks the quote as a
    * video extension (`hasVideoInput=1`) instead of an R2V reference video.
    */
   extendOutput?: 'extended' | 'continuation';
@@ -1954,7 +1965,7 @@ export interface VideoEstimateRequest {
    * - `'conservative'`: modest Stage-1 speedup (`reuse_threshold=0.12`) with discounted Stage-1 price.
    * - `'standard'`: stronger Stage-1 speedup (`reuse_threshold=0.20`) with larger Stage-1 discount.
    *
-   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Omni, or non-H3 models.
+   * Only `'off'` or omitted is valid on Balanced, Turbo, FastH3, Prism, Singularity V3, Omni, or non-H3 models.
    */
   forecastCache?: ForecastCacheMode;
   /**

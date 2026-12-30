@@ -1105,6 +1105,7 @@ Usage:
   node workflow_minimax_h3_video.mjs --mode r2v --model minimax-h3-r2v-2stage --ref-video camera-move.mp4
   node workflow_minimax_h3_video.mjs --mode r2v --model minimax-h3-fasth3-r2v-turbo --ref-image face.jpg
   node workflow_minimax_h3_video.mjs --mode r2v --model minimax-h3-r2v-prism --ref-image face.jpg --prompt-file my_prompt.txt --disable-safe-content-filter
+  node workflow_minimax_h3_video.mjs --mode r2v --model minimax-h3-r2v-singularity-v3 --ref-image face.jpg --prompt-file my_prompt.txt --disable-safe-content-filter
 
 Modes:
   t2v    Text-to-video                     (minimax-h3-fl2va-fp8_t2v)
@@ -1128,7 +1129,9 @@ Tiers:
                 FastH3 Omni); minimax-h3-fasth3-r2v-turbo-2stage takes the same
                 request and delivers twice the canvas like Ref2VA Two-Stage
   Prism: an optional R2V model for mature themes (minimax-h3-r2v-prism);
-                768p class only (no two-stage key); needs
+                needs --disable-safe-content-filter and your own --prompt-file
+  Singularity V3: an optional R2V model for mature themes
+                (minimax-h3-r2v-singularity-v3); needs
                 --disable-safe-content-filter and your own --prompt-file
   Native 32kHz stereo audio is generated jointly and included by default;
   --no-audio returns a video without an audio track
@@ -1361,9 +1364,10 @@ async function main() {
 
   log('🎬', `Selected model: ${modelConfig.name} (${modelConfig.id})`);
   console.log();
-  // Prism is an opt-in model for mature themes, like LTX-2.3 10Eros in
-  // workflow_image_to_video.mjs: it needs the Sensitive Content Filter off, and
-  // this repository bundles no sample prompt or media for it.
+  // Prism and Singularity V3 are opt-in models for mature themes, like
+  // LTX-2.3 10Eros in workflow_image_to_video.mjs: they need the Sensitive
+  // Content Filter off, and this repository bundles no sample prompt or media
+  // for them.
   const requiresUserProvidedInputs = modelConfig.requiresDisabledSafetyFilter === true;
   if (requiresUserProvidedInputs && !OPTIONS.disableSafeContentFilter) {
     console.error(
