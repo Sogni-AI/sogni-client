@@ -1,3 +1,10 @@
+# [5.118.0](https://github.com/Sogni-AI/sogni-client/compare/v5.117.0...v5.118.0) (2026-12-30)
+
+
+### Features
+
+* **video:** support MiniMax H3 Singularity V3 alongside Prism V2 ([7469022](https://github.com/Sogni-AI/sogni-client/commit/746902277d968fdc6e4954cad1de7ccfa3f8ecc6))
+
 # [5.117.0](https://github.com/Sogni-AI/sogni-client/compare/v5.116.0...v5.117.0) (2026-12-29)
 
 
