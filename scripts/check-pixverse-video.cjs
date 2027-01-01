@@ -329,6 +329,20 @@ async function checkAssetConfigAndChatTools() {
   const sampleVideoUri = `data:video/mp4;base64,${Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]).toString('base64')}`;
   const sampleAudioUri = `data:audio/mpeg;base64,${Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]).toString('base64')}`;
 
+  // A short name resolves before the tool schema, which lists exact IDs, is checked.
+  capturedParams = undefined;
+  const shortName = await chatTools.execute({
+    id: 'call_pv_alias',
+    type: 'function',
+    function: {
+      name: 'generate_video',
+      arguments: JSON.stringify({ prompt: 'A dancer spins on a rooftop.', videoModel: 'pixverse', duration: 10 })
+    }
+  });
+  assert.equal(shortName.success, true, shortName.error);
+  assert.equal(capturedParams.modelId, MODEL_ID);
+  assert.equal(capturedParams.duration, 10);
+
   // video_to_video with pixverse-v7 skips animate-move mode and forwards referenceVideo cleanly.
   capturedParams = undefined;
   const v2vOk = await chatTools.execute({

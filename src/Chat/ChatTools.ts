@@ -36,6 +36,7 @@ import {
   MUSIC_MODEL_IDS,
   normalizeTimeSignature,
   normalizeVideoControlMode,
+  isPixverseSelector,
   PREFERRED_MODEL_IDS,
   resolveHostedToolModelSelector,
   selectBackboneModel,
@@ -306,6 +307,10 @@ class ChatToolsApi {
     }
 
     try {
+      // The tool schema lists exact model IDs, so resolve PixVerse's short names before checking it.
+      if (isPixverseSelector(args.videoModel)) {
+        args.videoModel = PREFERRED_MODEL_IDS.video.pixverseV7;
+      }
       assertHostedToolArguments(SogniTools.all, name, args);
 
       let result: ToolExecutionResult;

@@ -2732,6 +2732,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
         gptImageMaskUrl: undefined
       };
     }
+    // The request already defaults to one output. Completion tracking must count against the same number.
+    if (normalizedData.numberOfMedia === undefined) {
+      normalizedData = { ...normalizedData, numberOfMedia: 1 } as ProjectParams;
+    }
     const project = new Project({ ...normalizedData }, { api: this, logger: this.client.logger });
     this._preparingSessions.set(project.id, assertSession);
     if (normalizedData.savedUploads !== undefined) {
