@@ -8,6 +8,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const ProjectsApi = require('../dist/Projects/index.js').default;
+const createJobRequestMessage = require('../dist/Projects/createJobRequestMessage.js').default;
 const { countSeedTtsCharacters } = require('../dist/index.js');
 
 class SocketStub extends EventEmitter {
@@ -61,9 +62,58 @@ async function estimate(projects, overrides = {}) {
   });
 }
 
+// projects.create() lets `duration` win over `frames`. A quote must never be shorter than that render by
+// more than a second, and every other call must be quoted exactly as before: by its own `frames`.
+async function checkEstimateCoversSubmission(projects, socket) {
+  const options = {
+    type: 'video',
+    sampler: { allowed: [], default: null },
+    scheduler: { allowed: [], default: null }
+  };
+  const source = { referenceVideo: new Blob(['video'], { type: 'video/mp4' }), positivePrompt: '' };
+  for (const [model, fps, duration, frames, quoted, submitted, extra] of [
+    // They disagree by more than a second: quote the longer render.
+    ['pixverse-v7', 24, 60, 73, 1441, 1441],
+    ['ltx23-22b-fp8_t2v_distilled', 24, 5.1, 81, 121, 121],
+    ['wan_v2.2-14b-fp8_t2v_lightx2v', 32, 5, 49, 81, 81],
+    ['wan3.0-video', 30, 6, 91, 181, 181],
+    ['happywan', 24, 6, 73, 145, 145],
+    ['seedance-2-5', 24, 6, 97, 145, 145],
+    ['minimax-h3-fl2va-fp8_t2v', 24, 7, 124, 175, 175, { width: 1344, height: 768 }],
+    // Exact frames with a placeholder or rounded duration: unchanged.
+    ['pixverse-v7', 24, 5, 1441, 1441, 121],
+    ['minimax-h3-fl2va-fp8_t2v', 24, 7, 158, 158, 175, { width: 1344, height: 768 }],
+    ['ltx23-22b-fp8_t2v_distilled', 24, 6, 137, 137, 145],
+    ['pixverse-v7', 24, 0, 120, 120],
+    ['pixverse-v7', 24, 6, 120, 120, 145], // exactly one second apart
+    ['seedance-2-5', 0, 30, 97, 97],
+    ['ltx23-22b-fp8_t2v_distilled', 6, 6, 33, 33],
+    ['seedance-2-5', 23.976, 6, 120, 120],
+    // One field only, and sources that keep their own frame count: unchanged.
+    ['pixverse-v7', 24, undefined, 120, 120, 120],
+    ['pixverse-v7', 24, 5, undefined, 121, 121],
+    ['flashvsr_v1.1_tiny_long_bf16', 24, 60, 121, 121, 121, { ...source, upscaleResolution: 1080 }],
+    ['sam3_video_segment_fp16', 24, 60, 121, 121, undefined, { ...source, sam3VideoPrompt: { text: 'car' } }]
+  ]) {
+    const { width = 1280, height = 720 } = extra ?? {};
+    const timing = { width, height, fps, duration, frames, numberOfMedia: 1 };
+    if (submitted !== undefined) {
+      const params = { type: 'video', modelId: model, positivePrompt: 'Pan', ...timing, ...extra };
+      const [keyFrame] = createJobRequestMessage('test', params, options).keyFrames;
+      assert.equal(keyFrame.frames, submitted, `${model} submission`);
+    }
+    await projects.estimateVideoCost({ tokenType: 'spark', model, ...timing });
+    assert.equal(
+      socket.paths.at(-1),
+      `/api/v1/job-video/estimate/spark/${model}/${width}/${height}/${quoted}/${fps}`
+    );
+  }
+}
+
 async function main() {
   const client = new ClientStub();
   const projects = new ProjectsApi({ client, eip712: {} });
+  await checkEstimateCoversSubmission(projects, client.socket);
   const query0 = () => new URL(`https://socket.test${client.socket.paths.at(-1)}`).searchParams;
 
   await estimate(projects);

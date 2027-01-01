@@ -791,6 +791,13 @@ class ChatToolsApi {
       fps: (args.fps as number) || defaults.fps
     };
 
+    // A named resolution selects the PixVerse billing tier. Explicit pixels take precedence.
+    if (modelId === PREFERRED_MODEL_IDS.video.pixverseV7 && !args.width && !args.height) {
+      const target = Number(args.targetResolution);
+      const width = { 480: 854, 720: 1280, 1080: 1920, 1440: 2560 }[target];
+      if (width) Object.assign(projectParams, { width, height: target });
+    }
+
     if (args.negativePrompt && isMinimaxH3Model(modelId)) {
       throw new Error('MiniMax H3 has no negative-prompt input; put exclusions in prompt');
     }
@@ -877,6 +884,16 @@ class ChatToolsApi {
         if (localInputs.length > 1) {
           throw new Error(
             `Direct external-API video execution supports at most one inline ${mediaType}; use HTTPS references for additional ${mediaType} inputs`
+          );
+        }
+        // PixVerse numbers the uploaded clip before every URL of the same kind.
+        if (
+          modelId === PREFERRED_MODEL_IDS.video.pixverseV7 &&
+          localInputs[0] &&
+          inputs[0] !== localInputs[0]
+        ) {
+          throw new Error(
+            `PixVerse V7 requires the inline ${mediaType} first to preserve reference order. Use HTTPS URLs for all ${mediaType} references to keep this order.`
           );
         }
         if (localInputs[0])

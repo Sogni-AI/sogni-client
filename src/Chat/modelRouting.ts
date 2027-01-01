@@ -981,9 +981,6 @@ export function selectBackboneModel(
   options: SelectBackboneModelInput
 ): SelectedBackboneModel {
   const byMedia = models.filter((model) => model.media === options.mediaType);
-  if (byMedia.length === 0) {
-    throw new Error(`No ${options.mediaType} models currently available on the network`);
-  }
 
   const compatible = byMedia.filter((model) => {
     if (options.filter && !options.filter(model.id)) {
@@ -1005,8 +1002,17 @@ export function selectBackboneModel(
         selectedBy: 'requestedModel'
       };
     }
+    if (
+      options.mediaType === 'video' &&
+      options.requestedModel === PREFERRED_MODEL_IDS.video.pixverseV7
+    ) {
+      throw new Error('PixVerse V7 is unavailable for this video request.');
+    }
   }
 
+  if (byMedia.length === 0) {
+    throw new Error(`No ${options.mediaType} models currently available on the network`);
+  }
   if (compatible.length === 0) {
     if (options.workflows) {
       throw new Error(
