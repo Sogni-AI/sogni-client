@@ -339,6 +339,7 @@ if (videoToVideoProps?.videoModel && Array.isArray(videoToVideoProps.videoModel.
   // every model that supports MOV and last-frame export, including Seedance 2.6.
 }
 
+// PixVerse V7 has no edit or extend task, so neither tool offers it.
 const replaceSegmentTool = manifest.tools?.find(
   (candidate) => candidate?.function?.name === 'replace_video_segment'
 );
@@ -350,8 +351,7 @@ if (replaceSegmentModel) {
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored',
-      'pixverse-v7'
+      'happywan-prime-uncensored'
     ])
   ];
 }
@@ -366,8 +366,7 @@ if (extendVideoModel) {
       'happywan',
       'happywan-prime',
       'happywan-uncensored',
-      'happywan-prime-uncensored',
-      'pixverse-v7'
+      'happywan-prime-uncensored'
     ])
   ];
   if (extendVideoProps?.duration && typeof extendVideoProps.duration.maximum === 'number') {

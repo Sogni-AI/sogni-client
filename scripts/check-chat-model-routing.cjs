@@ -499,6 +499,14 @@ for (const alias of [
 }
 
 assert.equal(PREFERRED_MODEL_IDS.video.pixverseV7, 'pixverse-v7');
+// PixVerse V7 has no edit or extend task, so those tools must not offer it.
+assert.deepEqual(
+  SogniTools.all
+    .filter((tool) => tool.function.parameters?.properties?.videoModel?.enum?.includes('pixverse-v7'))
+    .map((tool) => tool.function.name)
+    .sort(),
+  ['animate_photo', 'generate_video', 'sound_to_video', 'video_to_video']
+);
 assert.deepEqual(getVideoDefaults(PREFERRED_MODEL_IDS.video.pixverseV7), {
   width: 1280,
   height: 720,
@@ -510,7 +518,7 @@ assert.equal(isPixverseModel('happywan'), false);
 assert.equal(isVideoModel('pixverse-v7'), true);
 assert.equal(isExternalApiVideoModel('pixverse-v7'), true);
 assert.equal(getVideoWorkflowType('pixverse-v7'), 't2v');
-for (const alias of ['pixverse', 'pixverse-v7', 'pixverse-7', 'pixverse7', 'pixverse-video']) {
+for (const alias of ['pixverse', 'pixverse-v7', 'pixverse-7', 'pixverse7', 'pixversev7', 'pixverse-video']) {
   assert.equal(resolveHostedToolModelSelector('generate_video', { videoModel: alias }), 'pixverse-v7');
   assert.equal(
     resolveHostedToolModelSelector('generate_video', { videoModel: alias, referenceImageIndices: [0] }),

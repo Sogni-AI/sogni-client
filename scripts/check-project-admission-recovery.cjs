@@ -206,6 +206,25 @@ for (const knownBy of ['live list', 'status lookup', 'invalid status response'])
   });
 }
 
+test('a project with no numberOfMedia counts one output and fails with its only job', async (t) => {
+  const f = await fixture(t, { onRequest() {} });
+  const { api } = await f.tab();
+  const { numberOfMedia, ...withoutCount } = params;
+  const project = await api.create(withoutCount);
+  await waitFor(() => f.received.length === 1, 'the request reached the server');
+  assert.equal(f.received[0].numberOfImages, 1);
+  assert.equal(project.params.numberOfMedia, 1);
+  const done = assert.rejects(project.waitForCompletion());
+  api.emit('job', {
+    type: 'error',
+    projectId: project.id,
+    jobId: 'only-job',
+    error: { code: 1, message: 'Generation failed' }
+  });
+  await done;
+  assert.equal(project.status, 'failed');
+});
+
 test('an admission found on the replacement connection cancels the retry', async (t) => {
   const f = await fixture(t);
   const { api, socket } = await f.tab();

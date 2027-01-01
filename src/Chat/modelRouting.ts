@@ -432,6 +432,22 @@ const EDIT_IMAGE_MODEL_SELECTORS: Record<string, string> = {
   'dark-beast-krea-2-general-edit-lora-v2': PREFERRED_MODEL_IDS.image.darkBeastKrea2GeneralEditV2
 };
 
+const PIXVERSE_SELECTORS: Record<string, string> = {
+  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  pixversev7: PREFERRED_MODEL_IDS.video.pixverseV7,
+  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
+};
+
+export function isPixverseSelector(value: unknown): boolean {
+  return (
+    isNonEmptyString(value) &&
+    Object.prototype.hasOwnProperty.call(PIXVERSE_SELECTORS, normalizeSelectorKey(value))
+  );
+}
+
 const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   ltx25: PREFERRED_MODEL_IDS.video.ltx25T2vDistilled,
   ltx23: PREFERRED_MODEL_IDS.video.t2v,
@@ -490,11 +506,7 @@ const TEXT_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
+  ...PIXVERSE_SELECTORS
 };
 
 const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -560,11 +572,7 @@ const IMAGE_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
+  ...PIXVERSE_SELECTORS
 };
 
 const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -603,11 +611,7 @@ const VIDEO_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
+  ...PIXVERSE_SELECTORS
 };
 
 const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
@@ -662,11 +666,7 @@ const SOUND_TO_VIDEO_MODEL_SELECTORS: Record<string, string> = {
   'happywan-turbo-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-1.0-prime-uncensored': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
   'happywan-prime-spicy': PREFERRED_MODEL_IDS.video.happywanPrimeUncensored,
-  pixverse: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-v7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-7': PREFERRED_MODEL_IDS.video.pixverseV7,
-  pixverse7: PREFERRED_MODEL_IDS.video.pixverseV7,
-  'pixverse-video': PREFERRED_MODEL_IDS.video.pixverseV7
+  ...PIXVERSE_SELECTORS
 };
 
 export function clampVariationCount(value: unknown, fallback = 1): number {
