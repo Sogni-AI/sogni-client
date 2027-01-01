@@ -1,3 +1,10 @@
+# [5.119.0](https://github.com/Sogni-AI/sogni-client/compare/v5.118.0...v5.119.0) (2027-01-01)
+
+
+### Features
+
+* **video:** accept every PixVerse V7 short name in chat video tools ([#64](https://github.com/Sogni-AI/sogni-client/issues/64)) ([be32da8](https://github.com/Sogni-AI/sogni-client/commit/be32da8a697a46df55e4a9448d451e021a7bb8bd))
+
 # [5.118.0](https://github.com/Sogni-AI/sogni-client/compare/v5.117.0...v5.118.0) (2026-12-30)
 
 
