@@ -1,3 +1,15 @@
+# [5.120.0](https://github.com/Sogni-AI/sogni-client/compare/v5.119.0...v5.120.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* **video:** never quote a video for less time than it will render ([8329553](https://github.com/Sogni-AI/sogni-client/commit/83295539cc3d73a033a44ca99428bad2938fa3d4))
+
+
+### Features
+
+* **tools:** offer PixVerse V7 in the hosted video tools ([9b8d192](https://github.com/Sogni-AI/sogni-client/commit/9b8d192b506f82461e475f54dcb9edee22c05766))
+
 # [5.119.0](https://github.com/Sogni-AI/sogni-client/compare/v5.118.0...v5.119.0) (2027-01-01)
 
 
