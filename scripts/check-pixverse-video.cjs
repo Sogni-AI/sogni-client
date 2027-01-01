@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { test } = require('node:test');
 const { EventEmitter } = require('node:events');
 const createJobRequestMessageModule = require('../dist/Projects/createJobRequestMessage.js');
 const createJobRequestMessage = createJobRequestMessageModule.default;
@@ -153,15 +154,14 @@ assert.equal(maxFusion.keyFrames[0].referenceVideoURLs.length, 5);
 assert.equal(maxFusion.keyFrames[0].referenceAudioURLs.length, 5);
 
 const maxFusionWithInline = request({
-  referenceImage: new Blob(['img'], { type: 'image/png' }),
-  referenceImageUrls: urls('image', 29, 'jpg'),
+  referenceImageUrls: urls('image', 30, 'jpg'),
   referenceVideo: new Blob(['vid'], { type: 'video/mp4' }),
   referenceVideoUrls: urls('video', 4, 'mp4'),
   referenceAudio: new Blob(['aud'], { type: 'audio/mpeg' }),
   referenceAudioUrls: urls('audio', 4, 'mp3')
 });
-assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceImage, true);
-assert.equal(maxFusionWithInline.keyFrames[0].referenceImageURLs.length, 29);
+assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceImage, undefined);
+assert.equal(maxFusionWithInline.keyFrames[0].referenceImageURLs.length, 30);
 assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceVideo, true);
 assert.equal(maxFusionWithInline.keyFrames[0].referenceVideoURLs.length, 4);
 assert.equal(maxFusionWithInline.keyFrames[0].hasReferenceAudio, true);
@@ -265,7 +265,7 @@ assert.throws(
       positivePrompt: '   ',
       numberOfMedia: 1
     }),
-  /requires a prompt or at least one media input/
+  /requires a non-empty prompt/
 );
 
 // 7. Unsupported options keep existing guards clean.
@@ -300,7 +300,52 @@ assert.throws(
 assert.throws(() => request({ smartDuration: true }), /does not support smartDuration/);
 assert.throws(() => request({ seed: 2_147_483_648 }), /0 through 2147483647/);
 
-async function checkAssetConfigAndChatTools() {
+test('PixVerse random seed matches omission', () => {
+  assert.deepEqual(request({ seed: -1 }).keyFrames[0], request().keyFrames[0]);
+  assert.equal(request({ seed: 0 }).keyFrames[0].seed, 0);
+  assert.throws(() => request({ seed: -2 }), /seed/);
+});
+
+const image = new Blob(['img'], { type: 'image/png' });
+const [imageUrl] = urls('image', 1, 'jpg');
+const [videoUrl] = urls('video', 1, 'mp4');
+const [audioUrl] = urls('audio', 1, 'mp3');
+for (const [label, params, error] of [
+  ['anchor with audio', { referenceImage: image, referenceAudioUrls: [audioUrl] }, /start-frame/],
+  ['anchor with images', { referenceImage: image, referenceImageUrls: [imageUrl] }, /start-frame/],
+  ['anchor with video', { referenceImage: image, referenceVideo: new Blob(['v']) }, /start-frame/],
+  ['blank image prompt', { positivePrompt: '', referenceImageUrls: [imageUrl] }, /non-empty prompt/],
+  ['blank anchor prompt', { positivePrompt: '  ', referenceImage: image }, /non-empty prompt/],
+  ['blank mixed prompt', { positivePrompt: '', referenceVideoUrls: [videoUrl], referenceAudioUrls: [audioUrl] }, /non-empty prompt/],
+  ['duplicate video', { referenceVideoUrls: [videoUrl, videoUrl] }, /duplicate/],
+  ['duplicate audio', { referenceAudioUrls: [audioUrl, ' ' + audioUrl] }, /duplicate/],
+  ['adaptive ratio', { ratio: 'adaptive', referenceImage: image }, /ratio/],
+  ['long prompt', { positivePrompt: 'a'.repeat(20001), referenceImage: image }, /20000/]
+]) {
+  test(`PixVerse rejects ${label} before upload`, async () => {
+    const client = Object.assign(new EventEmitter(), { socket: new EventEmitter(), logger: {} });
+    const api = new ProjectsApi({ client, eip712: {} });
+    api.getModelOptions = async () => VIDEO_OPTIONS;
+    api._processVideoAssets = async () => assert.fail('reached asset upload');
+    await assert.rejects(api.create({
+      type: 'video', modelId: MODEL_ID, positivePrompt: 'Pan', numberOfMedia: 1, ...params
+    }), error);
+  });
+}
+
+test('PixVerse accepts audio-only prompts, repeated images and supported ratios', () => {
+  request({ positivePrompt: '', referenceAudioUrls: [audioUrl] });
+  request({ positivePrompt: ' ', referenceAudio: new Blob(['a'], { type: 'audio/mpeg' }) });
+  for (const ratio of ['16:9', '9:16', '4:3', '3:4', '1:1', '2:3', '3:2', '21:9']) {
+    const frame = request({
+      ratio, positivePrompt: 'a'.repeat(20000), referenceImageUrls: [imageUrl, imageUrl]
+    }).keyFrames[0];
+    assert.deepEqual(frame.referenceImageURLs, [imageUrl, imageUrl]);
+    assert.equal(frame.ratio, ratio);
+  }
+});
+
+test('PixVerse V7 asset config and chat tools', async (t) => {
   const projectsApi = Object.create(ProjectsApi.prototype);
   projectsApi._currentNetworkType = 'fast';
   projectsApi._supportedModels = { data: [] };
@@ -310,9 +355,10 @@ async function checkAssetConfigAndChatTools() {
   assert.deepEqual(assetConfig.assets, PIXVERSE_ASSETS);
 
   let capturedParams;
+  let available = [MODEL_ID];
   const mockProjects = {
     async waitForModels() {
-      return [{ id: MODEL_ID, media: 'video', workerCount: 10 }];
+      return available.map((id) => ({ id, media: 'video', workerCount: 10 }));
     },
     async create(params) {
       capturedParams = params;
@@ -329,19 +375,23 @@ async function checkAssetConfigAndChatTools() {
   const sampleVideoUri = `data:video/mp4;base64,${Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]).toString('base64')}`;
   const sampleAudioUri = `data:audio/mpeg;base64,${Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]).toString('base64')}`;
 
+  const generate = (args, mediaContext) => {
+    capturedParams = undefined;
+    return chatTools.execute({
+      id: 'call_pv', type: 'function',
+      function: {
+        name: 'generate_video',
+        arguments: JSON.stringify({ prompt: 'Pan', videoModel: 'pixverse', ...args })
+      }
+    }, { mediaContext });
+  };
+
   // A short name resolves before the tool schema, which lists exact IDs, is checked.
-  capturedParams = undefined;
-  const shortName = await chatTools.execute({
-    id: 'call_pv_alias',
-    type: 'function',
-    function: {
-      name: 'generate_video',
-      arguments: JSON.stringify({ prompt: 'A dancer spins on a rooftop.', videoModel: 'pixverse', duration: 10 })
-    }
-  });
+  const shortName = await generate({ duration: 10, generateAudio: false });
   assert.equal(shortName.success, true, shortName.error);
   assert.equal(capturedParams.modelId, MODEL_ID);
   assert.equal(capturedParams.duration, 10);
+  assert.equal(capturedParams.generateAudio, false);
 
   // video_to_video with pixverse-v7 skips animate-move mode and forwards referenceVideo cleanly.
   capturedParams = undefined;
@@ -385,13 +435,53 @@ async function checkAssetConfigAndChatTools() {
   assert.equal(capturedParams.modelId, MODEL_ID);
   assert.equal(capturedParams.duration, 6);
   assert.equal(capturedParams.fps, 24);
-}
 
-checkAssetConfigAndChatTools()
-  .then(() =>
-    console.log('PixVerse V7 video transport, validation, asset-config, and chat-tool checks passed')
-  )
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
+  for (const [kind, mediaContext] of [
+    ['Video', { videos: [videoUrl], uploadedVideos: [sampleVideoUri, videoUrl + '?b'] }],
+    ['Audio', { audio: [audioUrl], uploadedAudio: [sampleAudioUri, audioUrl + '?b'] }]
+  ]) {
+    await t.test(`PixVerse preserves ${kind} indices or fails before project creation`, async () => {
+      const key = 'reference' + kind;
+      const url = kind === 'Video' ? videoUrl : audioUrl;
+      const run = (indices) => generate({ [key + 'Indices']: indices }, mediaContext);
+      const remote = await run([-2, 0]);
+      assert.equal(remote.success, true, remote.error);
+      assert.deepEqual(capturedParams[key + 'Urls'], [url + '?b', url]);
+      const first = await run([-1, 0, -2]);
+      assert.equal(first.success, true, first.error);
+      assert.ok(capturedParams[key] instanceof Blob);
+      assert.deepEqual(capturedParams[key + 'Urls'], [url, url + '?b']);
+      const mixed = await run([0, -1]);
+      assert.equal(mixed.success, false);
+      assert.match(mixed.error, new RegExp('inline ' + kind + '.*first', 'i'));
+      assert.equal(capturedParams, undefined);
+    });
+  }
+
+  await t.test('a named resolution sets the PixVerse size, and explicit pixels win', async () => {
+    const size = async (args) => {
+      const result = await generate(args);
+      assert.equal(result.success, true, result.error);
+      return [capturedParams.width, capturedParams.height];
+    };
+    assert.deepEqual(await size({ targetResolution: 480 }), [854, 480]);
+    assert.deepEqual(await size({ targetResolution: 1440 }), [2560, 1440]);
+    assert.deepEqual(await size({}), [1280, 720]);
+    assert.deepEqual(await size({ targetResolution: 480, width: 1920, height: 1080 }), [1920, 1080]);
   });
+
+  await t.test('unavailable explicit PixVerse fails without changing other model fallbacks', async () => {
+    available = ['ltx23-22b-fp8_t2v_distilled'];
+    const other = await generate({ videoModel: 'happywan' });
+    assert.equal(other.success, true, other.error);
+    assert.equal(capturedParams.modelId, available[0]);
+    for (const videoModel of ['pixverse', MODEL_ID, 'pixversev7']) {
+      const result = await generate({ videoModel });
+      assert.equal(result.success, false);
+      assert.match(result.error, /PixVerse.*unavailable/i);
+      assert.equal(capturedParams, undefined);
+    }
+    available = [];
+    assert.match((await generate({})).error, /PixVerse.*unavailable/i);
+  });
+});

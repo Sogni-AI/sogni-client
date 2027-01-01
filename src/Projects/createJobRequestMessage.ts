@@ -1518,6 +1518,7 @@ function validateHappywanReferenceAssets(params: VideoProjectParams): void {
  * `smartDuration` are unsupported.
  */
 export function validatePixverseReferenceAssets(params: VideoProjectParams): void {
+  const isV7 = params.modelId === 'pixverse-v7';
   for (const field of ['referenceImageUrls', 'referenceVideoUrls', 'referenceAudioUrls'] as const) {
     validateReferenceUrlArray(params[field], field);
   }
@@ -1590,11 +1591,13 @@ export function validatePixverseReferenceAssets(params: VideoProjectParams): voi
   }
   if (params.seed !== undefined) {
     const seed = Number(params.seed);
-    if (!Number.isInteger(seed) || seed < 0 || seed > 2_147_483_647) {
+    if (!Number.isInteger(seed) || seed < (isV7 ? -1 : 0) || seed > 2_147_483_647) {
       throw new ApiError(400, {
         status: 'error',
         errorCode: 0,
-        message: 'PixVerse V7 seed must be an integer from 0 through 2147483647.'
+        message: isV7
+          ? 'PixVerse V7 seed must be -1 (random) or an integer from 0 through 2147483647.'
+          : 'PixVerse V7 seed must be an integer from 0 through 2147483647.'
       });
     }
   }
@@ -1635,7 +1638,28 @@ export function validatePixverseReferenceAssets(params: VideoProjectParams): voi
       message: 'PixVerse V7 supports at most 40 total reference assets.'
     });
   }
-  if (!String(params.positivePrompt || '').trim() && totalAssets === 0) {
+  if (isV7) {
+    const invalid = (message: string): never => {
+      throw new ApiError(400, { status: 'error', errorCode: 0, message: `PixVerse V7 ${message}` });
+    };
+    if (params.referenceImage && totalAssets > 1) {
+      invalid('cannot combine a start-frame image with loose image, video, or audio references.');
+    }
+    const ratios = ['16:9', '9:16', '4:3', '3:4', '1:1', '2:3', '3:2', '21:9'];
+    if (params.ratio !== undefined && !ratios.includes(params.ratio)) {
+      invalid(`ratio must be one of ${ratios.join(', ')}.`);
+    }
+    const prompt = typeof params.positivePrompt === 'string' ? params.positivePrompt : '';
+    if (prompt.length > 20000) invalid('prompt must be 20000 characters or fewer.');
+    const audioOnly = audioCount > 0 && imageCount === 0 && videoCount === 0;
+    if (!audioOnly && !prompt.trim()) {
+      invalid('requires a non-empty prompt unless audio-only Fusion is used.');
+    }
+    for (const field of ['referenceVideoUrls', 'referenceAudioUrls'] as const) {
+      const urls = asReferenceUrlArray(params[field]).map((url) => url.trim());
+      if (new Set(urls).size !== urls.length) invalid(`${field} must not contain duplicate URLs.`);
+    }
+  } else if (!String(params.positivePrompt || '').trim() && totalAssets === 0) {
     throw new ApiError(400, {
       status: 'error',
       errorCode: 0,
@@ -2983,7 +3007,7 @@ function createJobRequestMessage(id: string, params: ProjectParams, options: Mod
     steps: params.steps,
     guidanceScale: params.guidance,
     modelID: params.modelId,
-    seed: params.seed,
+    seed: params.modelId === 'pixverse-v7' && Number(params.seed) === -1 ? undefined : params.seed,
     positivePrompt: params.positivePrompt,
     // Only include optional prompts if they have actual non-empty values
     // This allows the server to use its defaults when not specified

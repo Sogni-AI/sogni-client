@@ -119,6 +119,10 @@ import {
   isMinimaxH3ReferenceModel,
   isSegmentationModel,
   isVideoModel,
+  isVideoSegmentationModel,
+  isVideoUpscaleModel,
+  isWan3Model,
+  isWanModel,
   resultMediaEvidence,
   type ResultMediaEvidence,
   type ResultMediaKind,
@@ -696,6 +700,21 @@ function extractLoraPricing(r: EstimationResponse): Pick<
       ? { loraSurchargePct: modelQuote.loraSurchargePct }
       : {})
   };
+}
+
+/**
+ * `frames` is what gets quoted, as before. But `projects.create()` lets `duration` win when a caller
+ * sends both, so when the two differ by more than a second the longer one is quoted. A render can
+ * then never cost more than its quote. Upscales and video selection keep their source frame count.
+ */
+function estimateFrames({ model, duration, frames, fps }: VideoEstimateRequest): number {
+  if (!frames) return calculateVideoFrames(model, duration, fps);
+  if (isVideoUpscaleModel(model) || isVideoSegmentationModel(model)) return frames;
+  const oneSecond = isWan3Model(model) ? 30 : isWanModel(model) ? 16 : Number(fps ?? 24);
+  if (!(Number(duration) > 0) || !(oneSecond > 0)) return frames;
+  // A duration rounded up from exact frames is less than a second longer, so it changes nothing.
+  if (!(Number(duration) - Number(frames) / oneSecond > 1)) return frames;
+  return Math.max(frames, calculateVideoFrames(model, Number(duration), Number(fps ?? oneSecond)));
 }
 
 class ProjectsApi extends ApiGroup<ProjectApiEvents> {
@@ -4317,9 +4336,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     rejectRetiredOutputScale(params);
     validateSeedanceDraftFields(params);
     validateSeedanceFlashSize(params.model, params.width, params.height);
-    const frames = params.frames
-      ? params.frames
-      : calculateVideoFrames(params.model, params.duration, params.fps);
+    const frames = estimateFrames(params);
     const numberOfMedia = params.numberOfMedia ?? 1;
     const pathParams: Array<string | number> = [
       params.tokenType,
