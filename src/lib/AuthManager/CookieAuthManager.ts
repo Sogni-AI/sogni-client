@@ -54,6 +54,9 @@ class CookieAuthManager extends AuthManagerBase<undefined> {
 export default CookieAuthManager;
 
 export const EXPECTED_ACCOUNT_HEADER = 'X-Sogni-Expected-Account';
+// /me and the refresh find out who is signed in. Sign-out must leave the browser signed out, whoever
+// it belongs to by now: on a shared computer people click it and walk away.
+const UNCHECKED = new Set(['/v1/account/me', '/v1/account/session/refresh', '/v1/account/logout']);
 const ISSUING_GETS = new Set(['/v1/image/uploadurl', '/v1/media/uploadurl', '/v1/account/media-key']);
 
 /** @internal Capture the address before authentication yields. Socket transports have no handler. */
@@ -72,8 +75,7 @@ export function withExpectedAccount(
   if (
     !ours ||
     origin !== new URL(rest.baseUrl).origin ||
-    path === '/v1/account/me' ||
-    path === '/v1/account/session/refresh' ||
+    UNCHECKED.has(path) ||
     !(method === 'GET' ? ISSUING_GETS.has(path) : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
   )
     return init;

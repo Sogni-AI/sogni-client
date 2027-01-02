@@ -163,7 +163,8 @@ test('a site that wraps fetch and spreads the headers keeps all of them', async 
 });
 
 test('a page alone in its browser connects again for the account it now shows', async () => {
-  for (const [who, connects] of [[B, 1], [A, 0]]) {
+  // After a refused write, and when the page finds out by reading the account.
+  for (const [who, connects, refusal] of [[B, 1, true], [A, 0, true], [B, 1, false], [A, 0, false]]) {
     cookie = A;
     const sdk = await client();
     let calls = 0;
@@ -175,8 +176,10 @@ test('a page alone in its browser connects again for the account it now shows', 
     sdk.apiClient._disableSocket = false;
     cookie = who;
     respond = (r) => (r.path === me ? undefined : refused(236));
-    const writes = ['/v1/account/sso/link', '/v1/chat/runs'].map((path) => sdk.apiClient.rest.post(path));
-    for (const { reason } of await Promise.allSettled(writes)) assert.ok(changed(reason), reason);
+    if (refusal) {
+      const writes = ['/v1/account/sso/link', '/v1/chat/runs'].map((path) => sdk.apiClient.rest.post(path));
+      for (const { reason } of await Promise.allSettled(writes)) assert.ok(changed(reason), reason);
+    } else await sdk.account.me();
     await tick();
     assert.deepEqual([sdk.currentAccount.walletAddress, calls], [who, connects]);
     respond = undefined;
@@ -291,22 +294,19 @@ for (const stage of ['fallback', 'automatic']) {
   }
 }
 
-test('logout refusal follows the cookie without clearing shared auth', async () => {
-  const sdk = await client({ multiInstance: true });
-  const notifications = [];
-  const coordinator = sdk.apiClient.socket.coordinator;
-  coordinator.notify = coordinator.sendMessage = async (message) => notifications.push(message);
+test('sign-out signs the browser out, whoever it belongs to by now', async () => {
+  const sdk = await client();
   cookie = B;
-  respond = ({ path }) => (path === me ? undefined : refused());
-  await assert.rejects(sdk.account.logout(), changed);
-  assert.equal(sdk.currentAccount.walletAddress, B);
-  assert.equal(sdk.apiClient.auth.isAuthenticated, true);
-  assert.deepEqual(sdk.account.getExpectedAccountHeaders(), { [header]: B });
+  // The API refuses every request that names A.
+  respond = ({ address }) => (address ? refused() : undefined);
+  await sdk.account.logout();
   assert.deepEqual(
-    requests.map((r) => r.address),
-    [A, null]
+    requests.map((r) => [r.path, r.address]),
+    [['/v1/account/logout', null]]
   );
-  assert.ok(!notifications.some((m) => m.type === 'disconnect' || m.payload === false));
+  assert.equal(sdk.apiClient.auth.isAuthenticated, false);
+  assert.equal(sdk.currentAccount.walletAddress, undefined);
+  assert.deepEqual(sdk.account.getExpectedAccountHeaders(), {});
 });
 
 for (const stage of ['headers', 'body']) {

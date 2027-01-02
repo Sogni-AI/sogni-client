@@ -1015,15 +1015,9 @@ class AccountApi extends ApiGroup {
   }
 
   private async accountChanged(): Promise<never> {
-    this.pendingAccountCheck ??= this.readAccount(true)
-      .then((account) => {
-        // The connection still belongs to the previous account. Nothing else opens a new one.
-        if (this.client.auth.isAuthenticated) this.client.handleAuthUpdated(true);
-        return account;
-      })
-      .finally(() => {
-        this.pendingAccountCheck = undefined;
-      });
+    this.pendingAccountCheck ??= this.readAccount(true).finally(() => {
+      this.pendingAccountCheck = undefined;
+    });
     // The original request was refused even if the cookie can no longer be read.
     await this.pendingAccountCheck.catch(() => undefined);
     throw accountRefusal();
@@ -1040,10 +1034,16 @@ class AccountApi extends ApiGroup {
       ? await this.client.rest._readCookieAccount<ApiResponse<MeData>>()
       : await this.client.rest.get<ApiResponse<MeData>>('/v1/account/me');
     assertSession();
-    if (this.client.auth instanceof CookieAuthManager) {
-      this.client.auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
+    const { auth } = this.client;
+    const session = auth.sessionVersion;
+    if (auth instanceof CookieAuthManager) {
+      auth._setSessionIdentity(res.data.walletAddress.toLowerCase());
     }
     this._applyAccountRead(read, res.data);
+    // The connection still belongs to the previous account. Nothing else opens a new one.
+    if (!isNodejs && auth.isAuthenticated && auth.sessionVersion !== session) {
+      this.client.handleAuthUpdated(true);
+    }
     return res.data;
   }
 
