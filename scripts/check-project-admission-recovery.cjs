@@ -85,6 +85,7 @@ async function fixture(t, { shared = false, delayAuthentication = false, onReque
       recentlyCreatedGraceMs: 10,
       admissionConfirmationMs: 80,
       droppedConfirmationMs: 80,
+      resentConfirmationMs: 80,
       missingProjectAttempts: 1,
       missingProjectRetryMs: 0
     };
@@ -567,20 +568,82 @@ for (const [name, change] of [
   });
 }
 
-test('with the real timings, a prompt that takes 120 s to expand is never reported lost', async (t) => {
-  const f = await lostWithItsConnection(t, {
-    onRequest() {},
-    change: (request) => (request.keyFrames[0].promptExtend = true)
-  });
-  const { api } = f.requester;
+// The SDK's own waits, in real seconds, on a clock that runs 40 times faster.
+function useRealTimings(t, api) {
   api._recoveryTuning = api.realTuning;
-  // Every wait below is in real seconds on a clock that runs 40 times faster.
   const setTimer = global.setTimeout;
   const clocks = [performance, Date].map((clock) => [clock, clock.now.bind(clock), clock.now()]);
   for (const [clock, now, start] of clocks)
     t.mock.method(clock, 'now', () => start + (now() - start) * 40);
   global.setTimeout = (fn, ms, ...args) => setTimer(fn, ms / 40, ...args);
   t.after(() => (global.setTimeout = setTimer));
+}
+
+for (const [name, checkMs, change] of [
+  ['an ordinary request checked for 25 s', 25_000, undefined],
+  ['a prompt expanded for 120 s', 120_000, (request) => (request.keyFrames[0].promptExtend = true)]
+]) {
+  test('with the real timings, a resend of ' + name + ' is not reported lost', async (t) => {
+    const f = await lostWithItsConnection(t, {
+      onRequest: ({ request, live }) => void pause(checkMs).then(() => live.add(request.jobID)),
+      change
+    });
+    const { api } = f.requester;
+    useRealTimings(t, api);
+    await f.reconnected();
+    await waitFor(() => f.received.length === 1, 'sent again', 240_000);
+    await waitFor(() => !api._unadmittedRequests.has(f.project.id), 'then listed', 240_000);
+    assert.deepEqual(f.failures, []);
+    assert.equal(f.project.finished, false);
+    assert.equal(f.received.length, 1);
+  });
+}
+
+test('with the real timings, a resend that is lost too is reported within a minute', async (t) => {
+  const f = await lostWithItsConnection(t, { onRequest() {} });
+  useRealTimings(t, f.requester.api);
+  await f.reconnected();
+  await waitFor(() => f.received.length === 1, 'sent again', 60_000);
+  await pause(25_000);
+  assert.deepEqual(f.failures, []);
+  await waitFor(() => f.project.finished, 'reported', 35_000);
+  assert.equal(f.failures.length, 1);
+  assert.equal(f.received.length, 1);
+});
+
+test('with the real timings, a request refused by a restart is not reported lost', async (t) => {
+  const f = await fixture(t, {
+    onRequest({ request, peer, live }) {
+      if (f.received.length > 1) return void pause(25_000).then(() => live.add(request.jobID));
+      peer.send(
+        frame('jobError', {
+          jobID: request.jobID,
+          isFromWorker: false,
+          error: '1001',
+          error_message: 'Server restarting'
+        })
+      );
+      setImmediate(() => peer.close(1001, 'Server restarting'));
+    }
+  });
+  const { api } = await f.tab();
+  useRealTimings(t, api);
+  const failures = [];
+  api.on('project', (event) => event.type === 'error' && failures.push(event));
+  const project = await api.create(params);
+  await waitFor(() => f.received.length === 2, 'sent again after the restart', 120_000);
+  await pause(60_000);
+  assert.deepEqual(failures, []);
+  assert.equal(project.finished, false);
+});
+
+test('with the real timings, a prompt that takes 120 s to expand is never reported lost', async (t) => {
+  const f = await lostWithItsConnection(t, {
+    onRequest() {},
+    change: (request) => (request.keyFrames[0].promptExtend = true)
+  });
+  const { api } = f.requester;
+  useRealTimings(t, api);
   await f.reconnected();
   await pause(120_000);
   assert.equal(f.received.length, 0, 'nothing was sent again during the expansion');
@@ -618,12 +681,18 @@ test('an original that finished during the absence delivers its result', async (
   assert.deepEqual(f.failures, []);
 });
 
-for (const isRunning of [true, false]) {
+for (const [code, isRunning] of [
+  [4037, true],
+  [4037, false],
+  [4012, true]
+]) {
   test(
-    'a resend answered "id already used" ' +
+    'a resend answered ' +
+      code +
+      ', id already used, ' +
       (isRunning ? 'follows the original' : 'reports the loss once nothing is found'),
     async (t) => {
-      // The server answers with the error, then closes.
+      // The server answers with the error. 4037 also closes the connection.
       const f = await lostWithItsConnection(t, {
         onRequest({ request, peer, state }) {
           if (isRunning)
@@ -632,15 +701,16 @@ for (const isRunning of [true, false]) {
             frame('jobError', {
               jobID: request.jobID,
               isFromWorker: false,
-              error: '4037',
+              error: String(code),
               error_message: 'Malformed job request, cannot reuse jobID'
             })
           );
-          peer.close(4037, 'Malformed job request, cannot reuse jobID');
+          if (code === 4037) peer.close(4037, 'Malformed job request, cannot reuse jobID');
         }
       });
       await f.reconnected();
-      await waitFor(() => f.peers.length === 3, 'reconnected after the answer');
+      if (code === 4037) await waitFor(() => f.peers.length === 3, 'reconnected after the answer');
+      else await waitFor(() => f.received.length === 1, 'sent again');
       if (isRunning) {
         await pause(500);
         assert.equal(f.project.finished, false);
