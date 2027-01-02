@@ -1297,14 +1297,15 @@ class AccountApi extends ApiGroup {
     amount: number | string,
     provider: string = 'base'
   ): Promise<void> {
-    return this._deposit(password, amount, provider, 1);
+    return this._deposit(password, amount, provider, 1, captureRequestSession(this.client.auth));
   }
 
   private async _deposit(
     password: string,
     amount: number | string,
-    provider: string = 'base',
-    attemptCount: number = 1
+    provider: string,
+    attemptCount: number,
+    assertSession: () => void
   ): Promise<void> {
     const weiAmount = parsePositiveTokenAmount(amount);
     const wallet = this.getWallet(this.currentAccount.username!, password);
@@ -1333,7 +1334,9 @@ class AccountApi extends ApiGroup {
             throw error;
           }
           await delay(10000); // Wait for the approval transaction to be processed
-          await this._deposit(password, amount, provider, attemptCount + 1);
+          // Somebody else may have signed in meanwhile. Never deposit from their wallet.
+          assertSession();
+          await this._deposit(password, amount, provider, attemptCount + 1, assertSession);
           return;
         }
         throw error;
