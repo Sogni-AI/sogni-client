@@ -3,6 +3,7 @@ import type { SocketMessageMap } from './messages.js';
 import type { SocketEventMap } from './events.js';
 import type { Logger } from '../../lib/DefaultLogger.js';
 import getUUID from '../../lib/getUUID.js';
+import { isBrowserCookie } from '../../lib/AuthManager/CookieAuthManager.js';
 
 /** Shared by direct socket sends and requests forwarded by another browser tab. */
 export const SEND_READY_TIMEOUT_MS = 30_000;
@@ -63,6 +64,9 @@ export async function sendPreparedProject(
   let removeReady = () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   let rejectReady: (reason: unknown) => void = () => {};
+  const offSession = isBrowserCookie(transport.auth)
+    ? transport.auth._watchSession((error) => rejectReady(error))
+    : undefined;
   const abort = () => {
     rejectReady(signal.reason);
     try {
@@ -122,6 +126,7 @@ export async function sendPreparedProject(
     if (!response.ok) throw new Error(`Project submission refused (HTTP ${response.status})`);
   } finally {
     clearTimeout(timer);
+    offSession?.();
     removeReady();
     signal.removeEventListener('abort', abort);
   }

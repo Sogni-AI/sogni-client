@@ -2,6 +2,7 @@ import getUUID from '../../../lib/getUUID.js';
 import { Logger } from '../../../lib/DefaultLogger.js';
 import { MessageDeliveryUncertainError, SEND_READY_TIMEOUT_MS } from '../requestDelivery.js';
 import { redactMediaKey } from '../../../lib/mediaEncryption/redact.js';
+import { RequestSessionError } from '../../../lib/requestSession.js';
 
 const PRIMARY_HEARTBEAT_INTERVAL = 2000;
 const PRIMARY_TIMEOUT = 4000;
@@ -56,7 +57,7 @@ interface RequestMessage {
 
 interface RequestAckMessage {
   type: MessageType.REQUEST_ACK;
-  payload: { id: string; error?: any; connectionId?: string };
+  payload: { id: string; error?: any; connectionId?: string; accountChanged?: true };
 }
 
 type Message =
@@ -467,7 +468,12 @@ class ChannelCoordinator<M extends { type: string }, N> {
         this.send(
           {
             type: MessageType.REQUEST_ACK,
-            payload: { id: envelope.id, error }
+            payload: {
+              id: envelope.id,
+              error,
+              ...(error instanceof RequestSessionError &&
+                error.reason === 'accountChanged' && { accountChanged: true as const })
+            }
           },
           envelope.senderId
         );
@@ -477,7 +483,11 @@ class ChannelCoordinator<M extends { type: string }, N> {
   private handleRequestAck(message: RequestAckMessage) {
     const ackCallback = this.ackCallbacks[message.payload.id];
     if (ackCallback) {
-      ackCallback(message.payload.error, message.payload.connectionId);
+      // Structured cloning an Error loses its custom class and reason.
+      const error = message.payload.accountChanged
+        ? new RequestSessionError(message.payload.error.message, 'accountChanged')
+        : message.payload.error;
+      ackCallback(error, message.payload.connectionId);
       delete this.ackCallbacks[message.payload.id];
     }
   }

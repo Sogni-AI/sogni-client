@@ -10,7 +10,7 @@ interface AuthManagerEvents {
 abstract class AuthManagerBase<AuthData = never> extends TypedEventEmitter<AuthManagerEvents> {
   protected _logger: Logger;
   private _sessionVersion = 0;
-  private _sessionIdentity?: string;
+  protected _sessionIdentity?: string;
   private _closed = false;
   private documentSession?: { version: number; receipt: string };
   private reloading = false;

@@ -49,7 +49,8 @@ import {
   TrialEligibilityResponseData
 } from './subscription.types.js';
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
-import { captureRequestSession } from '../lib/requestSession.js';
+import { captureRequestSession, RequestSessionError } from '../lib/requestSession.js';
+import { EXPECTED_ACCOUNT_HEADER, isBrowserCookie } from '../lib/AuthManager/CookieAuthManager.js';
 import { MaxUint256, parseEther, pbkdf2, toUtf8Bytes, Wallet } from 'ethers';
 import { decodeToken } from '../lib/utils/index.js';
 import { ApiError, ApiResponse } from '../ApiClient/index.js';
@@ -186,6 +187,15 @@ class AccountApi extends ApiGroup {
     this.client.on('disconnected', this.handleServerDisconnected.bind(this));
     this.client.auth.on('updated', this.handleAuthUpdated.bind(this));
     this.client.auth.on('sessionChanged', this.clearChangedAccountSession.bind(this));
+    const auth = this.client.auth;
+    if (isBrowserCookie(auth)) auth._readAccount = () => this.me();
+  }
+
+  /** Headers for a site's own cookie-authenticated writes to the Sogni API. */
+  getExpectedAccountHeaders(): Record<string, string> {
+    const auth = this.client.auth;
+    const address = isBrowserCookie(auth) && auth._expectedAccount;
+    return address ? { [EXPECTED_ACCOUNT_HEADER]: address } : {};
   }
 
   private handleBalanceUpdate(data: Balances) {
@@ -904,6 +914,18 @@ class AccountApi extends ApiGroup {
     try {
       await this.client.rest.post('/v1/account/logout');
     } catch (e) {
+      const auth = this.client.auth;
+      if (isBrowserCookie(auth) && e instanceof RequestSessionError && e.reason === 'accountChanged') {
+        assertSession();
+        auth._localSignOut = true;
+        try {
+          auth.clear();
+        } finally {
+          auth._localSignOut = false;
+        }
+        this.client.logger.warn('Another account is signed in to this browser.');
+        return;
+      }
       if (e instanceof ApiError && e.status === 401) {
         this.client.logger.warn('Failed to logout, probably already logged out');
         return;

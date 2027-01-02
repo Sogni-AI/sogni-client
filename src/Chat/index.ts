@@ -39,7 +39,7 @@ import {
 import { apiErrorExtras, parseRetryAfterHeader } from '../lib/apiErrorFields.js';
 import getUUID from '../lib/getUUID.js';
 import { captureRequestSession } from '../lib/requestSession.js';
-import { fetchWithCredentials } from '../lib/fetchWithCredentials.js';
+import { fetchApi } from '../lib/RestClient.js';
 import type ProjectsApi from '../Projects/index.js';
 import { mediaInputToInlineDataUri } from '../lib/mediaValidation.js';
 import { workloadAttributionToWireFields } from '../lib/attribution.js';
@@ -705,7 +705,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
       const request = this.client.auth.renderRequest?.(path, options) ?? options;
       const authenticated = await this.client.auth.authenticateRequest(request);
       assertSession();
-      const response = await fetchWithCredentials(url, {
+      const response = await fetchApi(this.client.rest, url, {
         ...authenticated,
         signal: controller.signal
       });

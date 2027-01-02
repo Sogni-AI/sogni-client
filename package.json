@@ -122,6 +122,7 @@
     "test:project-cancellation": "npm run build && node scripts/check-project-cancellation.cjs",
     "test:project-request-session": "npm run build && node scripts/check-project-request-session.cjs",
     "test:auth-session": "npm run build && node scripts/check-auth-session.cjs",
+    "test:expected-account": "npm run build && node scripts/check-expected-account.cjs",
     "test:uuid": "npm run build && node scripts/check-uuid.cjs",
     "test:account-permits": "npm run build && node scripts/check-account-permits.cjs",
     "test:account-login": "npm run build && node scripts/check-account-login.cjs",

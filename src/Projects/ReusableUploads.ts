@@ -1,4 +1,6 @@
 import type RestClient from '../lib/RestClient.js';
+import { isBrowserCookie } from '../lib/AuthManager/CookieAuthManager.js';
+import { RequestSessionError } from '../lib/requestSession.js';
 import { ApiError, type ApiResponse } from '../ApiClient/index.js';
 import { isNetworkUploadError, isR2UploadUrl } from './uploadFallback.js';
 
@@ -71,7 +73,10 @@ export default class ReusableUploads {
   }
 
   private assertSession(session: number) {
-    if (session !== this.session) throw new Error('The account changed. Select the upload again.');
+    if (session === this.session) return;
+    const message = 'The account changed. Select the upload again.';
+    if (isBrowserCookie(this.rest.auth)) throw new RequestSessionError(message, 'accountChanged');
+    throw new Error(message);
   }
 
   private canAutomaticallySave(): Promise<boolean> {

@@ -7,7 +7,8 @@ import {
 import { Logger } from '../../../lib/DefaultLogger.js';
 import WebSocketClient from '../index.js';
 import RestClient from '../../../lib/RestClient.js';
-import { captureRequestSession } from '../../../lib/requestSession.js';
+import { accountChanged, captureRequestSession } from '../../../lib/requestSession.js';
+import { isBrowserCookie } from '../../../lib/AuthManager/CookieAuthManager.js';
 import { SocketEventMap } from '../events.js';
 import { MessageType, SocketMessageMap } from '../messages.js';
 import ChannelCoordinator from './ChannelCoordinator.js';
@@ -34,6 +35,7 @@ interface SocketSend<T extends MessageType = MessageType> {
   payload: { type: T; data: SocketMessageMap[T] };
   sessionId?: string;
   recovery?: true;
+  expectedAccount?: string;
 }
 
 interface SocketConnect {
@@ -68,12 +70,14 @@ interface EventNotification<T extends keyof SocketEventMap = keyof SocketEventMa
   payload: { type: T; data: SocketEventMap[T] };
   sessionId?: string;
   connectionId?: string;
+  address?: string;
 }
 
 interface AuthStateChanged {
   type: 'auth-state-changed';
   payload: boolean;
   sessionChanged?: boolean;
+  address?: string;
 }
 
 type Notification =
@@ -116,6 +120,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   private _sessionVersion?: number;
   private _sessionId: string | null = null;
   private _sharedConnection?: { primaryId: string; id: string };
+  private mismatch?: { connection: string; attempts: number };
   private _staleSessionIds = new Set<string>();
   private _sessionRequestId?: string;
   private _contextRequest?: Promise<void>;
@@ -186,10 +191,14 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     });
     const offUpdated = this.auth.on('updated', this.handleAuthUpdated.bind(this));
     const offSession = this.auth.on('sessionChanged', () => {
+      // A late tab can join the account the primary already has. Its marker
+      // still belongs to that primary, so allow a fresh context request for it.
+      if (this.mismatch) this._sessionId = null;
       this.syncSessionContext();
       this.coordinator.notify({
         type: 'auth-state-changed',
         payload: this.auth.isAuthenticated,
+        ...(isBrowserCookie(this.auth) && { address: this.auth._expectedAccount }),
         sessionChanged: true
       });
     });
@@ -211,7 +220,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   get isConnected() {
     return this.coordinator.isPrimary
       ? this.socketClient.isConnected
-      : this._wantConnected &&
+      : this._wantConnected && !this.mismatch &&
           (!!this._sessionId ||
             (!this._legacySessionUnsafe &&
               this._legacySessionVersion === this.auth.sessionVersion));
@@ -225,7 +234,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   get _admissionConnection(): string | undefined {
     if (this.coordinator.isPrimary) return this.socketClient._admissionConnection;
     const shared = this._sharedConnection;
-    return shared && shared.primaryId === this.coordinator.currentPrimaryId ? shared.id : undefined;
+    return !this.mismatch && shared && shared.primaryId === this.coordinator.currentPrimaryId
+      ? shared.id : undefined;
   }
 
   /** @internal */
@@ -237,7 +247,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   _renewAdmissionConnection(connectionId: string) {
     if (this.coordinator.isPrimary) {
       this.socketClient._renewAdmissionConnection(connectionId);
-    } else if (this._admissionConnection === connectionId && this._sessionId) {
+    } else if (this._sharedConnection?.id === connectionId &&
+        this._sharedConnection.primaryId === this.coordinator.currentPrimaryId && this._sessionId) {
       void this.coordinator
         .sendMessage(
           { type: 'renew-connection', sessionId: this._sessionId, connectionId },
@@ -303,6 +314,10 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
   async disconnect() {
     if (this._disposed) return;
     this._wantConnected = false;
+    if (isBrowserCookie(this.auth) && this.auth._localSignOut) {
+      if (this.coordinator.isPrimary) this.socketClient.disconnect();
+      return;
+    }
     await this.coordinator.isReady();
     if (this._disposed) return;
     if (this.coordinator.isPrimary) {
@@ -402,6 +417,14 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       payload: { type: messageType, data },
       ...(this._sessionId ? { sessionId: this._sessionId } : {})
     };
+    if (isBrowserCookie(this.auth) && this.auth._expectedAccount) {
+      if (this.mismatch) {
+        if (this.auth._checkingAccount) await this.auth._recheckAccount();
+        assertSession();
+        throw new Error('Could not connect to the signed-in account.');
+      }
+      forward.expectedAccount = this.auth._expectedAccount;
+    }
     // The coordinator calls this after any election. A primary with no advertised
     // connection can always deliver socket-send. The optional marker also lets an
     // updated primary recognize the retry while its socket is still connecting.
@@ -418,6 +441,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       if (optedIn && typeof connectionId === 'string')
         submissionConnections.set(data as object, connectionId);
     } catch (error) {
+      if (isBrowserCookie(this.auth)) assertSession();
       if (
         boundedPrimary &&
         error instanceof MessageDeliveryUncertainError &&
@@ -440,11 +464,12 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
           throw new Error('Your account changed. Reload this tab before submitting more requests.');
         }
         if (message.sessionId && message.sessionId !== this._sessionId) {
+          if (isBrowserCookie(this.auth)) throw accountChanged();
           throw new Error('The account changed. Submit this request again.');
         }
         if (message.recovery || message.type === 'socket-resend')
           recoveryRequests.add(message.payload.data as object);
-        await this.socketClient.send(message.payload.type, message.payload.data, deadline);
+        await this.socketClient.send(message.payload.type, message.payload.data, deadline, message.expectedAccount);
         const receipt = submissionConnections.get(message.payload.data as object);
         return typeof receipt === 'string' ? receipt : undefined;
       }
@@ -479,7 +504,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
               type: 'connected',
               data: { network: this.socketClient.supernetType }
             },
-            connectionId: this.socketClient._admissionConnection
+            connectionId: this.socketClient._admissionConnection,
+            ...(isBrowserCookie(this.auth) && { address: this.socketClient._socketAddress })
           });
           // Same live-only forwarding applies to balance: replay the last
           // value the primary saw, or the joining tab keeps the default
@@ -548,6 +574,26 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
     }
   }
 
+  private async checkSharedAccount(connection: string, auth: CookieAuthManager) {
+    if (this.mismatch?.connection === connection) return;
+    const mismatch = { connection, attempts: (this.mismatch?.attempts ?? 0) + 1 };
+    this.mismatch = mismatch;
+    try {
+      if (mismatch.attempts === 1) await auth._recheckAccount();
+      if (this.mismatch !== mismatch || this._disposed) return;
+      if (mismatch.attempts <= 2) {
+        this._renewAdmissionConnection(connection);
+        return;
+      }
+    } catch (error) {
+      if (this.mismatch !== mismatch || this._disposed) return;
+      this._logger.debug('Shared socket account verification failed', error);
+    }
+    const reason = 'Could not connect to the signed-in account.';
+    this._logger.error(reason);
+    this.emit('disconnected', { code: 1000, reason });
+  }
+
   private async handleNotification(notification: Notification, senderId: string) {
     if (this._disposed) return;
     this._logger.debug('Received notification', notification.type);
@@ -591,11 +637,20 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
           this._sharedConnection = notification.connectionId
             ? { primaryId: senderId, id: notification.connectionId }
             : undefined;
+          if (notification.connectionId && isBrowserCookie(this.auth)) {
+            if (this.auth._differentAccount(notification.address)) {
+              return this.checkSharedAccount(notification.connectionId, this.auth);
+            }
+            this.mismatch = undefined;
+          }
         }
+        if (this.mismatch && notification.payload.type !== 'disconnected') return;
         this.emit(notification.payload.type, notification.payload.data);
         return;
       }
       case 'auth-state-changed': {
+        if (notification.sessionChanged && notification.address && isBrowserCookie(this.auth) &&
+            this.auth._expectedAccount && !this.auth._differentAccount(notification.address)) return;
         // Auth listeners run synchronously. Apply this notification locally once.
         this._applyingPeerAuth = true;
         try {
@@ -638,6 +693,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
 
   private handleSocketEvent(eventType: keyof SocketEventMap, payload: any) {
     if (this._disposed) return;
+    if (isBrowserCookie(this.auth) && !this.auth.isAuthenticated && !this._wantConnected) return;
     if (this.coordinator.isPrimary) {
       this.syncSessionContext();
       if (eventType === 'balanceUpdate') {
@@ -661,7 +717,8 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
         type: 'socket-event',
         sessionId: this._sessionId ?? undefined,
         ...(eventType === 'authenticated' && {
-          connectionId: this.socketClient._admissionConnection
+          connectionId: this.socketClient._admissionConnection,
+          ...(isBrowserCookie(this.auth) && { address: this.socketClient._socketAddress })
         }),
         payload: { type: eventType, data: payload }
       });
@@ -671,7 +728,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
 
   private handleAuthUpdated(isAuthenticated: boolean) {
     this.syncSessionContext();
-    if (this._applyingPeerAuth) return;
+    if (this._applyingPeerAuth || (isBrowserCookie(this.auth) && this.auth._localSignOut)) return;
     this.coordinator.notify({
       type: 'auth-state-changed',
       payload: isAuthenticated
@@ -687,6 +744,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
       if (this._sessionId) this._staleSessionIds.add(this._sessionId);
       this._sessionVersion = version;
       this._sessionId = null;
+      this.mismatch = undefined;
       this._sharedConnection = undefined;
       this._sessionRequestId = undefined;
       this._contextRequest = undefined;
@@ -700,6 +758,7 @@ class BrowserWebSocketClient extends RestClient<SocketEventMap> implements IWebS
 
   private handleRoleChange(isPrimary: boolean) {
     if (this._disposed) return;
+    this.mismatch = undefined;
     this._sharedConnection = undefined;
     // Promoted to primary (e.g. previous primary died and we won the
     // re-election): if the consumer wants the session open, open the

@@ -200,6 +200,14 @@ class ApiClient extends TypedEventEmitter<ApiClientEvents> {
     }
     this._disableSocket = disableSocket;
     this._auth.on('updated', this.handleAuthUpdated.bind(this));
+    if (supportMultiInstance) {
+      this._auth.on('sessionChanged', () => {
+        // Finish clearing the previous account's streams before closing its writer.
+        queueMicrotask(() => {
+          if (this.auth.isAuthenticated) this.handleAuthUpdated(true);
+        });
+      });
+    }
     this._socket.on('connected', this.handleSocketConnect.bind(this));
     this._socket.on('authenticated', this.handleSocketAuthenticated.bind(this));
     this._socket.on('disconnected', this.handleSocketDisconnect.bind(this));

@@ -19,7 +19,8 @@ import {
 import getUUID from '../../lib/getUUID.js';
 import { Logger } from '../../lib/DefaultLogger.js';
 import { AuthManager } from '../../lib/AuthManager/index.js';
-import { captureRequestSession } from '../../lib/requestSession.js';
+import { accountChanged, captureRequestSession } from '../../lib/requestSession.js';
+import CookieAuthManager, { isBrowserCookie } from '../../lib/AuthManager/CookieAuthManager.js';
 import {
   normalizeSocketEventSubscriptionUpdate,
   serializeSocketEventSubscriptions,
@@ -67,6 +68,9 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   private _pingInterval: NodeJS.Timeout | null = null;
   /** The socket the server has sent `authenticated` on, i.e. one that accepts work. */
   private _authenticatedSocket: WebSocket | null = null;
+  private authenticatedAddress?: string;
+  private mismatchSession?: number;
+  private mismatchAttempts = 0;
   private _connectionId?: string;
   private _renewalTimer?: ReturnType<typeof setTimeout>;
   private _connectionSessionVersion?: number;
@@ -326,6 +330,11 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   }
 
   /** @internal */
+  get _socketAddress() {
+    return this.isReadyForWork() ? this.authenticatedAddress : undefined;
+  }
+
+  /** @internal */
   get _admissionConnection(): string | undefined {
     return this.isReadyForWork() ? (this._connectionId ??= getUUID()) : undefined;
   }
@@ -376,6 +385,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
         clearInterval(poll);
         offAuthenticated();
         offDisconnected();
+        offSession?.();
         if (error) reject(error);
         else if (this.socket) resolve(this.socket);
         else reject(new Error('WebSocket not connected'));
@@ -401,6 +411,7 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       const offDisconnected = this.on('disconnected', () => {
         if (!this._reconnectExpected) finish(new Error('WebSocket connection failed'));
       });
+      const offSession = isBrowserCookie(this.auth) ? this.auth._watchSession(finish) : undefined;
     });
   }
 
@@ -461,6 +472,33 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
     this._logger.error('WebSocket connection error', match ? { status: Number(match[1]) } : {});
   }
 
+  private async rejectConnection(source: WebSocket, auth: CookieAuthManager) {
+    // Retire the writer immediately, including the open-socket fallback and queued frames.
+    source.onclose = null;
+    this.disconnect();
+    this._reconnectExpected = true;
+    const generation = this._connectGeneration;
+    const session = auth.sessionVersion;
+    if (this.mismatchSession !== session) this.mismatchAttempts = 0;
+    this.mismatchSession = session;
+    try {
+      if (!this.mismatchAttempts) await auth._recheckAccount();
+      // A new session owns its own connection. Never carry these sends across.
+      if (generation !== this._connectGeneration || session !== auth.sessionVersion) return;
+      if (this.mismatchAttempts++ < 2) {
+        await this.connect();
+        return;
+      }
+    } catch (error) {
+      if (this._disposed || session !== auth.sessionVersion) return;
+      this._logger.debug('Socket account verification failed', error);
+    }
+    this._reconnectExpected = false;
+    const reason = 'Could not connect to the signed-in account.';
+    this._logger.error(reason);
+    this.emit('disconnected', { code: 1000, reason });
+  }
+
   private handleMessage(e: MessageEvent) {
     const source = this.socket;
     if (!source || e.target !== source || !this.isConnected) return;
@@ -492,6 +530,14 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
             payload[idKey] = payload[idKey].toUpperCase();
           }
         });
+        if (data.type === 'authenticated' && isBrowserCookie(this.auth)) {
+          if (this.auth._differentAccount(payload.address)) {
+            await this.rejectConnection(source, this.auth);
+            return;
+          }
+          this.mismatchAttempts = 0;
+          this.authenticatedAddress = payload.address;
+        }
         this._logger.debug('WebSocket:', data.type, payload);
         if (data.type === 'authenticated' && source === this.socket) {
           this._authenticatedSocket = this.socket;
@@ -509,7 +555,8 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
   async send<T extends MessageType>(
     messageType: T,
     data: SocketMessageMap[T],
-    deadline = Date.now() + SEND_READY_TIMEOUT_MS
+    deadline = Date.now() + SEND_READY_TIMEOUT_MS,
+    expectedAccount?: string
   ): Promise<void> {
     const assertSession = captureRequestSession(this.auth);
     const signal = messageType === 'jobRequest' && submissionSignals.get(data as object);
@@ -537,13 +584,21 @@ class WebSocketClient extends RestClient<SocketEventMap> implements IWebSocketCl
       (data as SocketMessageMap['jobRequest']).retainFailureMessage === true;
     let socket: WebSocket;
     do {
-      socket = await this.waitForConnection(remaining(), recoverAdmission);
+      const needsAddress =
+        isBrowserCookie(this.auth) && !!(this.auth._expectedAccount || expectedAccount);
+      socket = await this.waitForConnection(remaining(), recoverAdmission || needsAddress);
       if (this._disposed) throw new Error('WebSocket client disposed');
       assertSession();
       remaining();
       // A close or a replacement can win the promise continuation. Sending on
       // CLOSING silently discards the frame and acknowledges it to a forwarding tab.
     } while (socket !== this.socket || socket.readyState !== WebSocket.OPEN);
+    if (
+      expectedAccount &&
+      this._socketAddress &&
+      expectedAccount.toLowerCase() !== this._socketAddress.toLowerCase()
+    )
+      throw accountChanged();
     this._logger.debug('WebSocket send:', messageType, redactMediaKey(data));
     cancellableRequests.get(data as object)?.throwIfAborted();
     socket.send(frame);

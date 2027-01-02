@@ -18,7 +18,9 @@
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
 import { ApiError } from '../ApiClient/index.js';
 import { apiErrorExtras } from '../lib/apiErrorFields.js';
-import { fetchWithCredentials } from '../lib/fetchWithCredentials.js';
+import { fetchApi } from '../lib/RestClient.js';
+import { isBrowserCookie } from '../lib/AuthManager/CookieAuthManager.js';
+import { captureRequestSession } from '../lib/requestSession.js';
 import {
   GetReplayRecordResult,
   ListReplayRecordsOptions,
@@ -135,9 +137,11 @@ class ReplayApi extends ApiGroup {
   }
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
+    const check = isBrowserCookie(this.client.auth) && captureRequestSession(this.client.auth);
     const url = new URL(path, this.client.rest.baseUrl).toString();
     const authenticated = await this.client.auth.authenticateRequest(options);
-    return fetchWithCredentials(url, authenticated);
+    if (check) check();
+    return fetchApi(this.client.rest, url, authenticated);
   }
 
   private async toApiError(response: Response): Promise<ApiError> {

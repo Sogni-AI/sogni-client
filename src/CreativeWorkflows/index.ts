@@ -1,7 +1,9 @@
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
 import { ApiError, ApiResponse } from '../ApiClient/index.js';
 import { apiErrorExtras } from '../lib/apiErrorFields.js';
-import { fetchWithCredentials } from '../lib/fetchWithCredentials.js';
+import { fetchApi } from '../lib/RestClient.js';
+import { isBrowserCookie } from '../lib/AuthManager/CookieAuthManager.js';
+import { captureRequestSession } from '../lib/requestSession.js';
 import CreativeWorkflowTemplatesApi from './Templates/index.js';
 import {
   CreativeWorkflowRecord,
@@ -410,9 +412,11 @@ class CreativeWorkflowsApi extends ApiGroup {
   }
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
+    const check = isBrowserCookie(this.client.auth) && captureRequestSession(this.client.auth);
     const url = new URL(path, this.client.rest.baseUrl).toString();
     const authenticated = await this.client.auth.authenticateRequest(this.client.auth.renderRequest?.(path, options) ?? options);
-    return fetchWithCredentials(url, authenticated);
+    if (check) check();
+    return fetchApi(this.client.rest, url, authenticated);
   }
 
   private async toApiError(response: Response): Promise<ApiError> {

@@ -19,6 +19,10 @@ export class RequestSessionError extends Error {
   }
 }
 
+export function accountChanged(message = ACCOUNT_CHANGED_MESSAGE) {
+  return new RequestSessionError(message, 'accountChanged');
+}
+
 /** Keeps asynchronous request preparation attached to its initiating sign-in session. */
 export function captureRequestSession(
   auth: AuthManager | undefined,
@@ -28,6 +32,6 @@ export function captureRequestSession(
   return () => {
     if (auth?.sessionVersion === session) return;
     if (auth?.closed) throw new RequestSessionError(CLIENT_CLOSED_MESSAGE, 'clientClosed');
-    throw new RequestSessionError(message, 'accountChanged');
+    throw accountChanged(message);
   };
 }

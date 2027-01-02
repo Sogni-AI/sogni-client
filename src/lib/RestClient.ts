@@ -3,7 +3,8 @@ import TypedEventEmitter, { EventMap } from './TypedEventEmitter.js';
 import { JSONValue } from '../types/json.js';
 import { Logger } from './DefaultLogger.js';
 import { AuthManager } from './AuthManager/index.js';
-import { captureRequestSession } from './requestSession.js';
+import { EXPECTED_ACCOUNT_HEADER, isBrowserCookie } from './AuthManager/CookieAuthManager.js';
+import { accountChanged, captureRequestSession } from './requestSession.js';
 import { fetchWithCredentials } from './fetchWithCredentials.js';
 import { MEDIA_CAPABILITY, MEDIA_CAPABILITY_HEADER } from './mediaEncryption/capability.js';
 
@@ -18,6 +19,52 @@ interface RestPostOptions {
 
 const PLAIN_TEXT_ERROR_MAX_LENGTH = 500;
 const ERROR_BODY_EXCERPT_LENGTH = 200;
+
+const ISSUING_GETS = new Set(['/v1/image/uploadurl', '/v1/media/uploadurl', '/v1/account/media-key']);
+
+/** @internal Only the API transport can attach an address. Socket HTTP uses the same credentials. */
+export function fetchApi(rest: Pick<RestClient, 'auth' | 'baseUrl'>, url: string, init: RequestInit) {
+  const auth = rest.auth;
+  // Both socket clients extend RestClient for calls to the Socket host.
+  if (
+    !isBrowserCookie(auth) ||
+    !auth._expectedAccount ||
+    Object.getPrototypeOf(rest) !== RestClient.prototype
+  )
+    return fetchWithCredentials(url, init);
+  const { origin, hostname, protocol, pathname } = new URL(url);
+  const path = pathname.toLowerCase().replace(/\/+$/, '');
+  const method = init.method?.toUpperCase() || 'GET';
+  const trusted =
+    (protocol === 'https:' && (hostname === 'sogni.ai' || hostname.endsWith('.sogni.ai'))) ||
+    (typeof location !== 'undefined' && origin === location.origin) ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  const write = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  if (
+    !trusted ||
+    origin !== new URL(rest.baseUrl).origin ||
+    !(write || (method === 'GET' && ISSUING_GETS.has(path))) ||
+    (method === 'POST' && path === '/v1/account/session/refresh')
+  ) return fetchWithCredentials(url, init);
+
+  const assertSession = captureRequestSession(auth);
+  const headers = new Headers(init.headers);
+  headers.set(EXPECTED_ACCOUNT_HEADER, auth._expectedAccount);
+  return fetchWithCredentials(url, { ...init, headers }).then(async (response) => {
+    assertSession();
+    if (response.ok) return response;
+    // Preserve each API's original error parser, including plain-text and other 409s.
+    const problem = await response.clone().json().catch(() => null);
+    assertSession();
+    if (problem?.errorCode !== 236) return response;
+    if (path !== '/v1/account/logout') {
+      // Even if /me is unavailable the refused write must end as accountChanged.
+      await auth._recheckAccount().catch(() => undefined);
+      assertSession();
+    }
+    throw accountChanged();
+  });
+}
 
 /**
  * Message for a non-2xx response whose body is not a JSON object.
@@ -94,7 +141,7 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
     }, timeoutMs);
 
     try {
-      const response = await fetchWithCredentials(url, { ...init, signal: controller.signal });
+      const response = await fetchApi(this, url, { ...init, signal: controller.signal });
       clearTimeout(timeoutId);
       assertSession();
       // Clear a rejected sign-in before parsing, including non-JSON 401 pages.
@@ -192,7 +239,8 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
   }
 
   get<T = JSONValue>(path: string, query: Record<string, any> = {}): Promise<T> {
-    if (path === '/v1/account/me' && this.startingRenderClicks.size) {
+    if (path === '/v1/account/me' && this.startingRenderClicks.size &&
+        !(isBrowserCookie(this.auth) && this.auth._checkingAccount)) {
       // An existing refresh must reach the server after clicks already started in this document.
       return Promise.all(Array.from(this.startingRenderClicks, click => click.catch(() => undefined)))
         .then(() => this.request<T>(this.formatUrl(path, query)));
