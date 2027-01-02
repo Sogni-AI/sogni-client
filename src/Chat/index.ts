@@ -703,7 +703,7 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
     else options.signal?.addEventListener('abort', cancelRequested, { once: true });
     try {
       const request = this.client.auth.renderRequest?.(path, options) ?? options;
-      const authenticated = await this.client.auth.authenticateRequest(request);
+      const authenticated = await this.authenticateApiRequest(url, request);
       assertSession();
       const response = await fetchWithCredentials(url, {
         ...authenticated,
@@ -735,6 +735,8 @@ class ChatApi extends ApiGroup<ChatApiEvents> {
       } catch {
         payload = { message: text };
       }
+      const changed = this.client.rest._checkAccountError?.(payload?.errorCode);
+      if (changed) return changed;
       this.client.auth.handleRenderReset?.(payload?.errorCode);
       const message =
         (payload && typeof payload.message === 'string' && payload.message) ||

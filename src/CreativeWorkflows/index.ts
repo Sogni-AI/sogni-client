@@ -411,7 +411,8 @@ class CreativeWorkflowsApi extends ApiGroup {
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
     const url = new URL(path, this.client.rest.baseUrl).toString();
-    const authenticated = await this.client.auth.authenticateRequest(this.client.auth.renderRequest?.(path, options) ?? options);
+    const request = this.client.auth.renderRequest?.(path, options) ?? options;
+    const authenticated = await this.authenticateApiRequest(url, request);
     return fetchWithCredentials(url, authenticated);
   }
 
@@ -422,6 +423,8 @@ class CreativeWorkflowsApi extends ApiGroup {
     const body = parseJsonResponse(await response.text()) as Record<string, unknown>;
     const payload =
       body.status === 'error' ? body : ((body.data as Record<string, unknown>) ?? body);
+    const changed = this.client.rest._checkAccountError?.(payload.errorCode);
+    if (changed) return changed;
     this.client.auth.handleRenderReset?.(payload.errorCode);
     return new ApiError(
       response.status,

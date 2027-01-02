@@ -1,4 +1,5 @@
 import type RestClient from '../lib/RestClient.js';
+import { isAccountRefusal } from '../lib/requestSession.js';
 import { ApiError, type ApiResponse } from '../ApiClient/index.js';
 import { isNetworkUploadError, isR2UploadUrl } from './uploadFallback.js';
 
@@ -311,7 +312,8 @@ export default class ReusableUploads {
             store: 's3'
           });
         });
-      } catch {
+      } catch (fallbackError) {
+        if (isAccountRefusal(fallbackError)) throw fallbackError;
         this.assertSession(session);
         throw error;
       }
@@ -369,6 +371,7 @@ export default class ReusableUploads {
       this.assertSession(session);
       return true;
     } catch (error) {
+      if (isAccountRefusal(error)) throw error;
       this.assertSession(session);
       if (error instanceof AutomaticSaveBlockedError) return false;
       // Fallback is permitted only before a transfer was prepared. Checksum,

@@ -77,7 +77,7 @@ class WorldsApi extends ApiGroup {
     if (options.signal?.aborted) cancelRequested();
     else options.signal?.addEventListener('abort', cancelRequested, { once: true });
     try {
-      const authenticated = await this.client.auth.authenticateRequest(options);
+      const authenticated = await this.authenticateApiRequest(url, options);
       assertSession();
       const response = await fetchWithCredentials(url, {
         ...authenticated,
@@ -109,6 +109,8 @@ class WorldsApi extends ApiGroup {
       } catch {
         payload = { message: text };
       }
+      const changed = this.client.rest._checkAccountError?.(payload?.errorCode);
+      if (changed) return changed;
       const message =
         (payload && typeof payload.message === 'string' && payload.message) ||
         response.statusText ||

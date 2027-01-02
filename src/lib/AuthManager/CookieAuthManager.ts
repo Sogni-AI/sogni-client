@@ -1,7 +1,20 @@
 import AuthManagerBase from './AuthManagerBase.js';
+import type RestClient from '../RestClient.js';
 
 class CookieAuthManager extends AuthManagerBase<undefined> {
   private _isAuthenticated = false;
+  /** @internal Unlike the identity used to detect a later switch, this expires at logout. */
+  _expectedAccount?: string;
+
+  override _setSessionIdentity(identity: string) {
+    this._expectedAccount = identity;
+    super._setSessionIdentity(identity);
+  }
+
+  override _invalidateSession() {
+    this._expectedAccount = undefined;
+    super._invalidateSession();
+  }
 
   /**
    * For cookie authentication, there is no way to detect if the user is authenticated or not,
@@ -13,6 +26,7 @@ class CookieAuthManager extends AuthManagerBase<undefined> {
   }
 
   clear() {
+    this._expectedAccount = undefined;
     this._isAuthenticated = false;
     this.emit('updated', false);
   }
@@ -38,3 +52,34 @@ class CookieAuthManager extends AuthManagerBase<undefined> {
 }
 
 export default CookieAuthManager;
+
+export const EXPECTED_ACCOUNT_HEADER = 'X-Sogni-Expected-Account';
+const ISSUING_GETS = new Set(['/v1/image/uploadurl', '/v1/media/uploadurl', '/v1/account/media-key']);
+
+/** @internal Capture the address before authentication yields. Socket transports have no handler. */
+export function withExpectedAccount(
+  rest: Pick<RestClient, 'auth' | 'baseUrl' | '_checkAccountError'>,
+  url: string,
+  init: RequestInit
+): RequestInit {
+  const address = rest.auth instanceof CookieAuthManager && rest.auth._expectedAccount;
+  if (!address || !rest._checkAccountError) return init;
+  const { origin, hostname, protocol, pathname } = new URL(url);
+  const path = pathname.toLowerCase().replace(/\/+$/, '');
+  const method = init.method?.toUpperCase() || 'GET';
+  const trusted =
+    (protocol === 'https:' && (hostname === 'sogni.ai' || hostname.endsWith('.sogni.ai'))) ||
+    (typeof location !== 'undefined' && origin === location.origin) ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  if (
+    !trusted ||
+    origin !== new URL(rest.baseUrl).origin ||
+    path === '/v1/account/me' ||
+    path === '/v1/account/session/refresh' ||
+    !(method === 'GET' ? ISSUING_GETS.has(path) : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+  )
+    return init;
+  const headers = new Headers(init.headers);
+  headers.set(EXPECTED_ACCOUNT_HEADER, address);
+  return { ...init, headers };
+}

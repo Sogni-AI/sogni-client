@@ -3,12 +3,14 @@ import TypedEventEmitter, { EventMap } from './TypedEventEmitter.js';
 import { JSONValue } from '../types/json.js';
 import { Logger } from './DefaultLogger.js';
 import { AuthManager } from './AuthManager/index.js';
+import { withExpectedAccount } from './AuthManager/CookieAuthManager.js';
 import { captureRequestSession } from './requestSession.js';
 import { fetchWithCredentials } from './fetchWithCredentials.js';
 import { MEDIA_CAPABILITY, MEDIA_CAPABILITY_HEADER } from './mediaEncryption/capability.js';
 
 interface RestRequestInit extends RequestInit {
   timeoutMs?: number;
+  accountCheck?: AbortController;
 }
 
 interface RestPostOptions {
@@ -44,6 +46,8 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
   protected _auth: AuthManager;
   protected _logger: Logger;
   private _mediaCapabilityDeclared?: () => boolean;
+  /** @internal Installed only on the browser cookie API transport. */
+  _checkAccountError?: (code: unknown) => Promise<never> | undefined;
 
   constructor(baseUrl: string, auth: AuthManager, logger: Logger) {
     super();
@@ -78,9 +82,10 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
 
   private async request<T = JSONValue>(url: string, options: RestRequestInit = {}): Promise<T> {
     const assertSession = captureRequestSession(this.auth);
-    const { timeoutMs = 30000, ...requestOptions } = options;
+    const { timeoutMs = 30000, accountCheck, ...requestOptions } = options;
     const request = this.auth.renderRequest?.(new URL(url).pathname, requestOptions) ?? requestOptions;
-    const init = await this.auth.authenticateRequest(request);
+    const guarded = withExpectedAccount(this, url, request);
+    const init = await this.auth.authenticateRequest(guarded);
     assertSession();
     if (this._mediaCapabilityDeclared?.()) {
       if (init.headers instanceof Headers) init.headers.set(MEDIA_CAPABILITY_HEADER, MEDIA_CAPABILITY);
@@ -88,14 +93,13 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
     }
 
     // Add a timeout to detect hanging requests
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-    }, timeoutMs);
+    const controller = accountCheck ?? new AbortController();
+    const timeoutId = accountCheck ? undefined : setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetchWithCredentials(url, { ...init, signal: controller.signal });
       clearTimeout(timeoutId);
+      accountCheck?.signal.throwIfAborted();
       assertSession();
       // Clear a rejected sign-in before parsing, including non-JSON 401 pages.
       // The response body then belongs to that signed-out session. A later
@@ -113,6 +117,10 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
       }
     } catch (fetchError: any) {
       clearTimeout(timeoutId);
+      if (guarded !== request && fetchError instanceof ApiError) {
+        const changed = this._checkAccountError?.(fetchError.payload.errorCode);
+        if (changed) return changed;
+      }
       throw fetchError;
     }
   }
@@ -166,6 +174,20 @@ class RestClient<E extends EventMap = never> extends TypedEventEmitter<E> {
       );
     }
     return parsedBody as JSONValue;
+  }
+
+  /** @internal A refused render click cannot wait for itself. Bound both headers and body. */
+  _readCookieAccount<T>(): Promise<T> {
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(controller.signal.reason);
+      }, 5000);
+    });
+    const read = this.request<T>(this.formatUrl('/v1/account/me'), { accountCheck: controller });
+    return Promise.race([read, deadline]).finally(() => clearTimeout(timeout));
   }
 
   private readonly startingRenderClicks = new Set<Promise<string>>();

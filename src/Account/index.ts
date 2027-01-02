@@ -49,7 +49,9 @@ import {
   TrialEligibilityResponseData
 } from './subscription.types.js';
 import ApiGroup, { ApiConfig } from '../ApiGroup.js';
-import { captureRequestSession } from '../lib/requestSession.js';
+import { accountRefusal, captureRequestSession } from '../lib/requestSession.js';
+import { EXPECTED_ACCOUNT_HEADER } from '../lib/AuthManager/CookieAuthManager.js';
+import isNodejs from '../lib/isNodejs.js';
 import { MaxUint256, parseEther, pbkdf2, toUtf8Bytes, Wallet } from 'ethers';
 import { decodeToken } from '../lib/utils/index.js';
 import { ApiError, ApiResponse } from '../ApiClient/index.js';
@@ -186,6 +188,17 @@ class AccountApi extends ApiGroup {
     this.client.on('disconnected', this.handleServerDisconnected.bind(this));
     this.client.auth.on('updated', this.handleAuthUpdated.bind(this));
     this.client.auth.on('sessionChanged', this.clearChangedAccountSession.bind(this));
+    if (!isNodejs && this.client.auth instanceof CookieAuthManager) {
+      this.client.rest._checkAccountError = (code) =>
+        code === 236 ? this.accountChanged() : undefined;
+    }
+  }
+
+  /** Headers for a site's own cookie-authenticated writes to the Sogni API. */
+  getExpectedAccountHeaders(): Record<string, string> {
+    const auth = this.client.auth;
+    const address = !isNodejs && auth instanceof CookieAuthManager && auth._expectedAccount;
+    return address ? { [EXPECTED_ACCOUNT_HEADER]: address } : {};
   }
 
   private handleBalanceUpdate(data: Balances) {
@@ -977,6 +990,7 @@ class AccountApi extends ApiGroup {
 
   private accountRead = 0;
   private appliedAccountRead = 0;
+  private pendingAccountCheck?: Promise<MeData>;
 
   /** @internal Order the existing concurrent account reads, including checkAuth. */
   _beginAccountRead(): number {
@@ -1000,10 +1014,25 @@ class AccountApi extends ApiGroup {
     });
   }
 
-  async me() {
+  private async accountChanged(): Promise<never> {
+    this.pendingAccountCheck ??= this.readAccount(true).finally(() => {
+      this.pendingAccountCheck = undefined;
+    });
+    // The original request was refused even if the cookie can no longer be read.
+    await this.pendingAccountCheck.catch(() => undefined);
+    throw accountRefusal();
+  }
+
+  me() {
+    return this.readAccount(false);
+  }
+
+  private async readAccount(recheck: boolean) {
     const read = this._beginAccountRead();
     const assertSession = captureRequestSession(this.client.auth);
-    const res = await this.client.rest.get<ApiResponse<MeData>>('/v1/account/me');
+    const res = recheck
+      ? await this.client.rest._readCookieAccount<ApiResponse<MeData>>()
+      : await this.client.rest.get<ApiResponse<MeData>>('/v1/account/me');
     assertSession();
     if (this.client.auth instanceof CookieAuthManager) {
       this.client.auth._setSessionIdentity(res.data.walletAddress.toLowerCase());

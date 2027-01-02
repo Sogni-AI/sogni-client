@@ -136,7 +136,7 @@ class ReplayApi extends ApiGroup {
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
     const url = new URL(path, this.client.rest.baseUrl).toString();
-    const authenticated = await this.client.auth.authenticateRequest(options);
+    const authenticated = await this.authenticateApiRequest(url, options);
     return fetchWithCredentials(url, authenticated);
   }
 
@@ -146,6 +146,8 @@ class ReplayApi extends ApiGroup {
     }
     const body = parseJsonResponse(await response.text());
     const payload = body.status === 'error' ? body : (body as Record<string, unknown>);
+    const changed = this.client.rest._checkAccountError?.(payload.errorCode);
+    if (changed) return changed;
     const message = typeof payload.message === 'string' ? payload.message : response.statusText;
     const errorCode = typeof payload.errorCode === 'number' ? payload.errorCode : 0;
     return new ApiError(

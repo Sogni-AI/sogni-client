@@ -1,4 +1,5 @@
 import ApiClient from './ApiClient/index.js';
+import { withExpectedAccount } from './lib/AuthManager/CookieAuthManager.js';
 import EIP712Helper from './lib/EIP712Helper.js';
 import TypedEventEmitter, { EventMap } from './lib/TypedEventEmitter.js';
 import { buildSogniAttributionHeaders, resolveWorkloadAttribution } from './lib/attribution.js';
@@ -19,6 +20,10 @@ abstract class ApiGroup<E extends EventMap = {}> extends TypedEventEmitter<E> {
     super();
     this.client = config.client;
     this.eip712 = config.eip712;
+  }
+
+  protected authenticateApiRequest(url: string, init: RequestInit) {
+    return this.client.auth.authenticateRequest(withExpectedAccount(this.client.rest, url, init));
   }
 
   protected resolveWorkloadAttribution(

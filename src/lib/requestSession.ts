@@ -19,6 +19,16 @@ export class RequestSessionError extends Error {
   }
 }
 
+// Upload fallbacks must distinguish a refusal from a session that ended after acceptance.
+const refused = new WeakSet<RequestSessionError>();
+export function accountRefusal() {
+  const error = new RequestSessionError(ACCOUNT_CHANGED_MESSAGE, 'accountChanged');
+  refused.add(error);
+  return error;
+}
+export const isAccountRefusal = (error: unknown) =>
+  error instanceof RequestSessionError && refused.has(error);
+
 /** Keeps asynchronous request preparation attached to its initiating sign-in session. */
 export function captureRequestSession(
   auth: AuthManager | undefined,
