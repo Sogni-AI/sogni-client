@@ -67,18 +67,20 @@ export function withExpectedAccount(
   const { origin, hostname, protocol, pathname } = new URL(url);
   const path = pathname.toLowerCase().replace(/\/+$/, '');
   const method = init.method?.toUpperCase() || 'GET';
-  const trusted =
-    (protocol === 'https:' && (hostname === 'sogni.ai' || hostname.endsWith('.sogni.ai'))) ||
-    (typeof location !== 'undefined' && origin === location.origin) ||
-    ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+  // The shared cookie belongs to sogni.ai. Any other host may not allow the header.
+  const ours = protocol === 'https:' && (hostname === 'sogni.ai' || hostname.endsWith('.sogni.ai'));
   if (
-    !trusted ||
+    !ours ||
     origin !== new URL(rest.baseUrl).origin ||
     path === '/v1/account/me' ||
     path === '/v1/account/session/refresh' ||
     !(method === 'GET' ? ISSUING_GETS.has(path) : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
   )
     return init;
+  // Sites that wrap fetch may spread the headers, so a plain object stays one.
+  if (!(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
+    return { ...init, headers: { ...init.headers, [EXPECTED_ACCOUNT_HEADER]: address } };
+  }
   const headers = new Headers(init.headers);
   headers.set(EXPECTED_ACCOUNT_HEADER, address);
   return { ...init, headers };

@@ -115,10 +115,8 @@ test('only the configured API origin can receive the address', async () => {
   for (const [origin, allowed] of [
     ['https://api-staging.sogni.ai', true],
     ['https://sogni.ai', true],
-    [location.origin, true],
-    ['http://localhost:3000', true],
-    ['http://127.0.0.1:8080', true],
-    ['http://[::1]:8080', true],
+    [location.origin, false],
+    ['http://localhost:3000', false],
     ['http://api.sogni.ai', false],
     ['https://api.sogni.ai.example.test', false],
     ['https://notsogni.ai', false],
@@ -143,6 +141,46 @@ test('Socket HTTP and presigned PUTs omit the header', async () => {
     [null, null]
   );
   assert.equal(requests[1].init.credentials, 'omit');
+});
+
+test('a site that wraps fetch and spreads the headers keeps all of them', async () => {
+  const sdk = await client();
+  const direct = global.fetch;
+  const sent = [];
+  global.fetch = (url, init) => {
+    const headers = { ...init.headers, 'X-Trace': '1' };
+    sent.push(new Headers(headers));
+    return direct(url, { ...init, headers });
+  };
+  try {
+    await sdk.apiClient.rest.post('/v1/account/sso/link', { a: 1 });
+    await sdk.apiClient.rest.get('/v1/image/uploadUrl');
+  } finally {
+    global.fetch = direct;
+  }
+  assert.equal(sent[0].get('content-type'), 'application/json');
+  for (const headers of sent) assert.deepEqual([headers.get('x-trace'), headers.get(header)], ['1', A]);
+});
+
+test('a page alone in its browser connects again for the account it now shows', async () => {
+  for (const [who, connects] of [[B, 1], [A, 0]]) {
+    cookie = A;
+    const sdk = await client();
+    let calls = 0;
+    // The open connection belongs to A. The SDK reports it as closed for anybody else.
+    Object.defineProperty(sdk.apiClient.socket, 'isConnected', {
+      get: () => sdk.currentAccount.walletAddress === A
+    });
+    sdk.apiClient.socket.connect = async () => void (calls += 1);
+    sdk.apiClient._disableSocket = false;
+    cookie = who;
+    respond = (r) => (r.path === me ? undefined : refused(236));
+    const writes = ['/v1/account/sso/link', '/v1/chat/runs'].map((path) => sdk.apiClient.rest.post(path));
+    for (const { reason } of await Promise.allSettled(writes)) assert.ok(changed(reason), reason);
+    await tick();
+    assert.deepEqual([sdk.currentAccount.walletAddress, calls], [who, connects]);
+    respond = undefined;
+  }
 });
 
 test('code 236 alone triggers recovery, even for an app with no listeners', async () => {
