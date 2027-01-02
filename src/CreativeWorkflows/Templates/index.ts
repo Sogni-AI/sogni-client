@@ -3,14 +3,11 @@
  *
  * Templates are the savable, parameterized blueprints behind workflow
  * runs. This sub-group reads the api the same way `CreativeWorkflowsApi`
- * reads the runs side — Bearer auth via `client.auth.authenticateRequest`,
+ * reads the runs side — the SDK's active sign-in method and
  * shared error mapping. Exposed on the SDK as
  * `sogniClient.workflows.templates`.
  *
  * Behaviour:
- *   - Auth: relies on the SDK's active AuthManager (JWT or API key). No
- *     cookie path; if you need cookie auth, attach it via your own
- *     `client.auth` adapter before calling.
  *   - Errors: wraps non-2xx responses in `ApiError` with the api's
  *     `errorCode` + `message` when present.
  *   - Pagination: `list` returns `{ templates, nextCursor }`. Cursor is
@@ -216,7 +213,7 @@ class CreativeWorkflowTemplatesApi extends ApiGroup {
 
   private async fetch(path: string, options: RequestInit = {}): Promise<Response> {
     const url = new URL(path, this.client.rest.baseUrl).toString();
-    const authenticated = await this.client.auth.authenticateRequest(options);
+    const authenticated = await this.authenticateApiRequest(url, options);
     return fetchWithCredentials(url, authenticated);
   }
 
@@ -225,6 +222,8 @@ class CreativeWorkflowTemplatesApi extends ApiGroup {
       this.client.auth.clear();
     }
     const body = parseErrorEnvelope(await response.text());
+    const changed = this.client.rest._checkAccountError?.(body.errorCode);
+    if (changed) return changed;
     const message = typeof body.message === 'string' ? body.message : response.statusText;
     const errorCode = typeof body.errorCode === 'number' ? body.errorCode : 0;
     return new ApiError(

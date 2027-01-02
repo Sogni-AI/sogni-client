@@ -2957,13 +2957,12 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     if (!(this._projectSavedUploads.get(target.projectId) ?? this._savedUploads)) {
       return false;
     }
+    const assertSession =
+      this._preparingSessions.get(target.projectId) ?? captureRequestSession(this.client.auth);
     const encryption = this._projectEncryption.get(target.projectId);
-    if (!encryption) return this.assets.tryBindFile(file, contentType, target);
-    return this.assets.tryBindFile(
-      await encryption.encrypt(file, contentType),
-      contentType,
-      target
-    );
+    const upload = encryption ? await encryption.encrypt(file, contentType) : file;
+    assertSession();
+    return this.assets.tryBindFile(upload, contentType, target);
   }
 
   private async _uploadBody(
@@ -3702,6 +3701,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       this._preparingSessions.get(projectId) ?? captureRequestSession(this.client.auth);
     assertSession();
     await assertImageUploadBody(file, 'Guide image');
+    assertSession();
     const contentType = getFileContentType(file);
     if (await this._bindSavedUpload(file, contentType, { projectId, type: 'startingImage' }))
       return imageId;
