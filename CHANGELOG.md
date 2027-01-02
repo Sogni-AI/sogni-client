@@ -1,3 +1,7 @@
+## Unreleased
+
+- When the connection drops while a request is being sent, it is now sent again about 25 seconds after reconnecting instead of more than three minutes, for apps that set `retainFailureMessage`. Requests with a reference video or audio, with `promptExtend`, and encrypted ones, still wait the full time. If the first copy did arrive, nothing runs twice and the project is no longer reported as failed.
+
 # [5.120.0](https://github.com/Sogni-AI/sogni-client/compare/v5.119.0...v5.120.0) (2027-01-01)
 
 

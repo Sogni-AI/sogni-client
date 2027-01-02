@@ -443,6 +443,11 @@ const AUTHENTICATED_GRACE_MS = 1500;
 const RECENTLY_CREATED_GRACE_MS = 5000;
 // A request may still be in admission while every project lookup is empty.
 const ADMISSION_CONFIRMATION_MS = 180_000;
+// The server stops a request whose connection closed. Nearly every request
+// leaves its checks within 3 s; this leaves room for a slow one.
+const DROPPED_CONFIRMATION_MS = 10_000;
+/** The project id is already in use. After a resend, that means the original got there. */
+const PROJECT_ID_USED_ERROR_CODE = 4037;
 /**
  * Close code the socket also sends as a project `jobError` when a request
  * reaches it while it is shutting down: the project was never admitted
@@ -793,6 +798,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     authenticatedGraceMs: AUTHENTICATED_GRACE_MS,
     recentlyCreatedGraceMs: RECENTLY_CREATED_GRACE_MS,
     admissionConfirmationMs: ADMISSION_CONFIRMATION_MS,
+    droppedConfirmationMs: DROPPED_CONFIRMATION_MS,
     missingProjectAttempts: MISSING_PROJECT_ATTEMPTS,
     missingProjectRetryMs: MISSING_PROJECT_RETRY_MS
   };
@@ -1334,6 +1340,16 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       errorCode === SERVER_RESTARTING_ERROR_CODE &&
       this._resubmitAfterReconnect(data.jobID, data.error_message)
     ) {
+      return;
+    }
+    if (
+      !data.imgID &&
+      errorCode === PROJECT_ID_USED_ERROR_CODE &&
+      this._resubmittedAt.has(data.jobID) &&
+      this.projects.find((p) => p.id === data.jobID)?.params.retainFailureMessage === true
+    ) {
+      // Not a failure: the original took the id. Look up what became of it.
+      this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
       return;
     }
     // A restart refusal that beats create()'s tracking still means "never
@@ -1900,6 +1916,39 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     );
   }
 
+  /**
+   * How long the server may still be checking this request unseen. Short once
+   * the connection that wrote it was replaced. Checks of a reference video or
+   * audio and expanding the prompt can take minutes, and encrypted requests
+   * were never measured.
+   */
+  private _admissionWindowMs(request: JobRequestRaw): number {
+    const tuning = this._recoveryTuning;
+    const writtenOn = submissionConnections.get(request);
+    const current = admissionTransports.get(this.client.socket)?._admissionConnection;
+    const replaced = typeof writtenOn === 'string' && !!current && writtenOn !== current;
+    const isSlowToCheck =
+      !!request.mediaEncryption ||
+      request.keyFrames?.[0]?.promptExtend === true ||
+      Object.entries(request.keyFrames?.[0] ?? {}).some(
+        ([key, value]) => value && /^(has)?reference(Video|Audio)/i.test(key)
+      );
+    return replaced && !isSlowToCheck
+      ? (tuning.droppedConfirmationMs ?? DROPPED_CONFIRMATION_MS)
+      : (tuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+  }
+
+  /** When a check that is waiting may confirm absence; sooner once its connection is replaced. */
+  private _admissionConfirmAt(request?: JobRequestRaw): number | undefined {
+    const check = request && this._admissionChecks.get(request);
+    if (!check) return undefined;
+    check.confirmAt = Math.min(
+      check.confirmAt,
+      performance.now() + this._admissionWindowMs(request)
+    );
+    return check.confirmAt;
+  }
+
   private _lastSubmittedAt(project: Project): number {
     return Math.max(
       this._submittedAt.get(project.id) ?? project.startedAt.getTime(),
@@ -2165,9 +2214,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
           return true;
         if (!check || lookupStartTick < check.confirmAt) {
           const confirmAt =
-            check?.confirmAt ??
-            performance.now() +
-              (this._recoveryTuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+            this._admissionConfirmAt(request) ??
+            performance.now() + this._admissionWindowMs(request);
           this._admissionChecks.set(request, { confirmAt });
           this._scheduleRecheck(confirmAt - performance.now());
           return true;
@@ -2345,8 +2393,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     for (const project of this.projects) {
       if (project.finished || seen.has(project.id) || this._awaitingResubmit.has(project.id))
         continue;
-      const request = this._unadmittedRequests.get(project.id);
-      const confirmAt = request && this._admissionChecks.get(request)?.confirmAt;
+      const confirmAt = this._admissionConfirmAt(this._unadmittedRequests.get(project.id));
       const remaining = (confirmAt ?? 0) - performance.now();
       let lookupAt = this._lastSubmittedAt(project) + this._recoveryTuning.recentlyCreatedGraceMs;
       if (remaining > 0) {
