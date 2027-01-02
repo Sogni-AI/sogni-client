@@ -1919,7 +1919,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
   /**
    * How long the server may still be checking this request unseen. Short once
    * the connection that wrote it was replaced. Checks of a reference video or
-   * audio can take minutes, and encrypted requests were never measured.
+   * audio and expanding the prompt can take minutes, and encrypted requests
+   * were never measured.
    */
   private _admissionWindowMs(request: JobRequestRaw): number {
     const tuning = this._recoveryTuning;
@@ -1928,6 +1929,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const replaced = typeof writtenOn === 'string' && !!current && writtenOn !== current;
     const isSlowToCheck =
       !!request.mediaEncryption ||
+      request.keyFrames?.[0]?.promptExtend === true ||
       Object.entries(request.keyFrames?.[0] ?? {}).some(
         ([key, value]) => value && /^(has)?reference(Video|Audio)/i.test(key)
       );

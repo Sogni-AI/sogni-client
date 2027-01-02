@@ -79,6 +79,7 @@ async function fixture(t, { shared = false, delayAuthentication = false, onReque
     }
     client._disableSocket = false;
     const api = new ProjectsApi({ client, eip712: {} });
+    api.realTuning = api._recoveryTuning;
     api._recoveryTuning = {
       authenticatedGraceMs: 40,
       recentlyCreatedGraceMs: 10,
@@ -565,6 +566,31 @@ for (const [name, change] of [
     assert.deepEqual(f.failures, []);
   });
 }
+
+test('with the real timings, a prompt that takes 120 s to expand is never reported lost', async (t) => {
+  const f = await lostWithItsConnection(t, {
+    onRequest() {},
+    change: (request) => (request.keyFrames[0].promptExtend = true)
+  });
+  const { api } = f.requester;
+  api._recoveryTuning = api.realTuning;
+  // Every wait below is in real seconds on a clock that runs 40 times faster.
+  const setTimer = global.setTimeout;
+  const clocks = [performance, Date].map((clock) => [clock, clock.now.bind(clock), clock.now()]);
+  for (const [clock, now, start] of clocks)
+    t.mock.method(clock, 'now', () => start + (now() - start) * 40);
+  global.setTimeout = (fn, ms, ...args) => setTimer(fn, ms / 40, ...args);
+  t.after(() => (global.setTimeout = setTimer));
+  await f.reconnected();
+  await pause(120_000);
+  assert.equal(f.received.length, 0, 'nothing was sent again during the expansion');
+  assert.deepEqual(f.failures, []);
+  f.live.add(f.project.id);
+  await waitFor(() => !api._unadmittedRequests.has(f.project.id), 'found in the list', 120_000);
+  assert.equal(f.received.length, 0);
+  assert.equal(f.project.finished, false);
+  assert.deepEqual(f.failures, []);
+});
 
 test('an original still in its checks at the return is neither repeated nor refused', async (t) => {
   const f = await lostWithItsConnection(t);
