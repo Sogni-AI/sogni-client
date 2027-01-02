@@ -101,6 +101,7 @@ function makeHarness({ restProjects = {}, syncSnapshot = null } = {}) {
   api._recoveryTuning = {
     authenticatedGraceMs: 20,
     recentlyCreatedGraceMs: 0,
+    resentConfirmationMs: 0,
     missingProjectAttempts: 2,
     missingProjectRetryMs: 5
   };

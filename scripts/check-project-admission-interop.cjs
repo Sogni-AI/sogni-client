@@ -93,6 +93,7 @@ async function harness(t, onJob) {
       recentlyCreatedGraceMs: 10,
       admissionConfirmationMs: 80,
       droppedConfirmationMs: 80,
+      resentConfirmationMs: 80,
       missingProjectAttempts: 1,
       missingProjectRetryMs: 0
     };

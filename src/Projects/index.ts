@@ -446,8 +446,11 @@ const ADMISSION_CONFIRMATION_MS = 180_000;
 // The server stops a request whose connection closed. Nearly every request
 // leaves its checks within 3 s; this leaves room for a slow one.
 const DROPPED_CONFIRMATION_MS = 10_000;
-/** The project id is already in use. After a resend, that means the original got there. */
-const PROJECT_ID_USED_ERROR_CODE = 4037;
+// A request sent again may run and be charged while every lookup is empty. This
+// covers the slowest ordinary checks measured, 31 s, with the lookups after it.
+const RESENT_CONFIRMATION_MS = 30_000;
+/** The project id is already in use, now (4012) or before (4037). After a resend, the original got there. */
+const PROJECT_ID_USED_ERROR_CODES = [4012, 4037];
 /**
  * Close code the socket also sends as a project `jobError` when a request
  * reaches it while it is shutting down: the project was never admitted
@@ -799,6 +802,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     recentlyCreatedGraceMs: RECENTLY_CREATED_GRACE_MS,
     admissionConfirmationMs: ADMISSION_CONFIRMATION_MS,
     droppedConfirmationMs: DROPPED_CONFIRMATION_MS,
+    resentConfirmationMs: RESENT_CONFIRMATION_MS,
     missingProjectAttempts: MISSING_PROJECT_ATTEMPTS,
     missingProjectRetryMs: MISSING_PROJECT_RETRY_MS
   };
@@ -1344,7 +1348,7 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     }
     if (
       !data.imgID &&
-      errorCode === PROJECT_ID_USED_ERROR_CODE &&
+      PROJECT_ID_USED_ERROR_CODES.includes(errorCode) &&
       this._resubmittedAt.has(data.jobID) &&
       this.projects.find((p) => p.id === data.jobID)?.params.retainFailureMessage === true
     ) {
@@ -1864,9 +1868,9 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       const sent = () => {
         this._awaitingResubmit.delete(projectId);
         if (project.finished) return;
-        this._resubmittedAt.set(projectId, Date.now());
+        this._unadmittedRequests.set(projectId, request);
+        this._trackResent(projectId, request);
         project._keepAlive();
-        this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
       };
       const resubmit = async () => {
         try {
@@ -1927,15 +1931,30 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const writtenOn = submissionConnections.get(request);
     const current = admissionTransports.get(this.client.socket)?._admissionConnection;
     const replaced = typeof writtenOn === 'string' && !!current && writtenOn !== current;
-    const isSlowToCheck =
+    return replaced && !this._isSlowToCheck(request)
+      ? (tuning.droppedConfirmationMs ?? DROPPED_CONFIRMATION_MS)
+      : (tuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+  }
+
+  private _isSlowToCheck(request: JobRequestRaw): boolean {
+    return (
       !!request.mediaEncryption ||
       request.keyFrames?.[0]?.promptExtend === true ||
       Object.entries(request.keyFrames?.[0] ?? {}).some(
         ([key, value]) => value && /^(has)?reference(Video|Audio)/i.test(key)
-      );
-    return replaced && !isSlowToCheck
-      ? (tuning.droppedConfirmationMs ?? DROPPED_CONFIRMATION_MS)
-      : (tuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS);
+      )
+    );
+  }
+
+  /** A request was sent again: give the server time to check it before it can count as lost. */
+  private _trackResent(projectId: string, request: JobRequestRaw) {
+    const tuning = this._recoveryTuning;
+    const windowMs = this._isSlowToCheck(request)
+      ? (tuning.admissionConfirmationMs ?? ADMISSION_CONFIRMATION_MS)
+      : (tuning.resentConfirmationMs ?? RESENT_CONFIRMATION_MS);
+    this._resubmittedAt.set(projectId, Date.now());
+    this._admissionChecks.set(request, { confirmAt: performance.now() + windowMs });
+    this._scheduleRecheck(tuning.recentlyCreatedGraceMs);
   }
 
   /** When a check that is waiting may confirm absence; sooner once its connection is replaced. */
@@ -2181,7 +2200,10 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
     const project = this.projects.find((p) => p.id === projectId);
     if (!request || project?.finished) return false;
     if (this._resubmittedAt.has(projectId))
-      return request.retainFailureMessage === true && this.transportDisconnected;
+      return (
+        lookupStartTick < (this._admissionConfirmAt(request) ?? 0) ||
+        (request.retainFailureMessage === true && this.transportDisconnected)
+      );
     const assertSession =
       this._requestSessions.get(request) ?? captureRequestSession(this.client.auth);
     try {
@@ -2250,9 +2272,8 @@ class ProjectsApi extends ApiGroup<ProjectApiEvents> {
       }
       assertSession();
       if (project?.finished) return false;
-      this._resubmittedAt.set(projectId, Date.now());
+      this._trackResent(projectId, request);
       project?._keepAlive();
-      this._scheduleRecheck(this._recoveryTuning.recentlyCreatedGraceMs);
       return true;
     } catch (error) {
       this.client.logger.warn(`Resubmitting project ${projectId} failed`, error);
