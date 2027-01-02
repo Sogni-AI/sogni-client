@@ -1,3 +1,10 @@
+## [5.120.1](https://github.com/Sogni-AI/sogni-client/compare/v5.120.0...v5.120.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **account:** never retry a deposit from another account's wallet ([3192ff8](https://github.com/Sogni-AI/sogni-client/commit/3192ff8242d20f4c2dd5bd8064d8380398cafe42))
+
 # [5.120.0](https://github.com/Sogni-AI/sogni-client/compare/v5.119.0...v5.120.0) (2027-01-01)
 
 
